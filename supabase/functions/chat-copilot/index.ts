@@ -113,7 +113,30 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Default: streaming chat
+    if (mode === "delta_narrative") {
+      const { report } = body;
+      const { text } = await generateText({
+        model,
+        system: DELTA_SYSTEM,
+        prompt: `Period delta report:\n${JSON.stringify(report, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ narrative: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "executive_summary") {
+      const { context } = body;
+      const { text } = await generateText({
+        model,
+        system: EXEC_SUMMARY_SYSTEM,
+        prompt: `CONTEXT:\n${JSON.stringify(context, null, 2)}\n\nWrite the executive summary now.`,
+      });
+      return new Response(JSON.stringify({ summary: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { messages, context } = body as { messages: UIMessage[]; context?: string };
     const sys = context
       ? `${SYSTEM}\n\n--- CONTEXT (live operational snapshot) ---\n${context}\n--- END CONTEXT ---`

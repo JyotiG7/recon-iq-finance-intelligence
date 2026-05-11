@@ -7,6 +7,7 @@ import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, ListChecks,
   ShieldCheck, Users, Bot, ShieldAlert, Plug, FileBarChart2, LayoutDashboard,
   Brain, CheckCircle2, Zap, Eye, Lock, Network, Activity,
+  Flame, GitCompare, GraduationCap, PlayCircle, FileDown,
 } from "lucide-react";
 import { FeatureDetailDrawer } from "@/components/features/FeatureDetailDrawer";
 

@@ -466,3 +466,95 @@ function EmptyState({
     </div>
   );
 }
+
+type Intent = { label: string; prompt: string };
+
+const DEFAULT_INTENTS: Intent[] = [
+  { label: "Explain variance", prompt: "Explain the biggest variance in my latest reconciliation run and what likely caused it." },
+  { label: "Draft journal entries", prompt: "Draft suggested journal entries to clear the top open exceptions." },
+  { label: "Summarize audit changes", prompt: "Summarize the most recent audit events and any policy-relevant changes." },
+  { label: "Where should I focus?", prompt: "Given my current close state, what are the top 3 things I should focus on right now?" },
+];
+
+const RULES: { match: RegExp; intents: Intent[] }[] = [
+  {
+    match: /\bvariance|discrepan|differen|delta|gap\b/i,
+    intents: [
+      { label: "Draft journal entries", prompt: "Draft journal entries that would resolve the variance you just described." },
+      { label: "Show supporting evidence", prompt: "List the specific reconciliation rows and audit events supporting that variance explanation." },
+      { label: "Quantify the impact", prompt: "Quantify the P&L and balance sheet impact of that variance, with currency totals." },
+    ],
+  },
+  {
+    match: /\bexception|unmatched|break|aging|overdue\b/i,
+    intents: [
+      { label: "Prioritize by risk", prompt: "Prioritize the open exceptions by financial risk and aging, and tell me which to tackle first." },
+      { label: "Suggest assignees", prompt: "Suggest the right assignee for each top exception and a one-line rationale." },
+      { label: "Draft journal entries", prompt: "Draft journal entries to clear the top open exceptions you just listed." },
+    ],
+  },
+  {
+    match: /\baudit|policy|control|approval|sox\b/i,
+    intents: [
+      { label: "Summarize audit changes", prompt: "Summarize the most recent audit events grouped by actor and action." },
+      { label: "Flag policy risks", prompt: "Flag any audit events that look policy- or control-relevant and explain why." },
+      { label: "Draft a board note", prompt: "Draft a 4-bullet board pack note covering the audit changes you just summarized." },
+    ],
+  },
+  {
+    match: /\breconcil|run|match|confidence\b/i,
+    intents: [
+      { label: "Explain variance", prompt: "Explain the largest variance from the reconciliation run you just referenced." },
+      { label: "Why low confidence?", prompt: "Why is the average match confidence at that level, and how can we improve it?" },
+      { label: "Compare last 2 runs", prompt: "Compare the last two reconciliation runs and call out what changed." },
+    ],
+  },
+  {
+    match: /\bclose|month-?end|quarter-?end|deadline\b/i,
+    intents: [
+      { label: "What's blocking close?", prompt: "What is currently blocking close, and what's the fastest path to unblock it?" },
+      { label: "Draft status update", prompt: "Draft a concise close status update I can send to the CFO." },
+      { label: "Show open items", prompt: "List the top open items I still need to clear before close." },
+    ],
+  },
+  {
+    match: /\bexposure|fx|currency|hedge|risk\b/i,
+    intents: [
+      { label: "Quantify FX exposure", prompt: "Quantify my current FX exposure by currency and the largest single contributor." },
+      { label: "Suggest hedge actions", prompt: "Suggest hedge actions for the top exposures you just identified." },
+      { label: "Explain variance", prompt: "Explain how recent FX moves are driving variance in my reconciliations." },
+    ],
+  },
+];
+
+function suggestNextIntents(
+  messages: ReturnType<typeof useChat>["messages"],
+): Intent[] {
+  const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+  const text = lastAssistant
+    ? lastAssistant.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ")
+    : "";
+  if (!text.trim()) {
+    // After the user has sent a message but no assistant reply yet, fall back to defaults
+    return DEFAULT_INTENTS.slice(0, 3);
+  }
+  const picked: Intent[] = [];
+  const seen = new Set<string>();
+  for (const rule of RULES) {
+    if (!rule.match.test(text)) continue;
+    for (const intent of rule.intents) {
+      if (seen.has(intent.label)) continue;
+      seen.add(intent.label);
+      picked.push(intent);
+      if (picked.length >= 3) return picked;
+    }
+  }
+  // Fill remaining slots with defaults that aren't duplicates
+  for (const intent of DEFAULT_INTENTS) {
+    if (picked.length >= 3) break;
+    if (seen.has(intent.label)) continue;
+    seen.add(intent.label);
+    picked.push(intent);
+  }
+  return picked;
+}

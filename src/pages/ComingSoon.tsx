@@ -17,7 +17,7 @@ export default function ComingSoon() {
         <p className="text-sm text-muted-foreground mt-2">
           We're shipping the close & reconciliation core first. AI Copilot, ERP sync, Risk Intelligence and Reports are on the roadmap.
         </p>
-        <Button asChild variant="outline" size="sm" className="mt-5 gap-2"><Link to="/"><ArrowLeft className="size-3.5" />Back to dashboard</Link></Button>
+        <Button asChild variant="outline" size="sm" className="mt-5 gap-2"><Link to="/app"><ArrowLeft className="size-3.5" />Back to dashboard</Link></Button>
       </div>
     </div>
   );

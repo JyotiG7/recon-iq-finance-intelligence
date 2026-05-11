@@ -1,0 +1,6 @@
+id,date,description,amount,reference
+1,2026-11-01,Wire receipt Globex,48250,INV-2101
+2,2026-11-02,ACH receipt Initech,12480,INV-2102
+3,2026-11-03,Soylent wire,96100,INV-2103
+4,2026-11-04,Hooli partial,2140,INV-2104A
+5,2026-11-05,Hooli partial,2140,INV-2104B

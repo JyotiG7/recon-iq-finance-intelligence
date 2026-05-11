@@ -32,7 +32,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const kyc = org?.kyc_status;
 
   return (
-    <header className="sticky top-0 z-20 h-14 border-b border-border bg-background/70 backdrop-blur-xl backdrop-saturate-150">
+    <header className="sticky top-0 z-20 h-14 border-b border-border bg-background">
       <div className="h-full px-4 flex items-center gap-3">
         <Button variant="ghost" size="icon" className="size-8" onClick={onToggleSidebar}>
           <PanelLeft className="size-4" />

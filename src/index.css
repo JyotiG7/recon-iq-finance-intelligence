@@ -180,9 +180,7 @@
   }
 
   .glass {
-    background: hsl(var(--glass));
-    backdrop-filter: blur(14px) saturate(140%);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    background: hsl(var(--surface-1));
     border: 1px solid hsl(var(--border));
   }
 

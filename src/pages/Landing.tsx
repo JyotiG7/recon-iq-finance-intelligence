@@ -7,7 +7,8 @@ import reconiqLogo from "@/assets/reconiq-logo-full.png";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,
   ShieldCheck, Workflow, Brain, Layers, Lock, Database, CheckCircle2,
-  Zap, Eye, Network, FileSpreadsheet, Activity
+  Zap, Eye, Network, FileSpreadsheet, Activity, Bot, Flame, GitCompare,
+  GraduationCap, FileDown, PlayCircle,
 } from "lucide-react";
 
 const Stat = ({ k, v }: { k: string; v: string }) => (
@@ -44,6 +45,7 @@ export default function Landing() {
             <a href="#problem" className="hover:text-foreground">Problem</a>
             <a href="#workflow" className="hover:text-foreground">Workflow</a>
             <a href="#explainable" className="hover:text-foreground">AI</a>
+            <a href="#intelligence" className="hover:text-foreground">Intelligence</a>
             <a href="#dashboard" className="hover:text-foreground">Executive</a>
             <a href="#platform" className="hover:text-foreground">Platform</a>
             <a href="#enterprise" className="hover:text-foreground">Enterprise</a>
@@ -237,6 +239,54 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* INTELLIGENCE LAYER — new upgrades */}
+      <section id="intelligence" className="py-24 border-t border-border/60">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="max-w-3xl">
+            <div className="text-xs uppercase tracking-[0.2em] text-accent-ai mb-4 inline-flex items-center gap-2">
+              <Sparkles className="size-3.5" /> What's new
+            </div>
+            <h2 className="font-display text-4xl md:text-5xl font-semibold tracking-tight leading-tight">
+              The intelligence layer that closes the loop.
+            </h2>
+            <p className="mt-4 text-muted-foreground max-w-2xl">
+              Five new AI surfaces — already shipping — turn ReconIQ from a reconciliation tool into a continuous close intelligence platform.
+            </p>
+          </div>
+
+          <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[
+              { icon: Bot, tag: "Live", title: "AI Copilot", body: "Ask plain-English questions over close, exceptions, and audit data. Streaming answers, voice input, citations.", to: "/copilot" },
+              { icon: Flame, tag: "Live", title: "Risk Heatmap", body: "Entity × period grid scored by AI. Click any cell to drill into a filtered exception list — by entity, cause, and period.", to: "/risk-heatmap" },
+              { icon: GitCompare, tag: "Live", title: "What's Changed", body: "AI-narrated WoW / MoM / QoQ deltas across exposure, exceptions, match rate, and SLAs.", to: "/whats-changed" },
+              { icon: GraduationCap, tag: "Live", title: "AI Learning", body: "Watch the engine improve with every override and confirm — accuracy chart, signals timeline, category mix.", to: "/ai-learning" },
+              { icon: FileDown, tag: "Live", title: "Board Pack Export", body: "One-click branded PDF — KPIs, heatmap, what-changed, and an AI executive summary. CFO-ready.", to: "/app" },
+              { icon: PlayCircle, tag: "Live", title: "Playback Theater", body: "Cinematic recon timeline — scrub matches, exceptions, and approvals exactly as they happened.", to: "/reconciliations" },
+            ].map((c) => (
+              <Link
+                key={c.title}
+                to={c.to}
+                className="group relative rounded-2xl border border-border/70 bg-surface-1 p-6 hover:border-accent-ai/50 transition-colors"
+              >
+                <div className="flex items-start justify-between mb-5">
+                  <div className="size-10 rounded-lg bg-accent-ai/10 grid place-items-center text-accent-ai">
+                    <c.icon className="size-5" />
+                  </div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-md border bg-success/15 text-success border-success/30">
+                    {c.tag}
+                  </span>
+                </div>
+                <div className="font-display text-lg font-semibold mb-2 flex items-center gap-2">
+                  {c.title}
+                  <ArrowRight className="size-4 text-muted-foreground opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">{c.body}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* EXECUTIVE DASHBOARD */}
       <section id="dashboard" className="py-24 border-t border-border/60 bg-surface-2/40">
         <div className="mx-auto max-w-7xl px-6">
@@ -320,13 +370,17 @@ export default function Landing() {
           <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               { icon: GitMerge, title: "Reconciliation Engine", items: ["Exact, fuzzy, many-to-many matching", "Confidence + feature weights", "FX-aware variance tolerances", "Run history & dataset summaries", "Reconciliations index with SLA"] },
-              { icon: AlertTriangle, title: "Exceptions & Approvals", items: ["Priority + status + root cause", "AI suggested resolutions", "Multi-level approval chain", "Comments & attachments", "KYC-gated mutations"] },
+              { icon: AlertTriangle, title: "Exceptions & Approvals", items: ["Priority + status + root cause", "AI suggested resolutions", "Heatmap drill-down filter", "Multi-level approval chain", "KYC-gated mutations"] },
+              { icon: Bot, title: "AI Copilot (live)", items: ["Plain-English questions over close data", "Streaming answers with citations", "Voice input", "Global dock on every page", "Action-ready handoffs"] },
+              { icon: Flame, title: "Risk Heatmap (live)", items: ["Entity × period × cause grid", "AI risk score per cell", "Top causes in popover", "One-click drill-down to exceptions", "Toggle Entity / Cause / Priority"] },
+              { icon: GitCompare, title: "What's Changed (live)", items: ["WoW / MoM / QoQ deltas", "AI-narrated brief", "Category bars & top drivers", "Exposure & SLA trends", "Direct drill-through"] },
+              { icon: GraduationCap, title: "AI Learning (live)", items: ["Learning signals timeline", "Accuracy trend chart", "Category & surface filters", "Override → improvement loop", "Audit-trailed feedback"] },
+              { icon: FileDown, title: "Board Pack Export (live)", items: ["One-click branded PDF", "AI executive summary", "Toggle KPIs / heatmap / delta", "Period-scoped sections", "Audit-tagged"] },
+              { icon: PlayCircle, title: "Playback Theater (live)", items: ["Cinematic recon timeline", "Scrub matches & exceptions", "SLA replay", "Audit-grade evidence", "From any recon row"] },
               { icon: ShieldCheck, title: "Multi-tenant & RBAC", items: ["Auto-provisioned organizations", "Role hierarchy: owner→viewer", "Email invites with 14-day tokens", "Row-level security on every table", "Per-org data isolation"] },
               { icon: Lock, title: "Onboarding & KYC", items: ["Email/password + Google OAuth", "6-digit email verification", "Org KYC submission flow", "Auto-skip for OAuth users", "Gated route guard"] },
               { icon: Eye, title: "Audit & Governance", items: ["Per-org event log", "Actor, action, target, details", "RLS-scoped read/insert", "Captures recon + KYC events", "Auditor role + view"] },
-              { icon: LineChart, title: "Executive Dashboard", items: ["Close readiness %", "Financial exposure", "SLA breach tracking", "Risk heatmap", "Unresolved exceptions"] },
-              { icon: Upload, title: "Smart Upload", items: ["Excel + CSV parsing", "Auto column mapping", "Quality validation", "Currency & date detection", "Persisted dataset summaries"] },
-              { icon: Sparkles, title: "Roadmap", items: ["AI Copilot (chat over close)", "Risk Intelligence scoring", "ERP integrations", "Reports & exports", "Realtime collaboration"] },
+              { icon: Sparkles, title: "Roadmap", items: ["Risk Intelligence (anomaly scoring)", "ERP integrations (NetSuite, SAP, Oracle)", "Scheduled reports & exports", "Realtime collaboration cursors", "Adjustment posting back to ERP"] },
             ].map((g) => (
               <div key={g.title} className="rounded-2xl border border-border/70 bg-surface-1 p-6 hover:border-accent-ai/40 transition-colors">
                 <div className="flex items-center gap-3 mb-5">

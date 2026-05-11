@@ -397,10 +397,18 @@ export default function Features() {
                   viewport={{ once: true, margin: "-50px" }}
                   transition={{ duration: 0.35, delay: (i % 4) * 0.05 }}
                 >
+                  {(() => {
+                    const isActive = open && activeSlug === f.slug;
+                    return (
                   <button
                     type="button"
                     onClick={() => openFeature(f.slug)}
-                    className="group relative block w-full text-left h-full rounded-2xl border border-border/70 bg-surface-1 p-6 transition-colors hover:border-accent-ai/50 focus:outline-none focus:ring-2 focus:ring-accent-ai/40"
+                    aria-pressed={isActive}
+                    className={`group relative block w-full text-left h-full rounded-2xl border p-6 transition-all focus:outline-none focus:ring-2 focus:ring-accent-ai/40 ${
+                      isActive
+                        ? "border-accent-ai bg-surface-2 ring-2 ring-accent-ai/40 shadow-[0_0_0_1px_hsl(var(--accent-ai)/0.4),0_12px_40px_-12px_hsl(var(--accent-ai)/0.45)]"
+                        : "border-border/70 bg-surface-1 hover:border-accent-ai/50"
+                    }`}
                   >
                     <div className="flex items-start justify-between mb-5">
                       <div className="size-11 rounded-xl bg-accent-ai/10 grid place-items-center text-accent-ai">
@@ -424,10 +432,12 @@ export default function Features() {
                         ))}
                       </div>
                     )}
-                    <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ai opacity-0 group-hover:opacity-100 transition-opacity">
-                      View details <ArrowRight className="size-3.5" />
+                    <div className={`mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ai transition-opacity ${isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
+                      {isActive ? "Showing details" : "View details"} <ArrowRight className="size-3.5" />
                     </div>
                   </button>
+                    );
+                  })()}
                 </motion.div>
               ))}
             </div>

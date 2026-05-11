@@ -11,6 +11,10 @@ import { Button } from "@/components/ui/button";
 import { useRole, roleMeta } from "@/lib/stores/role";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { CommandCenterKpis } from "@/components/dashboard/CommandCenterKpis";
+import { ClosePredictionCard } from "@/components/dashboard/ClosePredictionCard";
+import { LiveActivityStream } from "@/components/dashboard/LiveActivityStream";
+import { AiPulse } from "@/components/ai/AiPulse";
 
 export default function Dashboard() {
   const role = useRole((s) => s.role);
@@ -44,9 +48,14 @@ export default function Dashboard() {
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`${meta.label} · ${currentPeriod} Close`}
-        title="Financial Close — Control Tower"
-        description="Real-time visibility across reconciliations, exceptions, and SLA risk for the period in close."
+        eyebrow={
+          <span className="inline-flex items-center gap-1.5">
+            <AiPulse size={6} />
+            {meta.label} · Financial Close Command Center · {currentPeriod}
+          </span>
+        }
+        title="Financial Close — Command Center"
+        description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2"><Calendar className="size-3.5" />Period: {currentPeriod}</Button>
@@ -54,6 +63,11 @@ export default function Dashboard() {
           </>
         }
       />
+
+      {/* Command Center KPI strip */}
+      <div className="mb-4">
+        <CommandCenterKpis />
+      </div>
 
       {/* Hero: readiness + KPIs */}
       <div className="grid grid-cols-12 gap-4 mb-4">

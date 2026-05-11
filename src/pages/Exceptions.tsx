@@ -14,7 +14,8 @@ import type { ExceptionItem, RootCause } from "@/lib/types";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RootCausePanel } from "@/components/ai/RootCausePanel";
 import { ExceptionGraphView } from "@/components/exceptions/ExceptionGraphView";
-import { Network, List as ListIcon } from "lucide-react";
+import { Network, List as ListIcon, X as XIcon } from "lucide-react";
+import { useSearchParams, Link } from "react-router-dom";
 
 const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
   timing: "Timing difference",
@@ -36,13 +37,30 @@ export default function Exceptions() {
   const [view, setView] = useState<"list" | "graph">("list");
   const [filter, setFilter] = useState<"all" | "open" | "mine">("all");
   const [q, setQ] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const drillEntity = searchParams.get("entity") || "";
+  const drillRootCause = searchParams.get("rootCause") || "";
+  const drillPriority = searchParams.get("priority") || "";
+  const drillPeriod = searchParams.get("period") || "";
+  const drillSource = searchParams.get("source") || "";
+  const hasDrill = !!(drillEntity || drillRootCause || drillPriority);
+
+  const clearDrill = () => {
+    const next = new URLSearchParams(searchParams);
+    ["entity", "rootCause", "priority", "period", "source"].forEach((k) => next.delete(k));
+    setSearchParams(next, { replace: true });
+  };
+
   const filtered = useMemo(() => items
     .filter((e) => filter === "all" ? true : filter === "open" ? e.status !== "resolved" : e.assignee.includes(meta.initials.charAt(0)))
+    .filter((e) => !drillEntity || e.entity === drillEntity)
+    .filter((e) => !drillRootCause || e.rootCause === drillRootCause)
+    .filter((e) => !drillPriority || e.priority === drillPriority)
     .filter((e) => !q || e.title.toLowerCase().includes(q.toLowerCase()) || e.id.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => {
       const score = (e: ExceptionItem) => (e.priority === "critical" ? 4 : e.priority === "high" ? 3 : e.priority === "medium" ? 2 : 1) * 100 + e.ageDays;
       return score(b) - score(a);
-    }), [items, filter, q, meta]);
+    }), [items, filter, q, meta, drillEntity, drillRootCause, drillPriority]);
 
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0];
@@ -81,6 +99,21 @@ export default function Exceptions() {
         }
       />
 
+      {hasDrill && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-ai/30 bg-ai/5 px-3 py-2 text-xs">
+          <span className="font-semibold text-ai uppercase tracking-wider text-[10px]">
+            {drillSource === "heatmap" ? "Drilled from Risk Heatmap" : "Filtered view"}
+          </span>
+          {drillEntity && <Chip label="Entity" value={drillEntity} />}
+          {drillRootCause && <Chip label="Root cause" value={drillRootCause.replace(/_/g, " ")} />}
+          {drillPriority && <Chip label="Priority" value={drillPriority} />}
+          {drillPeriod && <Chip label="Period" value={drillPeriod} />}
+          <span className="ml-auto text-muted-foreground">{filtered.length} match{filtered.length === 1 ? "" : "es"}</span>
+          <button onClick={clearDrill} className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-1 px-2 py-1 hover:bg-surface-2">
+            <XIcon className="size-3" /> Clear
+          </button>
+        </div>
+      )}
       {view === "graph" ? <ExceptionGraphView /> : (
       <div className="grid grid-cols-12 gap-4 min-h-[640px]">
         {/* List */}
@@ -313,5 +346,14 @@ function Stat({ label, value }: { label: string; value: string }) {
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className="font-medium tabular truncate">{value}</div>
     </div>
+  );
+}
+
+function Chip({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-surface-1 border border-border px-2 py-0.5">
+      <span className="text-muted-foreground uppercase tracking-wider text-[9px]">{label}</span>
+      <span className="font-medium">{value}</span>
+    </span>
   );
 }

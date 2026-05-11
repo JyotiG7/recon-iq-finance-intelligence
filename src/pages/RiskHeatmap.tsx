@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Flame, Sparkles } from "lucide-react";
+import { Activity, ArrowDown, ArrowRight, ArrowUp, ExternalLink, Flame, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { useExceptions } from "@/lib/stores/exceptions";
 import { buildHeatGrid, type HeatDimension, type HeatCell } from "@/lib/ai/riskHeatmap";
@@ -13,6 +14,16 @@ const DIMENSIONS: { key: HeatDimension; label: string }[] = [
   { key: "rootCause", label: "By Root Cause" },
   { key: "category", label: "By Priority" },
 ];
+
+function buildDrillUrl(dim: HeatDimension, rowKey: string, period: string) {
+  const params = new URLSearchParams();
+  params.set("source", "heatmap");
+  params.set("period", period);
+  if (dim === "entity") params.set("entity", rowKey);
+  else if (dim === "rootCause") params.set("rootCause", rowKey);
+  else if (dim === "category") params.set("priority", rowKey);
+  return `/exceptions?${params.toString()}`;
+}
 
 const LEVEL_BG: Record<HeatCell["level"], string> = {
   zero: "bg-[hsl(var(--heat-zero))]",
@@ -112,6 +123,12 @@ export default function RiskHeatmap() {
                             </div>
                           </div>
                         )}
+                        <Link
+                          to={buildDrillUrl(dim, row.key, cell.colLabel)}
+                          className="mt-3 inline-flex items-center justify-center gap-1.5 w-full rounded-md gradient-ai text-white text-[11px] font-medium px-2 py-1.5 hover:opacity-90"
+                        >
+                          <ExternalLink className="size-3" /> View {cell.count || "matching"} exception{cell.count === 1 ? "" : "s"}
+                        </Link>
                       </PopoverContent>
                     </Popover>
                   </td>

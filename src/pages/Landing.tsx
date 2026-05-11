@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
+import { useAuth } from "@/app/AuthProvider";
 import reconiqMark from "@/assets/reconiq-mark.png";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,

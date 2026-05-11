@@ -71,8 +71,8 @@ export default function Landing() {
             and explainable intelligence.
           </p>
           <div className="mt-9 flex items-center justify-center gap-3">
-            <Button asChild size="lg" className="gradient-ai text-white border-0 h-12 px-6 shadow-elev">
-              <a href="#cta">Book demo <ArrowRight className="ml-1.5 size-4" /></a>
+            <Button size="lg" onClick={openDemo} className="gradient-ai text-white border-0 h-12 px-6 shadow-elev">
+              Book demo <ArrowRight className="ml-1.5 size-4" />
             </Button>
             <Button asChild size="lg" variant="outline" className="h-12 px-6">
               <Link to="/auth">Explore interactive demo</Link>

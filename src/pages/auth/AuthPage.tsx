@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { lovable } from "@/integrations/lovable";
 import reconiqMark from "@/assets/reconiq-mark.png";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,8 +49,10 @@ export default function AuthPage() {
   const google = async () => {
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
-      if (error) throw error;
+      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+      if (result.error) throw result.error;
+      if (result.redirected) return; // browser is redirecting to Google
+      navigate("/app", { replace: true });
     } catch (e) { toast.error((e as Error).message); setBusy(false); }
   };
 

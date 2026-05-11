@@ -56,6 +56,9 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
   const setMessages = useCopilot((s) => s.setMessages);
   const clear = useCopilot((s) => s.clear);
 
+  // Sources index for the latest assistant turn — keyed by short id used in [ref:id]
+  const [sourcesIndex, setSourcesIndex] = useState<Record<string, CopilotSource>>({});
+
   const transport = useRef(
     new DefaultChatTransport({
       api: `${SUPABASE_URL}/functions/v1/chat-copilot`,
@@ -63,9 +66,16 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
         Authorization: `Bearer ${ANON}`,
         apikey: ANON,
       },
-      prepareSendMessagesRequest: ({ messages }) => ({
-        body: { messages, context: buildOperationalContext() },
-      }),
+      prepareSendMessagesRequest: async ({ messages }) => {
+        const { context, sources } = await buildOperationalContext();
+        // index sources for citation rendering on the next assistant message
+        setSourcesIndex((prev) => {
+          const next = { ...prev };
+          for (const s of sources) next[s.id] = s;
+          return next;
+        });
+        return { body: { messages, context } };
+      },
     }),
   );
 

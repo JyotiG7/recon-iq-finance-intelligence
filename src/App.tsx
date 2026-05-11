@@ -22,6 +22,7 @@ import VerifyEmail from "./pages/onboarding/VerifyEmail";
 import KycForm from "./pages/onboarding/KycForm";
 import TeamPage from "./pages/Team";
 import AcceptInvite from "./pages/AcceptInvite";
+import Landing from "./pages/Landing";
 
 const queryClient = new QueryClient();
 

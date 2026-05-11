@@ -166,7 +166,7 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
         ) : (
           <div className={cn("px-4 py-4 space-y-5", variant === "page" && "max-w-3xl mx-auto px-6")}>
             {messages.map((m) => (
-              <MessageRow key={m.id} message={m} />
+              <MessageRow key={m.id} message={m} sources={sourcesIndex} />
             ))}
             {status === "submitted" && (
               <div className="flex items-center gap-2 text-[12px] text-muted-foreground">

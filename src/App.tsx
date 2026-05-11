@@ -26,6 +26,8 @@ import Landing from "./pages/Landing";
 import Features from "./pages/Features";
 import Copilot from "./pages/Copilot";
 import AiLearning from "./pages/AiLearning";
+import WhatsChanged from "./pages/WhatsChanged";
+import RiskHeatmap from "./pages/RiskHeatmap";
 
 const queryClient = new QueryClient();
 

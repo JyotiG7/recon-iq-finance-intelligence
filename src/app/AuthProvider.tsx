@@ -29,6 +29,7 @@ interface Ctx {
   profile: ProfileCtx | null;
   org: OrgCtx | null;
   membership: MembershipCtx | null;
+  isSuperAdmin: boolean;
   loading: boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;

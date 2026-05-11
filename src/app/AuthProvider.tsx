@@ -29,6 +29,7 @@ interface Ctx {
   profile: ProfileCtx | null;
   org: OrgCtx | null;
   membership: MembershipCtx | null;
+  isSuperAdmin: boolean;
   loading: boolean;
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileCtx | null>(null);
   const [org, setOrg] = useState<OrgCtx | null>(null);
   const [membership, setMembership] = useState<MembershipCtx | null>(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const loadCtx = async (uid: string) => {
@@ -51,6 +53,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .eq("id", uid)
       .maybeSingle();
     setProfile((prof as ProfileCtx) ?? null);
+    const { data: pr } = await supabase
+      .from("platform_roles")
+      .select("role")
+      .eq("user_id", uid)
+      .eq("role", "super_admin")
+      .maybeSingle();
+    setIsSuperAdmin(!!pr);
     if (prof?.active_organization_id) {
       const [{ data: o }, { data: m }] = await Promise.all([
         supabase.from("organizations").select("id, name, slug, kyc_status").eq("id", prof.active_organization_id).maybeSingle(),
@@ -71,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // defer to avoid deadlock
         setTimeout(() => loadCtx(s.user.id).finally(() => setLoading(false)), 0);
       } else {
-        setProfile(null); setOrg(null); setMembership(null); setLoading(false);
+        setProfile(null); setOrg(null); setMembership(null); setIsSuperAdmin(false); setLoading(false);
       }
     });
     supabase.auth.getSession().then(({ data: { session: s } }) => {
@@ -85,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => { await supabase.auth.signOut(); };
 
   return (
-    <AuthCtx.Provider value={{ session, user, profile, org, membership, loading, refresh, signOut }}>
+    <AuthCtx.Provider value={{ session, user, profile, org, membership, isSuperAdmin, loading, refresh, signOut }}>
       {children}
     </AuthCtx.Provider>
   );

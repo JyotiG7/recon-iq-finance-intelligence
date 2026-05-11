@@ -159,42 +159,65 @@ export function FeatureDetailDrawer({ feature, open, onOpenChange, loading = fal
         </SheetHeader>
 
         <div className="px-6 py-6 space-y-8">
-          {/* Carousel */}
-          <Carousel className="w-full">
-            <CarouselContent>
-              {d.screenshots.map((s, i) => (
-                <CarouselItem key={i}>
-                  <div className="relative rounded-xl overflow-hidden border border-border/70 bg-surface-2">
-                    <img
-                      src={s.src}
-                      alt={s.caption}
-                      width={1280}
-                      height={800}
-                      loading="lazy"
-                      className="w-full h-auto block"
-                    />
-                    {feature.status === "soon" && (
-                      <div className="absolute inset-0 grid place-items-center bg-background/40 backdrop-blur-[1px]">
-                        <span className="text-xs uppercase tracking-[0.2em] font-semibold text-foreground/90 px-3 py-1.5 rounded-md border border-border/70 bg-background/80">
-                          Preview · Coming soon
-                        </span>
+          {/* Carousel / Screenshot states */}
+          {loading ? (
+            <ScreenshotSkeleton />
+          ) : d.screenshots.length === 0 ? (
+            <ScreenshotEmpty />
+          ) : (
+            <Carousel className="w-full">
+              <CarouselContent>
+                {d.screenshots.map((s, i) => {
+                  const key = `${feature.slug}-${i}`;
+                  const isLoaded = loadedImages[key];
+                  const isErrored = erroredImages[key];
+                  return (
+                    <CarouselItem key={key}>
+                      <div className="relative rounded-xl overflow-hidden border border-border/70 bg-surface-2">
+                        {/* Skeleton overlay until the image fires onLoad */}
+                        {!isLoaded && !isErrored && (
+                          <div className="absolute inset-0 z-10">
+                            <ScreenshotSkeleton label="Loading preview" />
+                          </div>
+                        )}
+                        {isErrored ? (
+                          <ScreenshotEmpty />
+                        ) : (
+                          <img
+                            src={s.src}
+                            alt={s.caption}
+                            width={1280}
+                            height={800}
+                            loading="lazy"
+                            onLoad={() => setLoadedImages((m) => ({ ...m, [key]: true }))}
+                            onError={() => setErroredImages((m) => ({ ...m, [key]: true }))}
+                            className={`w-full h-auto block transition-opacity duration-300 ${isLoaded ? "opacity-100" : "opacity-0"}`}
+                          />
+                        )}
+                        {feature.status === "soon" && isLoaded && (
+                          <div className="absolute inset-0 grid place-items-center bg-background/40 backdrop-blur-[1px]">
+                            <span className="text-xs uppercase tracking-[0.2em] font-semibold text-foreground/90 px-3 py-1.5 rounded-md border border-border/70 bg-background/80">
+                              Preview · Coming soon
+                            </span>
+                          </div>
+                        )}
                       </div>
-                    )}
-                  </div>
-                  <div className="mt-2 text-xs text-muted-foreground">{s.caption}</div>
-                </CarouselItem>
-              ))}
-            </CarouselContent>
-            {d.screenshots.length > 1 && (
-              <>
-                <CarouselPrevious className="left-2" />
-                <CarouselNext className="right-2" />
-              </>
-            )}
-          </Carousel>
+                      <div className="mt-2 text-xs text-muted-foreground">{s.caption}</div>
+                    </CarouselItem>
+                  );
+                })}
+              </CarouselContent>
+              {d.screenshots.length > 1 && (
+                <>
+                  <CarouselPrevious className="left-2" />
+                  <CarouselNext className="right-2" />
+                </>
+              )}
+            </Carousel>
+          )}
 
           {/* Highlights */}
-          {feature.highlights && feature.highlights.length > 0 && (
+          {!loading && feature.highlights && feature.highlights.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {feature.highlights.map((h) => (
                 <span
@@ -209,29 +232,39 @@ export function FeatureDetailDrawer({ feature, open, onOpenChange, loading = fal
 
           {/* Workflow */}
           <section>
-            <div className="text-xs uppercase tracking-[0.2em] text-accent-ai mb-4">
+            <div className="text-xs uppercase tracking-[0.2em] text-accent-ai mb-4 inline-flex items-center gap-2">
               Workflow
+              {loading && <Loader2 className="size-3 animate-spin" />}
             </div>
-            <ol className="space-y-4">
-              {d.workflow.map((step, i) => (
-                <li key={i} className="flex gap-4">
-                  <div className="flex flex-col items-center">
-                    <div className="size-7 rounded-full border border-accent-ai/40 bg-accent-ai/10 text-accent-ai grid place-items-center text-xs font-semibold">
-                      {i + 1}
+            {loading ? (
+              <WorkflowSkeleton />
+            ) : d.workflow.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border/70 bg-surface-2/40 px-4 py-6 text-center">
+                <div className="text-sm font-medium text-foreground">Workflow coming soon</div>
+                <div className="text-xs text-muted-foreground mt-1">We're still mapping the steps for this feature.</div>
+              </div>
+            ) : (
+              <ol className="space-y-4">
+                {d.workflow.map((step, i) => (
+                  <li key={i} className="flex gap-4">
+                    <div className="flex flex-col items-center">
+                      <div className="size-7 rounded-full border border-accent-ai/40 bg-accent-ai/10 text-accent-ai grid place-items-center text-xs font-semibold">
+                        {i + 1}
+                      </div>
+                      {i < d.workflow.length - 1 && (
+                        <div className="w-px flex-1 bg-border/70 mt-1" />
+                      )}
                     </div>
-                    {i < d.workflow.length - 1 && (
-                      <div className="w-px flex-1 bg-border/70 mt-1" />
-                    )}
-                  </div>
-                  <div className="pb-2 min-w-0">
-                    <div className="font-display font-semibold text-sm">{step.title}</div>
-                    <div className="text-sm text-muted-foreground leading-relaxed mt-1">
-                      {step.body}
+                    <div className="pb-2 min-w-0">
+                      <div className="font-display font-semibold text-sm">{step.title}</div>
+                      <div className="text-sm text-muted-foreground leading-relaxed mt-1">
+                        {step.body}
+                      </div>
                     </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
 
           {/* Routes */}

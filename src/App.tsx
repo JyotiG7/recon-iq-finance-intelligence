@@ -25,6 +25,7 @@ import AcceptInvite from "./pages/AcceptInvite";
 import Landing from "./pages/Landing";
 import Features from "./pages/Features";
 import Copilot from "./pages/Copilot";
+import AiLearning from "./pages/AiLearning";
 
 const queryClient = new QueryClient();
 

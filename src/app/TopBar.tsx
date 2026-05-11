@@ -67,7 +67,13 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           <span className="text-[10px] font-semibold text-warning bg-warning/10 px-1.5 py-0.5 rounded">9d left</span>
         </button>
 
-        {kyc && kyc !== "verified" && (
+        {isSuperAdmin && (
+          <span className="hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-ai/40 bg-ai/10 text-ai text-[11px] font-semibold">
+            <ShieldCheck className="size-3" />Super Admin
+          </span>
+        )}
+
+        {kyc && kyc !== "verified" && !isSuperAdmin && (
           <span className={cn(
             "hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border text-[11px] font-medium",
             kyc === "pending" ? "border-warning/30 bg-warning/5 text-warning" : "border-danger/30 bg-danger/5 text-danger",

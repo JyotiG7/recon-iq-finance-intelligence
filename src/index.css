@@ -266,3 +266,12 @@
   }
   .pulse-ring { animation: pulse-ring 2s ease-out infinite; }
 }
+
+/* Density: compact mode tightens dashboard spacing */
+[data-density="compact"] .density-pad   { padding: 0.625rem !important; }
+[data-density="compact"] .density-pad-x { padding-left: 0.625rem !important; padding-right: 0.625rem !important; }
+[data-density="compact"] .density-pad-y { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+[data-density="compact"] .density-gap   { gap: 0.5rem !important; }
+[data-density="compact"] .density-mb    { margin-bottom: 0.5rem !important; }
+[data-density="compact"] .density-card  { padding: 0.75rem !important; }
+[data-density="compact"] .density-h-chart { height: 170px !important; }

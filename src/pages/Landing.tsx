@@ -46,7 +46,7 @@ export default function Landing() {
           </nav>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm"><Link to="/auth">Sign in</Link></Button>
-            <Button asChild size="sm" className="gradient-ai text-white border-0"><a href="#cta">Book demo</a></Button>
+            <Button size="sm" onClick={openDemo} className="gradient-ai text-white border-0">Book demo</Button>
           </div>
         </div>
       </header>

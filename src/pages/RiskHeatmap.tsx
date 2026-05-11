@@ -113,6 +113,12 @@ export default function RiskHeatmap() {
                             </div>
                           </div>
                         )}
+                        <Link
+                          to={buildDrillUrl(dim, row.key, cell.colLabel, cell.topCauses[0])}
+                          className="mt-3 inline-flex items-center justify-center gap-1.5 w-full rounded-md gradient-ai text-white text-[11px] font-medium px-2 py-1.5 hover:opacity-90"
+                        >
+                          <ExternalLink className="size-3" /> View {cell.count || "matching"} exception{cell.count === 1 ? "" : "s"}
+                        </Link>
                       </PopoverContent>
                     </Popover>
                   </td>

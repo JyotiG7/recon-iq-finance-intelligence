@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot } from "lucide-react";
+import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -11,58 +11,96 @@ import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { toast } from "sonner";
-import type { MatchRow } from "@/lib/types";
+import type { MatchRow, Transaction } from "@/lib/types";
 import { useRole, can } from "@/lib/stores/role";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useUploadStore } from "@/lib/stores/upload";
+import { useNavigate } from "react-router-dom";
+import { runMatch, PHASES } from "@/lib/recon/match";
+import type { Dataset, ParsedTxn } from "@/lib/recon/types";
 
-const STEPS = ["Parsing files", "Normalizing references", "Exact match pass", "AI fuzzy match", "Confidence scoring"];
+// Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
+function fixtureDataset(side: "A" | "B"): Dataset {
+  const txs = side === "A" ? sampleTransactionsA : sampleTransactionsB;
+  const rows: ParsedTxn[] = txs.map((t, i) => ({
+    id: t.id, rowIndex: i + 2, reference: t.reference, normalizedRef: t.normalizedRef,
+    date: t.date, amount: t.amount, party: t.party, description: t.description,
+  }));
+  return {
+    name: side === "A" ? "Demo · GL ledger" : "Demo · Bank statement",
+    side, sourceFile: "demo", headers: [], rawRowCount: rows.length, rows, mapping: [], issues: [],
+    stats: { totalRows: rows.length, validRows: rows.length, errors: 0, warnings: 0,
+      sumAmount: rows.reduce((s, r) => s + r.amount, 0),
+      minDate: rows.reduce((m, r) => !m || r.date < m ? r.date : m, ""),
+      maxDate: rows.reduce((m, r) => !m || r.date > m ? r.date : m, ""),
+      currencies: ["USD"] },
+  };
+}
 
 export default function ReconciliationEngine() {
+  const navigate = useNavigate();
   const role = useRole((s) => s.role);
   const allowed = can(role, "run_match");
+  const { sourceA: stagedA, sourceB: stagedB } = useUploadStore();
+
+  const sourceA = useMemo(() => stagedA ?? fixtureDataset("A"), [stagedA]);
+  const sourceB = useMemo(() => stagedB ?? fixtureDataset("B"), [stagedB]);
+  const usingDemo = !stagedA || !stagedB;
+
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
-  const [hasResults, setHasResults] = useState(true);
+  const [matches, setMatches] = useState<MatchRow[]>(usingDemo ? sampleMatches : []);
+  const [unmatched, setUnmatched] = useState<{ a: ParsedTxn[]; b: ParsedTxn[] }>({ a: [], b: [] });
+  const [hasResults, setHasResults] = useState(usingDemo);
   const [selected, setSelected] = useState<MatchRow | null>(null);
   const [search, setSearch] = useState("");
-  const [matches, setMatches] = useState<MatchRow[]>(sampleMatches);
+  const [showUnmatched, setShowUnmatched] = useState(false);
+
+  // Reset results when staged sources change
+  useEffect(() => {
+    if (!usingDemo) {
+      setMatches([]); setUnmatched({ a: [], b: [] }); setHasResults(false);
+    } else {
+      setMatches(sampleMatches); setHasResults(true);
+    }
+  }, [usingDemo]);
 
   const summary = useMemo(() => ({
     exact: matches.filter((m) => m.type === "exact").length,
     fuzzy: matches.filter((m) => m.type === "fuzzy").length,
     mm: matches.filter((m) => m.type === "many_to_many" || m.type === "one_to_many" || m.type === "many_to_one").length,
     suggested: matches.filter((m) => m.type === "suggested").length,
-    unmatched: 1,
-  }), [matches]);
+    unmatched: unmatched.a.length + unmatched.b.length,
+  }), [matches, unmatched]);
 
-  const runMatch = async () => {
+  const runMatchAction = async () => {
     if (!allowed) { toast.error("Your role can't run matches"); return; }
-    setRunning(true);
-    setHasResults(false);
-    for (let i = 0; i < STEPS.length; i++) {
-      setStep(i);
-      await new Promise((r) => setTimeout(r, 650));
+    setRunning(true); setHasResults(false); setMatches([]);
+    try {
+      const result = await runMatch(sourceA, sourceB, { onPhase: (i) => setStep(i) });
+      setMatches(result.matches);
+      setUnmatched({ a: result.unmatchedA, b: result.unmatchedB });
+      setHasResults(true);
+      toast.success(`AI match complete · ${result.matches.length} matches`, {
+        description: `${result.stats.exact} exact · ${result.stats.fuzzy} fuzzy · ${result.stats.mm} M:M · avg confidence ${result.stats.avgConfidence}%`,
+      });
+    } catch (e) {
+      toast.error("Match failed", { description: String(e) });
+    } finally {
+      setRunning(false); setStep(-1);
     }
-    setRunning(false);
-    setHasResults(true);
-    setStep(-1);
-    toast.success("AI match complete · 8 matches, 1 unmatched", { description: "Confidence avg 89%" });
   };
 
   const filtered = matches.filter((m) =>
-    !search || m.aSide.some((t) => t.reference.toLowerCase().includes(search.toLowerCase())) || m.bSide.some((t) => t.reference.toLowerCase().includes(search.toLowerCase()))
+    !search ||
+    m.aSide.some((t) => t.reference.toLowerCase().includes(search.toLowerCase())) ||
+    m.bSide.some((t) => t.reference.toLowerCase().includes(search.toLowerCase())),
   );
 
   const recon = reconciliations[0];
 
-  const accept = (m: MatchRow) => {
-    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "accepted" } : x));
-    toast.success(`Accepted ${m.id}`);
-  };
-  const reject = (m: MatchRow) => {
-    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "rejected" } : x));
-    toast(`Rejected ${m.id} · sent to exceptions`);
-  };
+  const accept = (m: MatchRow) => { setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "accepted" } : x)); toast.success(`Accepted ${m.id}`); };
+  const reject = (m: MatchRow) => { setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "rejected" } : x)); toast(`Rejected ${m.id} · sent to exceptions`); };
 
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
@@ -72,11 +110,12 @@ export default function ReconciliationEngine() {
         description={`${recon.name} — match transactions across two sources with explainable AI.`}
         actions={
           <>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
             <Tooltip>
               <TooltipTrigger asChild>
                 <span>
-                  <Button size="sm" disabled={!allowed || running} onClick={runMatch} className="gap-2 gradient-ai text-white border-0 hover:opacity-90 disabled:opacity-50">
+                  <Button size="sm" disabled={!allowed || running} onClick={runMatchAction} className="gap-2 gradient-ai text-white border-0 hover:opacity-90 disabled:opacity-50">
                     {running ? <><Bot className="size-3.5 animate-pulse" />Running…</> : <><Play className="size-3.5" />Run AI auto-match</>}
                   </Button>
                 </span>
@@ -86,6 +125,14 @@ export default function ReconciliationEngine() {
           </>
         }
       />
+
+      {usingDemo && (
+        <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 p-3 flex items-center gap-2 text-[13px]">
+          <AlertCircle className="size-4 text-warning" />
+          <span><span className="font-medium">Demo dataset.</span> {!stagedA && !stagedB ? "Upload both sources" : !stagedA ? "Source A not staged" : "Source B not staged"} to run on your own data.</span>
+          <Button size="sm" variant="outline" className="ml-auto gap-1.5 h-7" onClick={() => navigate("/upload")}><Upload className="size-3" />Open Upload Center</Button>
+        </div>
+      )}
 
       {/* Summary chips */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
@@ -104,10 +151,10 @@ export default function ReconciliationEngine() {
             <div className="flex items-center gap-3 mb-3">
               <div className="size-7 rounded-md gradient-ai grid place-items-center pulse-ring"><Sparkles className="size-3.5 text-white" /></div>
               <div className="text-sm font-medium">AI is reconciling…</div>
-              <span className="ml-auto text-[11px] text-muted-foreground font-mono">{step + 1}/{STEPS.length}</span>
+              <span className="ml-auto text-[11px] text-muted-foreground font-mono">{step + 1}/{PHASES.length}</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-5 gap-2">
-              {STEPS.map((s, i) => (
+              {PHASES.map((s, i) => (
                 <div key={s} className={cn(
                   "rounded-md border p-2.5 text-[12px] flex items-center gap-2 transition-colors",
                   i < step ? "border-success/30 bg-success/5 text-success" :
@@ -125,13 +172,13 @@ export default function ReconciliationEngine() {
 
       {/* Source previews */}
       <div className="grid grid-cols-12 gap-4 mb-4">
-        <SourcePanel title="Source A — General Ledger" rows={sampleTransactionsA} />
+        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} />
         <div className="col-span-12 md:col-span-1 hidden md:flex items-center justify-center">
           <div className="size-10 rounded-full border border-ai/30 bg-ai/5 grid place-items-center">
             <ArrowRightLeft className="size-4 text-ai" />
           </div>
         </div>
-        <SourcePanel title="Source B — Bank statement" rows={sampleTransactionsB} />
+        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} />
       </div>
 
       {/* Match table */}
@@ -150,7 +197,7 @@ export default function ReconciliationEngine() {
           <div className="p-12 text-center">
             <div className="inline-flex size-12 rounded-full bg-ai/10 text-ai grid place-items-center mb-3"><Zap className="size-5" /></div>
             <div className="font-display text-base font-semibold">Ready to reconcile</div>
-            <div className="text-[13px] text-muted-foreground mt-1">Run AI auto-match to identify exact, fuzzy and many-to-many pairings.</div>
+            <div className="text-[13px] text-muted-foreground mt-1">Run AI auto-match to identify exact, fuzzy and many-to-many pairings across {sourceA.rows.length.toLocaleString()} × {sourceB.rows.length.toLocaleString()} rows.</div>
           </div>
         ) : (
           <div className="overflow-x-auto scrollbar-thin">
@@ -168,26 +215,20 @@ export default function ReconciliationEngine() {
               <tbody>
                 {filtered.map((m, i) => (
                   <motion.tr key={m.id}
-                    initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}
+                    initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.4) }}
                     className={cn("border-b border-border last:border-0 hover:bg-surface-2/60 transition-colors",
                       m.status === "accepted" && "bg-success/5",
                       m.status === "rejected" && "bg-danger/5 opacity-60")}>
                     <td className="px-4 py-3"><MatchTypeBadge type={m.type} /></td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
-                        {m.aSide.map((t) => (
-                          <span key={t.id} className="font-mono text-[11.5px] px-1.5 py-0.5 rounded bg-surface-2 border border-border">{t.reference}</span>
-                        ))}
+                        {m.aSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.aSide.reduce((a, t) => a + t.amount, 0))}</div>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-1">
-                        {m.bSide.map((t) => (
-                          <span key={t.id} className="font-mono text-[11.5px] px-1.5 py-0.5 rounded bg-surface-2 border border-border">
-                            {t.reference} {t.normalizedRef !== t.reference && <span className="text-ai">→ {t.normalizedRef}</span>}
-                          </span>
-                        ))}
+                        {m.bSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
                     </td>
@@ -210,11 +251,35 @@ export default function ReconciliationEngine() {
                     </td>
                   </motion.tr>
                 ))}
+                {filtered.length === 0 && (
+                  <tr><td colSpan={6} className="px-4 py-10 text-center text-[13px] text-muted-foreground">No matches found.</td></tr>
+                )}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      {/* Unmatched */}
+      {hasResults && (unmatched.a.length > 0 || unmatched.b.length > 0) && (
+        <div className="mt-4 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden">
+          <button onClick={() => setShowUnmatched((v) => !v)} className="w-full flex items-center gap-3 p-4 border-b border-border hover:bg-surface-2/40 text-left">
+            <div className="font-display text-base font-semibold">Unmatched</div>
+            <span className="text-[11px] text-muted-foreground">{unmatched.a.length} on Source A · {unmatched.b.length} on Source B</span>
+            <ChevronRight className={cn("ml-auto size-4 text-muted-foreground transition-transform", showUnmatched && "rotate-90")} />
+          </button>
+          <AnimatePresence>
+            {showUnmatched && (
+              <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-x divide-border">
+                  <UnmatchedList title="Source A" rows={unmatched.a} />
+                  <UnmatchedList title="Source B" rows={unmatched.b} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
 
       {/* Explain drawer */}
       <Sheet open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
@@ -235,7 +300,6 @@ export default function ReconciliationEngine() {
                     <div className="text-[12px] text-muted-foreground pb-1">model: <span className="font-mono">recon-fuzzy-v3.2</span></div>
                   </div>
                 </div>
-
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Reasoning</div>
                   <ul className="space-y-1.5">
@@ -244,7 +308,6 @@ export default function ReconciliationEngine() {
                     ))}
                   </ul>
                 </div>
-
                 <div>
                   <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Feature contributions</div>
                   <div className="space-y-2">
@@ -261,13 +324,12 @@ export default function ReconciliationEngine() {
                     ))}
                   </div>
                 </div>
-
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-border bg-surface-2 p-3">
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Source A</div>
                     {selected.aSide.map((t) => (
                       <div key={t.id} className="mt-1.5 text-[12px]">
-                        <div className="font-mono">{t.reference}</div>
+                        <div className="font-mono">{t.reference}{t.normalizedRef !== t.reference && <span className="text-ai"> → {t.normalizedRef}</span>}</div>
                         <div className="font-mono tabular text-foreground/80">{fmtCurrency(t.amount)}</div>
                         <div className="text-muted-foreground">{t.party} · {t.date}</div>
                       </div>
@@ -277,14 +339,13 @@ export default function ReconciliationEngine() {
                     <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Source B</div>
                     {selected.bSide.map((t) => (
                       <div key={t.id} className="mt-1.5 text-[12px]">
-                        <div className="font-mono">{t.reference} <span className="text-ai">→ {t.normalizedRef}</span></div>
+                        <div className="font-mono">{t.reference}{t.normalizedRef !== t.reference && <span className="text-ai"> → {t.normalizedRef}</span>}</div>
                         <div className="font-mono tabular text-foreground/80">{fmtCurrency(t.amount)}</div>
                         <div className="text-muted-foreground">{t.party} · {t.date}</div>
                       </div>
                     ))}
                   </div>
                 </div>
-
                 <div className="flex items-center gap-2 pt-2">
                   <Button className="flex-1 gap-2" disabled={!allowed} onClick={() => { accept(selected); setSelected(null); }}>
                     <Check className="size-3.5" />Accept match
@@ -299,6 +360,15 @@ export default function ReconciliationEngine() {
         </SheetContent>
       </Sheet>
     </div>
+  );
+}
+
+function RefChip({ t }: { t: Transaction }) {
+  const changed = t.normalizedRef && t.normalizedRef !== t.reference;
+  return (
+    <span className="font-mono text-[11.5px] px-1.5 py-0.5 rounded bg-surface-2 border border-border">
+      {t.reference}{changed && <span className="text-ai"> → {t.normalizedRef}</span>}
+    </span>
   );
 }
 
@@ -318,20 +388,43 @@ function Chip({ label, value, tone }: { label: string; value: number; tone: "suc
   );
 }
 
-function SourcePanel({ title, rows }: { title: string; rows: typeof sampleTransactionsA }) {
+function SourcePanel({ title, dataset }: { title: string; dataset: Dataset }) {
   return (
     <div className="col-span-12 md:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden">
       <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-        <div className="text-[12px] font-semibold">{title}</div>
-        <div className="text-[11px] text-muted-foreground font-mono">{rows.length} rows</div>
+        <div className="text-[12px] font-semibold truncate">{title}</div>
+        <div className="text-[11px] text-muted-foreground font-mono">{dataset.rows.length.toLocaleString()} rows</div>
       </div>
       <div className="max-h-44 overflow-y-auto scrollbar-thin">
         <table className="w-full text-[12px]">
           <tbody>
-            {rows.slice(0, 7).map((t) => (
+            {dataset.rows.slice(0, 8).map((t) => (
               <tr key={t.id} className="border-b border-border last:border-0">
                 <td className="px-3 py-1.5 font-mono">{t.reference}</td>
                 <td className="px-3 py-1.5 text-muted-foreground truncate max-w-[140px]">{t.party}</td>
+                <td className="px-3 py-1.5 text-right font-mono tabular">{fmtCurrency(t.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function UnmatchedList({ title, rows }: { title: string; rows: ParsedTxn[] }) {
+  return (
+    <div>
+      <div className="px-4 py-2 text-[11px] uppercase tracking-wider text-muted-foreground bg-surface-2/40">{title} · {rows.length}</div>
+      <div className="max-h-72 overflow-y-auto scrollbar-thin">
+        <table className="w-full text-[12px]">
+          <tbody>
+            {rows.length === 0 && <tr><td className="px-4 py-6 text-center text-muted-foreground">All matched 🎉</td></tr>}
+            {rows.map((t) => (
+              <tr key={t.id} className="border-b border-border last:border-0">
+                <td className="px-3 py-1.5 font-mono">{t.reference}</td>
+                <td className="px-3 py-1.5 text-muted-foreground truncate max-w-[140px]">{t.party}</td>
+                <td className="px-3 py-1.5 font-mono tabular text-muted-foreground">{t.date}</td>
                 <td className="px-3 py-1.5 text-right font-mono tabular">{fmtCurrency(t.amount)}</td>
               </tr>
             ))}

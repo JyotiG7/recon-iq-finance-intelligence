@@ -14,16 +14,494 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      audit_events: {
+        Row: {
+          action: string
+          actor: string | null
+          actor_label: string | null
+          created_at: string
+          details: Json | null
+          id: string
+          organization_id: string
+          target: string | null
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          actor_label?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          organization_id: string
+          target?: string | null
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          actor_label?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          organization_id?: string
+          target?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      email_verification_codes: {
+        Row: {
+          attempts: number
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          attempts?: number
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          email: string
+          expires_at: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      org_invitations: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: string | null
+          created_at: string
+          email: string
+          expires_at: string
+          id: string
+          invited_by: string | null
+          organization_id: string
+          role: Database["public"]["Enums"]["app_role"]
+          token: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          organization_id: string
+          role?: Database["public"]["Enums"]["app_role"]
+          token: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: string | null
+          created_at?: string
+          email?: string
+          expires_at?: string
+          id?: string
+          invited_by?: string | null
+          organization_id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          token?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_invitations_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      org_kyc_submissions: {
+        Row: {
+          business_email_domain: string
+          business_type: string
+          country: string
+          created_at: string
+          description: string | null
+          id: string
+          legal_name: string
+          organization_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: Database["public"]["Enums"]["kyc_status"]
+          submitted_by: string | null
+          tax_id: string | null
+        }
+        Insert: {
+          business_email_domain: string
+          business_type: string
+          country: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          legal_name: string
+          organization_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["kyc_status"]
+          submitted_by?: string | null
+          tax_id?: string | null
+        }
+        Update: {
+          business_email_domain?: string
+          business_type?: string
+          country?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          legal_name?: string
+          organization_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: Database["public"]["Enums"]["kyc_status"]
+          submitted_by?: string | null
+          tax_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "org_kyc_submissions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organization_members: {
+        Row: {
+          id: string
+          invited_by: string | null
+          joined_at: string
+          organization_id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          invited_by?: string | null
+          joined_at?: string
+          organization_id: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          invited_by?: string | null
+          joined_at?: string
+          organization_id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_members_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          kyc_status: Database["public"]["Enums"]["kyc_status"]
+          kyc_submitted_at: string | null
+          kyc_verified_at: string | null
+          name: string
+          slug: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kyc_status?: Database["public"]["Enums"]["kyc_status"]
+          kyc_submitted_at?: string | null
+          kyc_verified_at?: string | null
+          name: string
+          slug: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kyc_status?: Database["public"]["Enums"]["kyc_status"]
+          kyc_submitted_at?: string | null
+          kyc_verified_at?: string | null
+          name?: string
+          slug?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      profiles: {
+        Row: {
+          active_organization_id: string | null
+          avatar_url: string | null
+          created_at: string
+          email: string | null
+          email_verified_for_kyc: boolean
+          full_name: string | null
+          id: string
+          updated_at: string
+        }
+        Insert: {
+          active_organization_id?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          email_verified_for_kyc?: boolean
+          full_name?: string | null
+          id: string
+          updated_at?: string
+        }
+        Update: {
+          active_organization_id?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          email?: string | null
+          email_verified_for_kyc?: boolean
+          full_name?: string | null
+          id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_active_organization_id_fkey"
+            columns: ["active_organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reconciliation_runs: {
+        Row: {
+          avg_confidence: number
+          dataset_a_id: string | null
+          dataset_b_id: string | null
+          exact: number
+          fuzzy: number
+          id: string
+          match_count: number
+          mm: number
+          organization_id: string
+          ran_at: string
+          run_by: string | null
+          suggested: number
+          unmatched: number
+        }
+        Insert: {
+          avg_confidence?: number
+          dataset_a_id?: string | null
+          dataset_b_id?: string | null
+          exact?: number
+          fuzzy?: number
+          id?: string
+          match_count?: number
+          mm?: number
+          organization_id: string
+          ran_at?: string
+          run_by?: string | null
+          suggested?: number
+          unmatched?: number
+        }
+        Update: {
+          avg_confidence?: number
+          dataset_a_id?: string | null
+          dataset_b_id?: string | null
+          exact?: number
+          fuzzy?: number
+          id?: string
+          match_count?: number
+          mm?: number
+          organization_id?: string
+          ran_at?: string
+          run_by?: string | null
+          suggested?: number
+          unmatched?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reconciliation_runs_dataset_a_id_fkey"
+            columns: ["dataset_a_id"]
+            isOneToOne: false
+            referencedRelation: "uploaded_dataset_summaries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reconciliation_runs_dataset_b_id_fkey"
+            columns: ["dataset_b_id"]
+            isOneToOne: false
+            referencedRelation: "uploaded_dataset_summaries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reconciliation_runs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tenant_exceptions: {
+        Row: {
+          amount: number | null
+          assignee: string | null
+          category: string | null
+          created_at: string
+          details: Json | null
+          id: string
+          organization_id: string
+          severity: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          amount?: number | null
+          assignee?: string | null
+          category?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          organization_id: string
+          severity?: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          amount?: number | null
+          assignee?: string | null
+          category?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+          organization_id?: string
+          severity?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tenant_exceptions_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      uploaded_dataset_summaries: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          currencies: string[] | null
+          id: string
+          mapping: Json | null
+          max_date: string | null
+          min_date: string | null
+          name: string | null
+          organization_id: string
+          row_count: number
+          sheet_name: string | null
+          side: string
+          source_file: string | null
+          sum_amount: number
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          currencies?: string[] | null
+          id?: string
+          mapping?: Json | null
+          max_date?: string | null
+          min_date?: string | null
+          name?: string | null
+          organization_id: string
+          row_count?: number
+          sheet_name?: string | null
+          side: string
+          source_file?: string | null
+          sum_amount?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          currencies?: string[] | null
+          id?: string
+          mapping?: Json | null
+          max_date?: string | null
+          min_date?: string | null
+          name?: string | null
+          organization_id?: string
+          row_count?: number
+          sheet_name?: string | null
+          side?: string
+          source_file?: string | null
+          sum_amount?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "uploaded_dataset_summaries_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      current_org_id: { Args: never; Returns: string }
+      has_org_role: {
+        Args: { _org: string; _role: Database["public"]["Enums"]["app_role"] }
+        Returns: boolean
+      }
+      has_org_role_at_least: {
+        Args: { _min: Database["public"]["Enums"]["app_role"]; _org: string }
+        Returns: boolean
+      }
+      is_kyc_verified: { Args: { _org: string }; Returns: boolean }
+      is_org_member: { Args: { _org: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "owner" | "admin" | "member" | "viewer"
+      kyc_status: "unsubmitted" | "pending" | "verified" | "rejected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -150,6 +628,9 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["owner", "admin", "member", "viewer"],
+      kyc_status: ["unsubmitted", "pending", "verified", "rejected"],
+    },
   },
 } as const

@@ -31,7 +31,7 @@ export function ClosePredictionCard() {
       className={cn("relative rounded-xl border bg-gradient-to-br shadow-glass overflow-hidden", tone)}
     >
       <div className="absolute -top-16 -right-16 size-44 rounded-full bg-danger/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
+      <div className="relative p-4">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <ShieldAlert className="size-4 text-danger" />

@@ -21,11 +21,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useCopilot, SUGGESTED_PROMPTS, TODAY_INTENTS, type TodayIntent } from "@/lib/stores/copilot";
-import { buildOperationalContext } from "@/lib/ai/context";
+import { buildOperationalContext, type CopilotSource } from "@/lib/ai/context";
 import { StreamingMarkdown } from "@/components/ai/StreamingMarkdown";
 import { SuggestedPrompts } from "@/components/ai/SuggestedPrompts";
 import { AiPulse } from "@/components/ai/AiPulse";
 import { useSpeechRecognition } from "@/lib/hooks/useSpeechRecognition";
+import { Link } from "react-router-dom";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;

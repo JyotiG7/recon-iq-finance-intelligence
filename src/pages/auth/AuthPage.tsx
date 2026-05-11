@@ -55,7 +55,8 @@ export default function AuthPage() {
       const result = await lovable.auth.signInWithOAuth("google", { redirect_uri });
       if (result.error) throw result.error;
       if (result.redirected) return; // browser is redirecting to Google
-      nav(dest || "/app", { replace: true });
+      // Token-flow path: forward to callback so onboarding gating applies.
+      nav(`/auth/callback${dest ? `?from=${encodeURIComponent(dest)}` : ""}`, { replace: true });
     } catch (e) { toast.error((e as Error).message); setBusy(false); }
   };
 

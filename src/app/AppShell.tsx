@@ -20,9 +20,10 @@ export function AppShell() {
   useSequenceShortcut(["g", "u"], () => navigate("/upload"));
 
   return (
-    <div className="min-h-screen w-full flex bg-background bg-grid bg-grid-fade">
+    <div className="relative min-h-screen w-full flex bg-background">
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
       <Sidebar collapsed={collapsed} />
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative z-10 flex-1 min-w-0 flex flex-col">
         <TopBar onToggleSidebar={() => setCollapsed((v) => !v)} onOpenCmdK={() => setCmdOpen(true)} />
         <main className="flex-1 min-w-0">
           <Outlet />

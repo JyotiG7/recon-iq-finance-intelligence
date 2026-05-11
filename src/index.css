@@ -171,10 +171,12 @@
     background-image:
       radial-gradient(hsl(var(--grid)) 1px, transparent 1px);
     background-size: 24px 24px;
+    mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
   }
 
   .bg-grid-fade {
-    mask-image: radial-gradient(ellipse at top, black 30%, transparent 75%);
+    /* deprecated: fade is now built into .bg-grid */
   }
 
   .glass {

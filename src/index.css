@@ -146,6 +146,17 @@
     --sidebar-accent-foreground: 220 20% 96%;
     --sidebar-border: 230 18% 14%;
     --sidebar-ring: 250 90% 68%;
+
+    /* Heatmap intensity ramp (dark) */
+    --heat-zero: 230 20% 14%;
+    --heat-low: 152 64% 36%;
+    --heat-mid: 38 92% 52%;
+    --heat-high: 24 92% 56%;
+    --heat-critical: 358 80% 60%;
+
+    --delta-up: 152 64% 52%;
+    --delta-down: 358 80% 64%;
+    --delta-neutral: 220 12% 64%;
   }
 }
 

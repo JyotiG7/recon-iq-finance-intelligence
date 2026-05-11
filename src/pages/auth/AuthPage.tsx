@@ -39,8 +39,9 @@ export default function AuthPage() {
       }
       const pending = sessionStorage.getItem("pendingInvite");
       if (pending) { sessionStorage.removeItem("pendingInvite"); nav(`/invite/${pending}`, { replace: true }); return; }
-      const dest = (loc.state as { from?: string } | null)?.from || "/app";
-      nav(dest, { replace: true });
+      const dest = (loc.state as { from?: string } | null)?.from;
+      // Route through callback so onboarding gating (verify-email / KYC) is applied consistently.
+      nav(`/auth/callback${dest ? `?from=${encodeURIComponent(dest)}` : ""}`, { replace: true });
     } catch (e) {
       toast.error((e as Error).message);
     } finally { setBusy(false); }
@@ -54,7 +55,8 @@ export default function AuthPage() {
       const result = await lovable.auth.signInWithOAuth("google", { redirect_uri });
       if (result.error) throw result.error;
       if (result.redirected) return; // browser is redirecting to Google
-      nav(dest || "/app", { replace: true });
+      // Token-flow path: forward to callback so onboarding gating applies.
+      nav(`/auth/callback${dest ? `?from=${encodeURIComponent(dest)}` : ""}`, { replace: true });
     } catch (e) { toast.error((e as Error).message); setBusy(false); }
   };
 

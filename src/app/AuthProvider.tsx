@@ -96,3 +96,17 @@ export function useAuth() {
   if (!c) throw new Error("useAuth must be used within AuthProvider");
   return c;
 }
+
+/** Compute the right post-login destination based on onboarding state. */
+export function resolveOnboardingDest(
+  profile: ProfileCtx | null,
+  org: OrgCtx | null,
+  preferred?: string | null,
+): string {
+  if (!profile) return "/app";
+  if (!profile.email_verified_for_kyc) return "/onboarding/verify-email";
+  if (org && (org.kyc_status === "unsubmitted" || org.kyc_status === "rejected")) {
+    return "/onboarding/kyc";
+  }
+  return preferred || "/app";
+}

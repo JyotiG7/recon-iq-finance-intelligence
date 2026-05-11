@@ -34,7 +34,7 @@ export default function KycForm() {
       if (error) throw error;
       toast.success("KYC submitted", { description: "Your workspace is now verified." });
       await refresh();
-      nav("/", { replace: true });
+      nav("/app", { replace: true });
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(false); }
   };

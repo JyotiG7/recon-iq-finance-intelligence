@@ -6,7 +6,7 @@ export default function AuthCallback() {
   const nav = useNavigate();
   useEffect(() => {
     // supabase-js auto-handles the hash; just bounce home
-    const t = setTimeout(() => nav("/", { replace: true }), 200);
+    const t = setTimeout(() => nav("/app", { replace: true }), 200);
     return () => clearTimeout(t);
   }, [nav]);
   return (

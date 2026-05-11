@@ -14,7 +14,7 @@ export function AppShell() {
 
   useShortcut("mod+k", useCallback(() => setCmdOpen((v) => !v), []));
   useShortcut("t", useCallback(() => toggleTheme(), [toggleTheme]));
-  useSequenceShortcut(["g", "d"], () => navigate("/"));
+  useSequenceShortcut(["g", "d"], () => navigate("/app"));
   useSequenceShortcut(["g", "r"], () => navigate("/reconciliations"));
   useSequenceShortcut(["g", "e"], () => navigate("/exceptions"));
   useSequenceShortcut(["g", "u"], () => navigate("/upload"));

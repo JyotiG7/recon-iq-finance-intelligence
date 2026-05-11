@@ -22,6 +22,7 @@ import VerifyEmail from "./pages/onboarding/VerifyEmail";
 import KycForm from "./pages/onboarding/KycForm";
 import TeamPage from "./pages/Team";
 import AcceptInvite from "./pages/AcceptInvite";
+import Landing from "./pages/Landing";
 
 const queryClient = new QueryClient();
 
@@ -34,13 +35,14 @@ const App = () => (
         <BrowserRouter>
           <AuthProvider>
             <Routes>
+              <Route path="/" element={<Landing />} />
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/invite/:token" element={<AcceptInvite />} />
               <Route path="/onboarding/verify-email" element={<RequireAuth><VerifyEmail /></RequireAuth>} />
               <Route path="/onboarding/kyc" element={<RequireAuth><KycForm /></RequireAuth>} />
               <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-                <Route path="/" element={<Dashboard />} />
+                <Route path="/app" element={<Dashboard />} />
                 <Route path="/reconciliations" element={<Reconciliations />} />
                 <Route path="/engine" element={<ReconciliationEngine />} />
                 <Route path="/engine/:id" element={<ReconciliationEngine />} />
@@ -50,7 +52,7 @@ const App = () => (
                 <Route path="/team" element={<TeamPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/coming-soon" element={<ComingSoon />} />
-                <Route path="/admin" element={<Navigate to="/" replace />} />
+                <Route path="/admin" element={<Navigate to="/app" replace />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

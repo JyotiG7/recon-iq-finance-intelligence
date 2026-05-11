@@ -37,7 +37,7 @@ export default function AuthPage() {
       }
       const pending = sessionStorage.getItem("pendingInvite");
       if (pending) { sessionStorage.removeItem("pendingInvite"); nav(`/invite/${pending}`, { replace: true }); return; }
-      const dest = (loc.state as { from?: string } | null)?.from || "/";
+      const dest = (loc.state as { from?: string } | null)?.from || "/app";
       nav(dest, { replace: true });
     } catch (e) {
       toast.error((e as Error).message);

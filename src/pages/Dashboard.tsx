@@ -112,7 +112,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <AiInsightsCard />
+        <div className="col-span-12 lg:col-span-4"><ClosePredictionCard /></div>
       </div>
 
       {/* Entity grid + heatmap */}
@@ -169,8 +169,11 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Activity feed */}
-      <ActivityFeed />
+      {/* Live activity + insights */}
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-12 lg:col-span-7"><ActivityFeed /></div>
+        <div className="col-span-12 lg:col-span-5 min-h-[420px]"><LiveActivityStream /></div>
+      </div>
     </div>
   );
 }

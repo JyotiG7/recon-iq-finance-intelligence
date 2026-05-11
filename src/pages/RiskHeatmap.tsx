@@ -15,7 +15,7 @@ const DIMENSIONS: { key: HeatDimension; label: string }[] = [
   { key: "category", label: "By Priority" },
 ];
 
-function buildDrillUrl(dim: HeatDimension, rowKey: string, period: string, topCause?: string) {
+function buildDrillUrl(dim: HeatDimension, rowKey: string, period: string) {
   const params = new URLSearchParams();
   params.set("source", "heatmap");
   params.set("period", period);

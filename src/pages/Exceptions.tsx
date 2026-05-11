@@ -348,3 +348,12 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+
+function Chip({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-surface-1 border border-border px-2 py-0.5">
+      <span className="text-muted-foreground uppercase tracking-wider text-[9px]">{label}</span>
+      <span className="font-medium">{value}</span>
+    </span>
+  );
+}

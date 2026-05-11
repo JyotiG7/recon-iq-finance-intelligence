@@ -15,6 +15,18 @@ const DIMENSIONS: { key: HeatDimension; label: string }[] = [
   { key: "category", label: "By Priority" },
 ];
 
+function buildDrillUrl(dim: HeatDimension, rowKey: string, period: string, topCause?: string) {
+  const params = new URLSearchParams();
+  params.set("source", "heatmap");
+  params.set("period", period);
+  if (dim === "entity") params.set("entity", rowKey);
+  else if (dim === "rootCause") params.set("rootCause", rowKey);
+  else if (dim === "category") params.set("priority", rowKey);
+  // Add top cause as secondary filter when drilling by entity
+  if (dim === "entity" && topCause) params.set("rootCause", topCause);
+  return `/exceptions?${params.toString()}`;
+}
+
 const LEVEL_BG: Record<HeatCell["level"], string> = {
   zero: "bg-[hsl(var(--heat-zero))]",
   low: "bg-[hsl(var(--heat-low)/0.7)]",

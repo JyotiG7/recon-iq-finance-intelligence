@@ -138,6 +138,8 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
 
   const greeting = useMemo(getGreeting, []);
 
+  const nextIntents = useMemo(() => suggestNextIntents(messages), [messages]);
+
   return (
     <div className="flex h-full flex-col bg-surface-1">
       {/* Header */}

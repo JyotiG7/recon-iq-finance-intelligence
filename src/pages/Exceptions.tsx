@@ -37,13 +37,30 @@ export default function Exceptions() {
   const [view, setView] = useState<"list" | "graph">("list");
   const [filter, setFilter] = useState<"all" | "open" | "mine">("all");
   const [q, setQ] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const drillEntity = searchParams.get("entity") || "";
+  const drillRootCause = searchParams.get("rootCause") || "";
+  const drillPriority = searchParams.get("priority") || "";
+  const drillPeriod = searchParams.get("period") || "";
+  const drillSource = searchParams.get("source") || "";
+  const hasDrill = !!(drillEntity || drillRootCause || drillPriority);
+
+  const clearDrill = () => {
+    const next = new URLSearchParams(searchParams);
+    ["entity", "rootCause", "priority", "period", "source"].forEach((k) => next.delete(k));
+    setSearchParams(next, { replace: true });
+  };
+
   const filtered = useMemo(() => items
     .filter((e) => filter === "all" ? true : filter === "open" ? e.status !== "resolved" : e.assignee.includes(meta.initials.charAt(0)))
+    .filter((e) => !drillEntity || e.entity === drillEntity)
+    .filter((e) => !drillRootCause || e.rootCause === drillRootCause)
+    .filter((e) => !drillPriority || e.priority === drillPriority)
     .filter((e) => !q || e.title.toLowerCase().includes(q.toLowerCase()) || e.id.toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => {
       const score = (e: ExceptionItem) => (e.priority === "critical" ? 4 : e.priority === "high" ? 3 : e.priority === "medium" ? 2 : 1) * 100 + e.ageDays;
       return score(b) - score(a);
-    }), [items, filter, q, meta]);
+    }), [items, filter, q, meta, drillEntity, drillRootCause, drillPriority]);
 
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0];

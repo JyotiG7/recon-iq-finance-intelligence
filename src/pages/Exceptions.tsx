@@ -99,6 +99,21 @@ export default function Exceptions() {
         }
       />
 
+      {hasDrill && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-ai/30 bg-ai/5 px-3 py-2 text-xs">
+          <span className="font-semibold text-ai uppercase tracking-wider text-[10px]">
+            {drillSource === "heatmap" ? "Drilled from Risk Heatmap" : "Filtered view"}
+          </span>
+          {drillEntity && <Chip label="Entity" value={drillEntity} />}
+          {drillRootCause && <Chip label="Root cause" value={drillRootCause.replace(/_/g, " ")} />}
+          {drillPriority && <Chip label="Priority" value={drillPriority} />}
+          {drillPeriod && <Chip label="Period" value={drillPeriod} />}
+          <span className="ml-auto text-muted-foreground">{filtered.length} match{filtered.length === 1 ? "" : "es"}</span>
+          <button onClick={clearDrill} className="inline-flex items-center gap-1 rounded-md border border-border bg-surface-1 px-2 py-1 hover:bg-surface-2">
+            <XIcon className="size-3" /> Clear
+          </button>
+        </div>
+      )}
       {view === "graph" ? <ExceptionGraphView /> : (
       <div className="grid grid-cols-12 gap-4 min-h-[640px]">
         {/* List */}

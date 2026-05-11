@@ -1,26 +1,52 @@
-## Plan
+## Problem
 
-1. **Centralize post-login destination logic**
-   - Add a small helper in `AuthProvider` that determines the correct landing path after sign-in:
-     - No verified KYC email -> `/onboarding/verify-email`
-     - Email verified and KYC unsubmitted/rejected -> `/onboarding/kyc`
-     - KYC pending/verified -> `/app`
-   - This prevents `/` and `/auth/callback` from guessing before profile/org context is loaded.
+The app shell renders the dotted grid + page background on a single element:
 
-2. **Fix Google OAuth callback navigation**
-   - Update `AuthCallback.tsx` to wait until auth context finishes loading, then route using the centralized onboarding destination.
-   - Preserve invite handling (`pendingInvite`) first.
-   - Only honor a `from` route if the user is already allowed to access it; otherwise send them to the required onboarding step.
+```tsx
+// src/app/AppShell.tsx
+<div className="min-h-screen w-full flex bg-background bg-grid bg-grid-fade">
+```
 
-3. **Fix password sign-in navigation**
-   - Update `AuthPage.tsx` so email/password sign-in does not immediately navigate to `/app` before context refresh completes.
-   - Route through the same post-login logic or `/auth/callback` flow so KYC gating is consistent across Google and password login.
+`bg-grid-fade` applies a CSS `mask-image` (radial ellipse, transparent at ~75%) to that element. A CSS mask fades **everything painted by that element**, not just the grid pattern. So the solid `bg-background` color is also masked away toward the left edge, right edge, and corners, exposing the darker `<body>` underneath. That is the hazy/shady halo the user sees.
 
-4. **Fix signed-in users landing on `/`**
-   - Update `Landing.tsx` to use the same computed destination after loading, so signed-in users go to KYC when required and dashboard only when onboarding is complete.
+```text
+       top center (opaque) 
+            ▲
+   ─────────┼─────────       ← grid + bg fully visible
+   │        │        │
+   │  hazy  │  hazy  │       ← mask fades everything
+   │ corner │ corner │          → body color shows through
+   ─────────┴─────────
+```
 
-5. **Validation**
-   - Check that the route flow is:
-     - Google sign-in -> `/auth/callback` -> `/onboarding/verify-email` or `/onboarding/kyc` or `/app`
-     - Existing signed-in visit to `/` -> same destination logic
-     - Direct visit to protected routes still uses `RequireAuth` as the safety gate.
+## Fix
+
+Move the grid pattern + its fade to a separate, absolutely-positioned background layer. Keep the solid page color on the parent (unmasked) so corners and edges stay uniform.
+
+### Changes
+
+1. **`src/index.css`** — turn `.bg-grid` into a self-contained backdrop utility that includes its own fade, applied as a pseudo-layer:
+   - Keep the dotted `radial-gradient` background-image on `.bg-grid`.
+   - Apply the `mask-image` directly inside `.bg-grid` (so only the grid dots fade, not the page background).
+   - Remove the separate `.bg-grid-fade` utility (or keep it as a no-op alias for safety).
+
+2. **`src/app/AppShell.tsx`** — restructure so the grid is a sibling absolute layer behind the content, not a class on the same element as `bg-background`:
+   ```tsx
+   <div className="relative min-h-screen w-full flex bg-background">
+     <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid" />
+     {/* sidebar + main as before, with relative z-10 wrapper */}
+   </div>
+   ```
+   This guarantees the solid background is never masked, only the decorative grid is.
+
+### Validation
+
+- Open `/upload` (current route) and `/app` — corners and side edges should match the center color, no halo.
+- Confirm the dotted grid still fades softly toward the bottom/edges.
+- Check both light and dark themes.
+- Verify TopBar's `backdrop-blur` still reads correctly against the now-uniform background (no behavior change expected).
+
+### Out of scope
+
+- TopBar `backdrop-blur` (functioning as intended; not the source of the edge haze).
+- Glass utility, sidebar styling, theme tokens.

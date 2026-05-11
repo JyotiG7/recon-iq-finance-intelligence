@@ -17,6 +17,25 @@ PLAYWRIGHT_BASE_URL=https://reconiq.lovable.app bun run e2e/scripts/capture-auth
 
 This writes `e2e/fixtures/storageState.json`. Keep it out of source control.
 
+## Running in CI
+
+A GitHub Actions workflow at `.github/workflows/e2e.yml` runs Playwright on every pull request and on pushes to `main`. It builds the app, serves it via `vite preview`, and runs the suite against `http://localhost:8080`.
+
+Because `storageState.json` cannot be committed, CI sets `SKIP_AUTH_SPECS=1`, which tells `playwright.config.ts` to ignore every spec that requires a signed-in session (dashboard, reconciliations, exceptions, copilot, etc.). The public `auth.spec.ts` still runs.
+
+Artifacts uploaded on every run (open the PR's **Checks** tab → **E2E Tests** → **Artifacts**):
+
+- `playwright-report` — full HTML report (14-day retention)
+- `playwright-test-results` — traces, videos, and screenshots for any failed test (7-day retention)
+
+### Enabling the full suite in CI
+
+To exercise the auth-gated specs in CI:
+
+1. Add repo secrets `E2E_USER_EMAIL` and `E2E_USER_PASSWORD`.
+2. Update `e2e/scripts/capture-auth.ts` to read those env vars and sign in headlessly when present.
+3. Uncomment the `e2e-auth` job at the bottom of `.github/workflows/e2e.yml`.
+
 ## Run the suite
 
 ```bash

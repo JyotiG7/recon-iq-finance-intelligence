@@ -15,10 +15,12 @@ import { CommandCenterKpis } from "@/components/dashboard/CommandCenterKpis";
 import { ClosePredictionCard } from "@/components/dashboard/ClosePredictionCard";
 import { LiveActivityStream } from "@/components/dashboard/LiveActivityStream";
 import { AiPulse } from "@/components/ai/AiPulse";
+import { ExportBoardPackDialog } from "@/components/export/ExportBoardPackDialog";
 
 export default function Dashboard() {
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const stats = useMemo(() => {
     const total = reconciliations.length;

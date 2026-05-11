@@ -14,7 +14,8 @@ import type { ExceptionItem, RootCause } from "@/lib/types";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RootCausePanel } from "@/components/ai/RootCausePanel";
 import { ExceptionGraphView } from "@/components/exceptions/ExceptionGraphView";
-import { Network, List as ListIcon } from "lucide-react";
+import { Network, List as ListIcon, X as XIcon } from "lucide-react";
+import { useSearchParams, Link } from "react-router-dom";
 
 const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
   timing: "Timing difference",

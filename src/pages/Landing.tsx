@@ -1,7 +1,8 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
+import { useAuth } from "@/app/AuthProvider";
 import reconiqMark from "@/assets/reconiq-mark.png";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,
@@ -25,6 +26,11 @@ const Pill = ({ children }: { children: React.ReactNode }) => (
 export default function Landing() {
   const [demoOpen, setDemoOpen] = useState(false);
   const openDemo = () => setDemoOpen(true);
+  const { session, loading } = useAuth();
+  const nav = useNavigate();
+  useEffect(() => {
+    if (!loading && session) nav("/app", { replace: true });
+  }, [loading, session, nav]);
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <BookDemoModal open={demoOpen} onOpenChange={setDemoOpen} />

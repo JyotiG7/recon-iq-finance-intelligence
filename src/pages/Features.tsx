@@ -203,6 +203,8 @@ const GROUPS: Group[] = [
       },
     ],
   },
+  {
+    eyebrow: "Governance",
     title: "Audit-ready by default",
     blurb: "Every action logged. Every decision explainable. Every role enforced.",
     items: [

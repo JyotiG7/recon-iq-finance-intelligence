@@ -23,6 +23,7 @@ import KycForm from "./pages/onboarding/KycForm";
 import TeamPage from "./pages/Team";
 import AcceptInvite from "./pages/AcceptInvite";
 import Landing from "./pages/Landing";
+import Features from "./pages/Features";
 
 const queryClient = new QueryClient();
 
@@ -43,6 +44,7 @@ const App = () => (
               <Route path="/onboarding/kyc" element={<RequireAuth><KycForm /></RequireAuth>} />
               <Route element={<RequireAuth><AppShell /></RequireAuth>}>
                 <Route path="/app" element={<Dashboard />} />
+                <Route path="/features" element={<Features />} />
                 <Route path="/reconciliations" element={<Reconciliations />} />
                 <Route path="/engine" element={<ReconciliationEngine />} />
                 <Route path="/engine/:id" element={<ReconciliationEngine />} />

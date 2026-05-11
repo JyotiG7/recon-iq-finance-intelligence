@@ -18,6 +18,7 @@ interface Item {
 
 const ITEMS: Item[] = [
   { to: "/", label: "Close Dashboard", icon: LayoutDashboard, group: "Workspace" },
+  { to: "/features", label: "Features", icon: Sparkles, group: "Workspace" },
   { to: "/reconciliations", label: "Reconciliations", icon: ListChecks, group: "Reconciliation" },
   { to: "/engine", label: "AI Match Engine", icon: GitMerge, group: "Reconciliation", badge: "AI" },
   { to: "/exceptions", label: "Exceptions", icon: AlertTriangle, group: "Reconciliation" },

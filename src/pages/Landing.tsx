@@ -239,6 +239,54 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* INTELLIGENCE LAYER — new upgrades */}
+      <section id="intelligence" className="py-24 border-t border-border/60">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="max-w-3xl">
+            <div className="text-xs uppercase tracking-[0.2em] text-accent-ai mb-4 inline-flex items-center gap-2">
+              <Sparkles className="size-3.5" /> What's new
+            </div>
+            <h2 className="font-display text-4xl md:text-5xl font-semibold tracking-tight leading-tight">
+              The intelligence layer that closes the loop.
+            </h2>
+            <p className="mt-4 text-muted-foreground max-w-2xl">
+              Five new AI surfaces — already shipping — turn ReconIQ from a reconciliation tool into a continuous close intelligence platform.
+            </p>
+          </div>
+
+          <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {[
+              { icon: Bot, tag: "Live", title: "AI Copilot", body: "Ask plain-English questions over close, exceptions, and audit data. Streaming answers, voice input, citations.", to: "/copilot" },
+              { icon: Flame, tag: "Live", title: "Risk Heatmap", body: "Entity × period grid scored by AI. Click any cell to drill into a filtered exception list — by entity, cause, and period.", to: "/risk-heatmap" },
+              { icon: GitCompare, tag: "Live", title: "What's Changed", body: "AI-narrated WoW / MoM / QoQ deltas across exposure, exceptions, match rate, and SLAs.", to: "/whats-changed" },
+              { icon: GraduationCap, tag: "Live", title: "AI Learning", body: "Watch the engine improve with every override and confirm — accuracy chart, signals timeline, category mix.", to: "/ai-learning" },
+              { icon: FileDown, tag: "Live", title: "Board Pack Export", body: "One-click branded PDF — KPIs, heatmap, what-changed, and an AI executive summary. CFO-ready.", to: "/app" },
+              { icon: PlayCircle, tag: "Live", title: "Playback Theater", body: "Cinematic recon timeline — scrub matches, exceptions, and approvals exactly as they happened.", to: "/reconciliations" },
+            ].map((c) => (
+              <Link
+                key={c.title}
+                to={c.to}
+                className="group relative rounded-2xl border border-border/70 bg-surface-1 p-6 hover:border-accent-ai/50 transition-colors"
+              >
+                <div className="flex items-start justify-between mb-5">
+                  <div className="size-10 rounded-lg bg-accent-ai/10 grid place-items-center text-accent-ai">
+                    <c.icon className="size-5" />
+                  </div>
+                  <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-md border bg-success/15 text-success border-success/30">
+                    {c.tag}
+                  </span>
+                </div>
+                <div className="font-display text-lg font-semibold mb-2 flex items-center gap-2">
+                  {c.title}
+                  <ArrowRight className="size-4 text-muted-foreground opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
+                </div>
+                <p className="text-sm text-muted-foreground leading-relaxed">{c.body}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* EXECUTIVE DASHBOARD */}
       <section id="dashboard" className="py-24 border-t border-border/60 bg-surface-2/40">
         <div className="mx-auto max-w-7xl px-6">

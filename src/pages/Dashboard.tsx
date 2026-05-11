@@ -56,10 +56,33 @@ export default function Dashboard() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2"><Calendar className="size-3.5" />Period: {currentPeriod}</Button>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setExportOpen(true)}>
+              <FileDown className="size-3.5" /> Export Board Pack
+            </Button>
             <Button size="sm" className="gap-2 gradient-ai text-white border-0 hover:opacity-90"><Sparkles className="size-3.5" />Run AI close brief</Button>
           </>
         }
       />
+
+      {/* Intelligence quick links */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+        <Link to="/whats-changed" className="group rounded-xl border border-ai/30 bg-gradient-to-br from-ai/5 to-primary/5 p-4 flex items-center gap-3 hover:border-ai/60 transition">
+          <div className="size-10 rounded-lg gradient-ai grid place-items-center text-white"><GitCompare className="size-5" /></div>
+          <div className="flex-1">
+            <div className="text-sm font-semibold flex items-center gap-2">What changed this week? <ArrowUpRight className="size-3.5 opacity-0 group-hover:opacity-100 transition" /></div>
+            <div className="text-xs text-muted-foreground">AI-narrated period-over-period delta across exceptions, exposure & recon health</div>
+          </div>
+        </Link>
+        <Link to="/risk-heatmap" className="group rounded-xl border border-warning/30 bg-gradient-to-br from-warning/5 to-danger/5 p-4 flex items-center gap-3 hover:border-warning/60 transition">
+          <div className="size-10 rounded-lg bg-gradient-to-br from-warning to-danger grid place-items-center text-white"><Flame className="size-5" /></div>
+          <div className="flex-1">
+            <div className="text-sm font-semibold flex items-center gap-2">Predictive risk heatmap <ArrowUpRight className="size-3.5 opacity-0 group-hover:opacity-100 transition" /></div>
+            <div className="text-xs text-muted-foreground">Composite exposure index per entity × period, with WMA forecast for next period</div>
+          </div>
+        </Link>
+      </div>
+
+      <ExportBoardPackDialog open={exportOpen} onOpenChange={setExportOpen} />
 
       {/* Command Center KPI strip */}
       <div className="mb-4">

@@ -16,11 +16,24 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080";
 const out = path.resolve(__dirname, "..", "fixtures", "storageState.json");
 
 async function main() {
-  const browser = await chromium.launch({ headless: false });
+  const email = process.env.E2E_USER_EMAIL;
+  const password = process.env.E2E_USER_PASSWORD;
+  const headless = !!email && !!password; // headless when creds provided (CI)
+
+  const browser = await chromium.launch({ headless });
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   await page.goto(`${baseURL}/auth`);
-  console.log("\n👉 Sign in inside the opened browser. The script will save the session once you land on /app.\n");
+
+  if (email && password) {
+    console.log(`🔐 Signing in headlessly as ${email}…`);
+    await page.fill("#email", email);
+    await page.fill("#password", password);
+    await page.getByRole("button", { name: /^sign in$/i }).click();
+  } else {
+    console.log("\n👉 Sign in inside the opened browser. The script will save the session once you land on /app.\n");
+  }
+
   await page.waitForURL(/\/app(\b|\/|$)/, { timeout: 5 * 60_000 });
   fs.mkdirSync(path.dirname(out), { recursive: true });
   await ctx.storageState({ path: out });

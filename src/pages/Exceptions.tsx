@@ -63,13 +63,25 @@ export default function Exceptions() {
         description="Investigate, resolve, and approve exceptions with AI-suggested actions."
         actions={
           <>
+            <div className="inline-flex rounded-md border border-border bg-surface-1 p-0.5">
+              <button onClick={() => setView("list")}
+                className={cn("px-2.5 py-1 text-[11px] rounded font-medium uppercase tracking-wider inline-flex items-center gap-1",
+                  view === "list" ? "bg-ai/15 text-ai" : "text-muted-foreground hover:text-foreground")}>
+                <ListIcon className="size-3" />List
+              </button>
+              <button onClick={() => setView("graph")}
+                className={cn("px-2.5 py-1 text-[11px] rounded font-medium uppercase tracking-wider inline-flex items-center gap-1",
+                  view === "graph" ? "bg-ai/15 text-ai" : "text-muted-foreground hover:text-foreground")}>
+                <Network className="size-3" />Graph
+              </button>
+            </div>
             <Button variant="outline" size="sm" className="gap-2"><Filter className="size-3.5" />Filter</Button>
             <Button size="sm" className="gap-2 gradient-ai text-white border-0 hover:opacity-90"><Sparkles className="size-3.5" />Auto-resolve eligible</Button>
           </>
         }
       />
 
-      <div className="grid grid-cols-12 gap-4 min-h-[640px]">
+      {view === "graph" ? <ExceptionGraphView /> : (
         {/* List */}
         <div className="col-span-12 lg:col-span-3 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
           <div className="p-3 border-b border-border space-y-2">

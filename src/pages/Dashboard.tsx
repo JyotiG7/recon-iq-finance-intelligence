@@ -167,11 +167,7 @@ export default function Dashboard() {
 }
 
 function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: number }) {
-  const size = 128;
-  const strokeWidth = 9;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const strokeOffset = circumference * (1 - score / 100);
+  const progressDeg = Math.max(0, Math.min(score, 100)) * 3.6;
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -184,40 +180,19 @@ function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: num
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ai/15 text-ai">AI</span>
         </div>
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
-          <div className="relative mx-auto grid size-[128px] shrink-0 place-items-center sm:mx-0">
-            <svg className="absolute inset-0" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-              <circle
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                stroke="hsl(var(--surface-3))"
-                strokeWidth={strokeWidth}
-                fill="none"
-              />
-              <motion.circle
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                stroke="url(#grad-r)"
-                strokeWidth={strokeWidth}
-                fill="none"
-                strokeLinecap="round"
-                strokeDasharray={circumference}
-                initial={{ strokeDashoffset: circumference }}
-                animate={{ strokeDashoffset: strokeOffset }}
-                transition={{ duration: 1.2, ease: "easeOut" }}
-                transform={`rotate(-90 ${size / 2} ${size / 2})`}
-              />
-              <defs>
-                <linearGradient id="grad-r" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="hsl(var(--accent-ai))" />
-                  <stop offset="100%" stopColor="hsl(var(--accent-ai-glow))" />
-                </linearGradient>
-              </defs>
-            </svg>
-            <div className="text-center">
+          <div
+            className="relative mx-auto grid size-[128px] shrink-0 place-items-center rounded-full p-[9px] shadow-[inset_0_0_0_1px_hsl(var(--border)/0.35)] sm:mx-0"
+            style={{
+              background: `conic-gradient(from -90deg, hsl(var(--accent-ai)) 0deg, hsl(var(--accent-ai-glow)) ${progressDeg}deg, hsl(var(--surface-3)) ${progressDeg}deg 360deg)`,
+            }}
+            role="img"
+            aria-label={`Close readiness score ${score} out of 100`}
+          >
+            <div className="grid size-full place-items-center rounded-full bg-surface-1 shadow-[inset_0_0_28px_hsl(var(--background)/0.38)]">
+              <div className="text-center">
               <div className="font-display text-[34px] font-bold leading-none tabular">{score}</div>
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">/ 100</div>
+              </div>
             </div>
           </div>
           <div className="min-w-0 flex-1 space-y-2">

@@ -197,7 +197,7 @@ export function renderBoardPack(input: BoardPackInput) {
       new Date(s.at).toLocaleDateString(),
       s.category,
       s.action,
-      s.summary?.slice(0, 80) ?? "",
+      s.description?.slice(0, 80) ?? "",
     ]);
     autoTable(doc, {
       startY: (doc as any).lastAutoTable.finalY + 16,

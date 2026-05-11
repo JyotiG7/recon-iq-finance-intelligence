@@ -1,0 +1,59 @@
+import { create } from "zustand";
+import { exceptions as seedExc, auditEvents as seedAudit } from "../mock/data";
+import type { ExceptionItem, ExceptionStatus, AuditEvent, Role } from "../types";
+
+interface ExceptionState {
+  items: ExceptionItem[];
+  audit: AuditEvent[];
+  setStatus: (id: string, status: ExceptionStatus, actor: { name: string; role: Role }) => void;
+  addComment: (id: string, comment: ExceptionItem["comments"][number]) => void;
+  approveLevel: (id: string, level: number, actor: { name: string; role: Role }) => void;
+}
+
+export const useExceptions = create<ExceptionState>((set) => ({
+  items: seedExc,
+  audit: seedAudit,
+  setStatus: (id, status, actor) =>
+    set((s) => ({
+      items: s.items.map((e) => (e.id === id ? { ...e, status } : e)),
+      audit: [
+        {
+          id: `A-${Date.now()}`,
+          at: new Date().toISOString(),
+          actor,
+          action: `Updated status → ${status}`,
+          target: id,
+          category: "exception",
+        },
+        ...s.audit,
+      ],
+    })),
+  addComment: (id, comment) =>
+    set((s) => ({
+      items: s.items.map((e) => (e.id === id ? { ...e, comments: [...e.comments, comment] } : e)),
+    })),
+  approveLevel: (id, level, actor) =>
+    set((s) => ({
+      items: s.items.map((e) => {
+        if (e.id !== id) return e;
+        const chain = e.approvalChain.map((step, i, arr) => {
+          if (step.level === level) return { ...step, status: "approved" as const, at: "just now" };
+          if (step.level === level + 1 && arr[i - 1]?.level === level) return { ...step, status: "pending" as const };
+          return step;
+        });
+        const allApproved = chain.every((s) => s.status === "approved");
+        return { ...e, approvalChain: chain, status: allApproved ? ("resolved" as const) : ("pending_approval" as const) };
+      }),
+      audit: [
+        {
+          id: `A-${Date.now()}`,
+          at: new Date().toISOString(),
+          actor,
+          action: `Approved level ${level}`,
+          target: id,
+          category: "approval",
+        },
+        ...s.audit,
+      ],
+    })),
+}));

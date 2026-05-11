@@ -302,6 +302,49 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* COMPLETE PLATFORM */}
+      <section id="platform" className="py-24 border-t border-border/60">
+        <div className="mx-auto max-w-7xl px-6">
+          <div className="max-w-3xl">
+            <div className="text-xs uppercase tracking-[0.2em] text-accent-ai mb-4">The complete platform</div>
+            <h2 className="font-display text-4xl md:text-5xl font-semibold tracking-tight">Every capability shipping today.</h2>
+            <p className="mt-4 text-muted-foreground max-w-2xl">
+              A full operational view of what's already live in ReconIQ — engine, governance, onboarding, and the roadmap.
+            </p>
+          </div>
+
+          <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              { icon: GitMerge, title: "Reconciliation Engine", items: ["Exact, fuzzy, many-to-many matching", "Confidence + feature weights", "FX-aware variance tolerances", "Run history & dataset summaries", "Reconciliations index with SLA"] },
+              { icon: AlertTriangle, title: "Exceptions & Approvals", items: ["Priority + status + root cause", "AI suggested resolutions", "Multi-level approval chain", "Comments & attachments", "KYC-gated mutations"] },
+              { icon: ShieldCheck, title: "Multi-tenant & RBAC", items: ["Auto-provisioned organizations", "Role hierarchy: owner→viewer", "Email invites with 14-day tokens", "Row-level security on every table", "Per-org data isolation"] },
+              { icon: Lock, title: "Onboarding & KYC", items: ["Email/password + Google OAuth", "6-digit email verification", "Org KYC submission flow", "Auto-skip for OAuth users", "Gated route guard"] },
+              { icon: Eye, title: "Audit & Governance", items: ["Per-org event log", "Actor, action, target, details", "RLS-scoped read/insert", "Captures recon + KYC events", "Auditor role + view"] },
+              { icon: LineChart, title: "Executive Dashboard", items: ["Close readiness %", "Financial exposure", "SLA breach tracking", "Risk heatmap", "Unresolved exceptions"] },
+              { icon: Upload, title: "Smart Upload", items: ["Excel + CSV parsing", "Auto column mapping", "Quality validation", "Currency & date detection", "Persisted dataset summaries"] },
+              { icon: Sparkles, title: "Roadmap", items: ["AI Copilot (chat over close)", "Risk Intelligence scoring", "ERP integrations", "Reports & exports", "Realtime collaboration"] },
+            ].map((g) => (
+              <div key={g.title} className="rounded-2xl border border-border/70 bg-surface-1 p-6 hover:border-accent-ai/40 transition-colors">
+                <div className="flex items-center gap-3 mb-5">
+                  <div className="size-10 rounded-lg bg-accent-ai/10 grid place-items-center text-accent-ai">
+                    <g.icon className="size-5" />
+                  </div>
+                  <div className="font-display text-base font-semibold">{g.title}</div>
+                </div>
+                <ul className="space-y-2.5 text-sm text-muted-foreground">
+                  {g.items.map((i) => (
+                    <li key={i} className="flex items-start gap-2">
+                      <CheckCircle2 className="size-4 mt-0.5 text-accent-ai/80 flex-shrink-0" />
+                      <span className="text-foreground/85">{i}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* SOCIAL PROOF */}
       <section className="py-24 border-t border-border/60 bg-surface-2/40">
         <div className="mx-auto max-w-7xl px-6">

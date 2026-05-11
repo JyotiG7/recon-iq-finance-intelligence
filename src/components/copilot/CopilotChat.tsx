@@ -1,19 +1,53 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
-import { motion, AnimatePresence } from "framer-motion";
-import { Bot, Send, Sparkles, Trash2, User, Square } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  Bot,
+  Send,
+  Sparkles,
+  Trash2,
+  User,
+  Square,
+  Mic,
+  MicOff,
+  CalendarClock,
+  AlertTriangle,
+  ShieldAlert,
+  Activity,
+  FileText,
+  CheckCircle2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { useCopilot, SUGGESTED_PROMPTS } from "@/lib/stores/copilot";
+import { useCopilot, SUGGESTED_PROMPTS, TODAY_INTENTS, type TodayIntent } from "@/lib/stores/copilot";
 import { buildOperationalContext } from "@/lib/ai/context";
 import { StreamingMarkdown } from "@/components/ai/StreamingMarkdown";
 import { SuggestedPrompts } from "@/components/ai/SuggestedPrompts";
 import { AiPulse } from "@/components/ai/AiPulse";
+import { useSpeechRecognition } from "@/lib/hooks/useSpeechRecognition";
 import { cn } from "@/lib/utils";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const ANON = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+const INTENT_ICON: Record<TodayIntent["icon"], React.ComponentType<{ className?: string }>> = {
+  close: CalendarClock,
+  exceptions: AlertTriangle,
+  exposure: ShieldAlert,
+  anomaly: Activity,
+  report: FileText,
+  approvals: CheckCircle2,
+};
+
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 5) return "Working late";
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  if (h < 22) return "Good evening";
+  return "Working late";
+}
 
 export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" }) {
   const persistedMessages = useCopilot((s) => s.messages);
@@ -39,36 +73,58 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
     transport: transport.current,
   });
 
-  // Persist on every change
   useEffect(() => {
     setMessages(messages);
   }, [messages, setMessages]);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const valueRef = useRef("");
+  const [draft, setDraft] = useState("");
 
-  // autofocus
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
 
-  // autoscroll
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, status]);
 
   const submit = (text?: string) => {
-    const value = (text ?? valueRef.current).trim();
+    const value = (text ?? draft).trim();
     if (!value || status === "streaming" || status === "submitted") return;
     sendMessage({ text: value });
-    if (inputRef.current) inputRef.current.value = "";
-    valueRef.current = "";
+    setDraft("");
     requestAnimationFrame(() => inputRef.current?.focus());
+  };
+
+  // Voice
+  const baseDraftRef = useRef("");
+  const voice = useSpeechRecognition({
+    onResult: (text) => {
+      const merged = (baseDraftRef.current ? baseDraftRef.current + " " : "") + text;
+      setDraft(merged);
+    },
+    onFinal: (text) => {
+      const merged = (baseDraftRef.current ? baseDraftRef.current + " " : "") + text;
+      setDraft(merged);
+      baseDraftRef.current = merged;
+      requestAnimationFrame(() => inputRef.current?.focus());
+    },
+  });
+
+  const toggleVoice = () => {
+    if (voice.listening) {
+      voice.stop();
+      return;
+    }
+    baseDraftRef.current = draft.trim();
+    voice.start();
   };
 
   const isLoading = status === "submitted" || status === "streaming";
   const empty = messages.length === 0;
+
+  const greeting = useMemo(getGreeting, []);
 
   return (
     <div className="flex h-full flex-col bg-surface-1">
@@ -94,7 +150,7 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
       {/* Transcript */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-thin">
         {empty ? (
-          <EmptyState onPick={(p) => submit(p)} variant={variant} />
+          <EmptyState onPick={(p) => submit(p)} variant={variant} greeting={greeting} />
         ) : (
           <div className={cn("px-4 py-4 space-y-5", variant === "page" && "max-w-3xl mx-auto px-6")}>
             {messages.map((m) => (
@@ -119,12 +175,21 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
             className="mb-2"
           />
         )}
-        <div className={cn("relative rounded-lg border border-border bg-surface-2 focus-within:border-ai/50 focus-within:ring-2 focus-within:ring-ai/15 transition-all", variant === "page" && "max-w-3xl mx-auto")}>
+        <div
+          className={cn(
+            "relative rounded-lg border bg-surface-2 transition-all",
+            voice.listening
+              ? "border-ai/60 ring-2 ring-ai/25 shadow-[0_0_0_4px_hsl(var(--ai)/0.08)]"
+              : "border-border focus-within:border-ai/50 focus-within:ring-2 focus-within:ring-ai/15",
+            variant === "page" && "max-w-3xl mx-auto",
+          )}
+        >
           <Textarea
             ref={inputRef}
-            placeholder="Ask anything about close, exceptions, exposure, or anomalies…"
-            className="min-h-[60px] max-h-[180px] resize-none border-0 bg-transparent focus-visible:ring-0 text-[13.5px] pr-14 py-3"
-            onChange={(e) => { valueRef.current = e.target.value; }}
+            value={draft}
+            placeholder={voice.listening ? "Listening… speak your command" : "Type or press the mic to speak — ask anything about close, exceptions, or exposure"}
+            className="min-h-[64px] max-h-[180px] resize-none border-0 bg-transparent focus-visible:ring-0 text-[13.5px] pr-24 py-3"
+            onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
@@ -133,22 +198,61 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
             }}
             disabled={isLoading}
           />
-          <div className="absolute right-2 bottom-2">
+
+          {voice.listening && (
+            <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-1.5 text-[10.5px] font-medium text-ai">
+              <span className="relative flex size-1.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ai opacity-75" />
+                <span className="relative inline-flex size-1.5 rounded-full bg-ai" />
+              </span>
+              Listening
+            </div>
+          )}
+
+          <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
+            {voice.supported && (
+              <Button
+                size="icon"
+                variant={voice.listening ? "default" : "outline"}
+                className={cn(
+                  "h-8 w-8",
+                  voice.listening && "gradient-ai text-white border-0",
+                )}
+                onClick={toggleVoice}
+                disabled={isLoading}
+                title={voice.listening ? "Stop voice input" : "Speak your command"}
+              >
+                {voice.listening ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
+              </Button>
+            )}
             {isLoading ? (
               <Button size="icon" variant="outline" className="h-8 w-8" onClick={stop} title="Stop">
                 <Square className="size-3.5 fill-current" />
               </Button>
             ) : (
-              <Button size="icon" className="h-8 w-8 gradient-ai text-white border-0 hover:opacity-90" onClick={() => submit()} title="Send">
+              <Button
+                size="icon"
+                className="h-8 w-8 gradient-ai text-white border-0 hover:opacity-90 disabled:opacity-40"
+                onClick={() => submit()}
+                disabled={!draft.trim()}
+                title="Send"
+              >
                 <Send className="size-3.5" />
               </Button>
             )}
           </div>
         </div>
         <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted-foreground/70">
-          <span>Enter to send · Shift+Enter for newline</span>
+          <span>
+            {voice.supported
+              ? "Enter to send · Shift+Enter newline · Mic to speak"
+              : "Enter to send · Shift+Enter for newline"}
+          </span>
           <span className="font-mono">ReconIQ AI · gemini-3-flash</span>
         </div>
+        {voice.error && (
+          <div className="mt-1 text-[10px] text-destructive/80">Voice: {voice.error}</div>
+        )}
       </div>
     </div>
   );
@@ -185,9 +289,22 @@ function MessageRow({ message }: { message: ReturnType<typeof useChat>["messages
   );
 }
 
-function EmptyState({ onPick, variant }: { onPick: (p: string) => void; variant: "dock" | "page" }) {
+function EmptyState({
+  onPick,
+  variant,
+  greeting,
+}: {
+  onPick: (p: string) => void;
+  variant: "dock" | "page";
+  greeting: string;
+}) {
   return (
-    <div className={cn("h-full flex flex-col items-center justify-center text-center px-6 py-8", variant === "page" && "max-w-2xl mx-auto")}>
+    <div
+      className={cn(
+        "flex flex-col items-center text-center px-6 py-8",
+        variant === "page" ? "max-w-3xl mx-auto" : "min-h-full justify-center",
+      )}
+    >
       <motion.div
         initial={{ scale: 0.8, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -198,26 +315,55 @@ function EmptyState({ onPick, variant }: { onPick: (p: string) => void; variant:
           <Sparkles className="size-6 text-white" />
         </div>
       </motion.div>
-      <h2 className="font-display text-xl font-semibold tracking-tight">
-        How can I help with the close?
+
+      <div className="text-[11px] uppercase tracking-[0.18em] text-ai/80 font-medium">
+        {greeting}
+      </div>
+      <h2 className="mt-1 font-display text-2xl font-semibold tracking-tight">
+        What would you like to do today?
       </h2>
-      <p className="mt-1.5 text-[13px] text-muted-foreground max-w-md">
-        Ask about close readiness, exception triage, approval bottlenecks, or operational anomalies. I have live context across your reconciliations.
+      <p className="mt-2 text-[13px] text-muted-foreground max-w-md">
+        Pick an intent below, type a question, or tap the mic and ask out loud — I have live context across your close, reconciliations, and exceptions.
       </p>
-      <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-xl">
-        {SUGGESTED_PROMPTS.map((p) => (
-          <button
-            key={p.label}
-            onClick={() => onPick(p.prompt)}
-            className="group text-left rounded-lg border border-border bg-surface-2 hover:bg-surface-3 hover:border-ai/40 p-3 transition-colors"
-          >
-            <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-ai/80 group-hover:text-ai font-medium">
-              <Sparkles className="size-3" />
-              Suggested
-            </div>
-            <div className="mt-1 text-[13px] text-foreground/90 group-hover:text-foreground">{p.label}</div>
-          </button>
-        ))}
+
+      <div
+        className={cn(
+          "mt-6 grid gap-2 w-full",
+          variant === "page" ? "grid-cols-2 md:grid-cols-3 max-w-2xl" : "grid-cols-1 sm:grid-cols-2 max-w-xl",
+        )}
+      >
+        {TODAY_INTENTS.map((intent, i) => {
+          const Icon = INTENT_ICON[intent.icon];
+          return (
+            <motion.button
+              key={intent.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.04 * i }}
+              onClick={() => onPick(intent.prompt)}
+              className="group text-left rounded-xl border border-border bg-surface-2 hover:bg-surface-3 hover:border-ai/40 hover:shadow-elev p-3 transition-all"
+            >
+              <div className="flex items-start gap-2.5">
+                <div className="size-8 shrink-0 rounded-lg bg-ai/10 text-ai grid place-items-center group-hover:bg-ai/15 transition-colors">
+                  <Icon className="size-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[12.5px] font-semibold text-foreground/90 group-hover:text-foreground">
+                    {intent.label}
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] text-muted-foreground line-clamp-2">
+                    {intent.description}
+                  </div>
+                </div>
+              </div>
+            </motion.button>
+          );
+        })}
+      </div>
+
+      <div className="mt-6 flex items-center gap-1.5 text-[10.5px] text-muted-foreground/70">
+        <Mic className="size-3" />
+        Tip: tap the mic in the prompt below to speak your command.
       </div>
     </div>
   );

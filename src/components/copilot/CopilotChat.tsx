@@ -190,11 +190,7 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
             <div className="mb-1 text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
               Suggested next
             </div>
-            <SuggestedPrompts
-              prompts={nextIntents}
-              onPick={(p) => submit(p)}
-              className="mb-2"
-            />
+            <IntentChips intents={nextIntents} onPick={(p) => submit(p)} className="mb-2" />
           </div>
         )}
         <div

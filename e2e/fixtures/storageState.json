@@ -1,0 +1,5 @@
+// Empty placeholder. Generate with: npx tsx e2e/scripts/capture-auth.ts
+{
+  "cookies": [],
+  "origins": []
+}

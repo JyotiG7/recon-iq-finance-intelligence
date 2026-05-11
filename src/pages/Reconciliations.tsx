@@ -91,12 +91,23 @@ export default function Reconciliations() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-[11.5px] text-muted-foreground">{r.lastRun}</td>
+                  <td className="px-4 py-3 text-center">
+                    <button onClick={() => setPlaybackRun(r)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-ai hover:bg-ai/10 transition-colors"
+                      title="Replay this reconciliation run">
+                      <Play className="size-3 fill-current" /> Playback
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      <AnimatePresence>
+        {playbackRun && <PlaybackTheater run={playbackRun} onClose={() => setPlaybackRun(null)} />}
+      </AnimatePresence>
     </div>
   );
 }

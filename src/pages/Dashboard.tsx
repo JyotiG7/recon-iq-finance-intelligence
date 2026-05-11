@@ -21,6 +21,8 @@ import { ExportBoardPackDialog } from "@/components/export/ExportBoardPackDialog
 export default function Dashboard() {
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
+  const density = useDensity((s) => s.density);
+  const toggleDensity = useDensity((s) => s.toggle);
   const [exportOpen, setExportOpen] = useState(false);
 
   const stats = useMemo(() => {

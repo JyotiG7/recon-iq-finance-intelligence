@@ -270,9 +270,43 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
   );
 }
 
-function MessageRow({ message }: { message: ReturnType<typeof useChat>["messages"][number] }) {
+function MessageRow({
+  message,
+  sources,
+}: {
+  message: ReturnType<typeof useChat>["messages"][number];
+  sources: Record<string, CopilotSource>;
+}) {
   const isUser = message.role === "user";
   const text = message.parts.map((p) => (p.type === "text" ? p.text : "")).join("");
+
+  // Find unique [ref:id] markers in the text and resolve to known sources
+  const cited = useMemo(() => {
+    const seen = new Set<string>();
+    const out: CopilotSource[] = [];
+    const re = /\[ref:([a-z0-9-]+)\]/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const id = m[1].toLowerCase();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const s = sources[id];
+      if (s) out.push(s);
+    }
+    return out;
+  }, [text, sources]);
+
+  // Replace [ref:id] markers in markdown with a small inline footnote-style token
+  // (we keep it inline so StreamingMarkdown handles whitespace cleanly)
+  const rendered = useMemo(() => {
+    if (!text) return "";
+    return text.replace(/\[ref:([a-z0-9-]+)\]/gi, (_, id: string) => {
+      const s = sources[id.toLowerCase()];
+      if (!s) return "";
+      const idx = cited.findIndex((c) => c.id === id.toLowerCase()) + 1;
+      return ` \`[${idx}]\``;
+    });
+  }, [text, sources, cited]);
 
   return (
     <motion.div
@@ -293,11 +327,56 @@ function MessageRow({ message }: { message: ReturnType<typeof useChat>["messages
           </div>
         ) : (
           <div className="rounded-xl">
-            <StreamingMarkdown text={text} />
+            <StreamingMarkdown text={rendered} />
+            {cited.length > 0 && <SourcesList items={cited} />}
           </div>
         )}
       </div>
     </motion.div>
+  );
+}
+
+const TYPE_LABEL: Record<CopilotSource["type"], string> = {
+  run: "Reconciliation",
+  exception: "Exception",
+  audit: "Audit event",
+};
+
+function SourcesList({ items }: { items: CopilotSource[] }) {
+  return (
+    <div className="mt-3 pt-3 border-t border-border/60">
+      <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground mb-2">
+        Sources
+      </div>
+      <TooltipProvider delayDuration={150}>
+        <div className="flex flex-wrap gap-1.5">
+          {items.map((s, i) => {
+            const inner = (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 hover:border-ai/40 transition-colors px-2.5 py-1 text-[11px]">
+                <span className="font-mono text-[10px] text-ai">[{i + 1}]</span>
+                <span className="font-medium">{TYPE_LABEL[s.type]}</span>
+                <span className="text-muted-foreground">·</span>
+                <span className="font-mono text-[10px] text-muted-foreground">{s.id}</span>
+              </span>
+            );
+            const trigger = s.href ? (
+              <Link to={s.href} className="no-underline">{inner}</Link>
+            ) : (
+              inner
+            );
+            return (
+              <Tooltip key={s.id}>
+                <TooltipTrigger asChild>{trigger}</TooltipTrigger>
+                <TooltipContent side="top" className="max-w-xs">
+                  <div className="font-medium text-[11px]">{s.label}</div>
+                  <div className="text-[10.5px] text-muted-foreground mt-0.5">{s.detail}</div>
+                </TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </div>
+      </TooltipProvider>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
+import reconiqMark from "@/assets/reconiq-mark.png";
 
 interface Item {
   to: string;

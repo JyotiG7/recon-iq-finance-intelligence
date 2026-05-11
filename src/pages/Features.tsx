@@ -1,22 +1,42 @@
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, ListChecks,
   ShieldCheck, Users, Bot, ShieldAlert, Plug, FileBarChart2, LayoutDashboard,
-  Brain, CheckCircle2, Clock, Zap, Eye, Lock, Network, Activity,
+  Brain, CheckCircle2, Zap, Eye, Lock, Network, Activity,
 } from "lucide-react";
+import { FeatureDetailDrawer } from "@/components/features/FeatureDetailDrawer";
 
-type Status = "live" | "beta" | "soon";
+import imgDashboard from "@/assets/features/dashboard.jpg";
+import imgUpload from "@/assets/features/upload.jpg";
+import imgRecons from "@/assets/features/reconciliations.jpg";
+import imgEngine from "@/assets/features/engine.jpg";
+import imgExceptions from "@/assets/features/exceptions.jpg";
+import imgAudit from "@/assets/features/audit.jpg";
+import imgTeam from "@/assets/features/team.jpg";
+import imgSoon from "@/assets/features/coming-soon.jpg";
 
-interface Feature {
+export type Status = "live" | "beta" | "soon";
+
+export interface FeatureDetail {
+  tagline: string;
+  screenshots: { src: string; caption: string }[];
+  workflow: { title: string; body: string }[];
+  routes: { path: string; label: string }[];
+}
+
+export interface Feature {
+  slug: string;
   icon: React.ComponentType<{ className?: string }>;
   title: string;
   desc: string;
   status: Status;
   to?: string;
   highlights?: string[];
+  detail: FeatureDetail;
 }
 
 interface Group {
@@ -33,9 +53,24 @@ const GROUPS: Group[] = [
     blurb: "A unified workspace that surfaces close readiness, exposure, and SLA risk in real time.",
     items: [
       {
+        slug: "close-dashboard",
         icon: LayoutDashboard, title: "Close Dashboard", to: "/app", status: "live",
         desc: "Real-time close readiness, financial exposure, delayed entities, and SLA breaches in one executive view.",
         highlights: ["Live KPIs", "Entity risk heatmap", "CFO-ready"],
+        detail: {
+          tagline: "An executive cockpit for the close — readiness, exposure, and risk in real time.",
+          screenshots: [{ src: imgDashboard, caption: "Close readiness, exposure, and entity risk on a single canvas." }],
+          workflow: [
+            { title: "Land on the dashboard", body: "Open /app to see close readiness, exposure, and SLA breaches at a glance." },
+            { title: "Drill into entities", body: "Click any KPI or entity tile to inspect ownership, variance, and pending items." },
+            { title: "Jump to action", body: "Hand off into Reconciliations, Exceptions, or the Match Engine without losing context." },
+          ],
+          routes: [
+            { path: "/app", label: "Close dashboard" },
+            { path: "/reconciliations", label: "Reconciliation queue" },
+            { path: "/exceptions", label: "Exceptions inbox" },
+          ],
+        },
       },
     ],
   },
@@ -45,24 +80,86 @@ const GROUPS: Group[] = [
     blurb: "An AI pipeline that ingests, matches, and resolves — with auditable reasoning behind every decision.",
     items: [
       {
+        slug: "smart-upload",
         icon: Upload, title: "Smart Upload", to: "/upload", status: "live",
         desc: "Drop Excel, CSV, or ERP exports. AI auto-maps columns, normalizes references, and validates data quality.",
         highlights: ["Auto column mapping", "Schema validation", "Multi-source"],
+        detail: {
+          tagline: "Drop any source file — AI maps columns and prepares it for matching in seconds.",
+          screenshots: [{ src: imgUpload, caption: "Drag-and-drop upload with AI column mapping and validation preview." }],
+          workflow: [
+            { title: "Drop your files", body: "Excel, CSV, or ERP exports — single or multi-source." },
+            { title: "Confirm AI column map", body: "Review auto-mapped fields, accept or override low-confidence picks." },
+            { title: "Validate data quality", body: "Schema, dedupe, and reference checks run automatically before ingestion." },
+            { title: "Send to engine", body: "Push the prepared dataset into the AI Match Engine for reconciliation." },
+          ],
+          routes: [
+            { path: "/upload", label: "Upload center" },
+            { path: "/engine", label: "Run matching" },
+          ],
+        },
       },
       {
+        slug: "reconciliations",
         icon: ListChecks, title: "Reconciliations", to: "/reconciliations", status: "live",
         desc: "Track every reconciliation cycle across entities — status, ownership, variance, and approvals in one queue.",
         highlights: ["Cycle tracking", "Owner workflow", "Approvals"],
+        detail: {
+          tagline: "One queue for every reconciliation — owners, variance, and approval state at a glance.",
+          screenshots: [{ src: imgRecons, caption: "Reconciliation queue with status, ownership, and variance per cycle." }],
+          workflow: [
+            { title: "Pick a cycle", body: "Filter by entity, period, or status to find the reconciliations you own." },
+            { title: "Review variance", body: "Inspect matched volume, residual variance, and exception count per item." },
+            { title: "Approve or escalate", body: "Send clean reconciliations for approval; escalate exceptions to the inbox." },
+          ],
+          routes: [
+            { path: "/reconciliations", label: "Reconciliation queue" },
+            { path: "/exceptions", label: "Exceptions inbox" },
+            { path: "/audit", label: "Audit trail" },
+          ],
+        },
       },
       {
+        slug: "match-engine",
         icon: GitMerge, title: "AI Match Engine", to: "/engine", status: "live",
         desc: "Auto-match transactions with exact, fuzzy, and many-to-many intelligence. Confidence-scored, fully explainable.",
         highlights: ["Many-to-many", "Confidence scoring", "FX-aware"],
+        detail: {
+          tagline: "Exact, fuzzy, and many-to-many matching — every link confidence-scored and explainable.",
+          screenshots: [{ src: imgEngine, caption: "Two-column match canvas with confidence scores and reasoning." }],
+          workflow: [
+            { title: "Pick sources", body: "Select the two ledgers or feeds you want to reconcile." },
+            { title: "Configure the rule set", body: "Tune tolerances, FX handling, and match dimensions, or accept the AI default." },
+            { title: "Run the engine", body: "Watch matches link in real time with confidence and reasoning per pair." },
+            { title: "Review & approve", body: "Confirm high-confidence matches and route the rest to exceptions." },
+          ],
+          routes: [
+            { path: "/upload", label: "Bring in source data" },
+            { path: "/engine", label: "Match engine" },
+            { path: "/exceptions", label: "Resolve unmatched" },
+          ],
+        },
       },
       {
+        slug: "exceptions",
         icon: AlertTriangle, title: "Exceptions", to: "/exceptions", status: "live",
         desc: "AI prioritizes exceptions with root-cause analysis and suggested resolutions — resolve in minutes, not days.",
         highlights: ["Root-cause", "Suggested fixes", "Bulk resolve"],
+        detail: {
+          tagline: "An AI-prioritized inbox that explains why each exception happened and what to do next.",
+          screenshots: [{ src: imgExceptions, caption: "Prioritized exceptions with root-cause AI panel and suggested fix." }],
+          workflow: [
+            { title: "Open the inbox", body: "Exceptions are auto-prioritized by financial impact and SLA risk." },
+            { title: "Read root-cause", body: "AI explains the likely cause — timing, FX, missing reference, duplicate, etc." },
+            { title: "Apply suggested fix", body: "Accept the suggested resolution, override, or request more info from the owner." },
+            { title: "Bulk resolve", body: "Group similar exceptions and resolve them in one action." },
+          ],
+          routes: [
+            { path: "/exceptions", label: "Exceptions inbox" },
+            { path: "/engine", label: "Re-run match engine" },
+            { path: "/audit", label: "Audit trail" },
+          ],
+        },
       },
     ],
   },
@@ -72,14 +169,42 @@ const GROUPS: Group[] = [
     blurb: "Every action logged. Every decision explainable. Every role enforced.",
     items: [
       {
+        slug: "audit-trail",
         icon: ShieldCheck, title: "Audit Trail", to: "/audit", status: "live",
         desc: "Immutable log of every match, override, approval, and upload — exportable for SOC 2 and statutory audits.",
         highlights: ["Immutable", "Exportable", "SOC 2-ready"],
+        detail: {
+          tagline: "An immutable, exportable record of every action — built for SOC 2 and statutory audits.",
+          screenshots: [{ src: imgAudit, caption: "Immutable audit log with actor, action, timestamp, and hash." }],
+          workflow: [
+            { title: "Open the trail", body: "Every match, override, approval, and upload is logged automatically." },
+            { title: "Filter by actor or entity", body: "Slice the log by user, action type, entity, or date range." },
+            { title: "Export for auditors", body: "Hand auditors a signed export covering the period under review." },
+          ],
+          routes: [
+            { path: "/audit", label: "Audit trail" },
+            { path: "/team", label: "Team & roles" },
+          ],
+        },
       },
       {
+        slug: "team",
         icon: Users, title: "Team & Roles", to: "/team", status: "live",
         desc: "Invite teammates, assign roles, and enforce least-privilege access across reconciliations and governance.",
         highlights: ["RBAC", "Invitations", "Org-scoped"],
+        detail: {
+          tagline: "Invite teammates and enforce least-privilege access across the workspace.",
+          screenshots: [{ src: imgTeam, caption: "Team roster with role assignments and invitation flow." }],
+          workflow: [
+            { title: "Invite a teammate", body: "Send an email invite scoped to your organization." },
+            { title: "Assign a role", body: "Pick from admin, approver, analyst, or viewer to enforce permissions." },
+            { title: "Audit access", body: "Review who did what — every role change is logged in the audit trail." },
+          ],
+          routes: [
+            { path: "/team", label: "Team & roles" },
+            { path: "/audit", label: "Audit trail" },
+          ],
+        },
       },
     ],
   },
@@ -89,40 +214,72 @@ const GROUPS: Group[] = [
     blurb: "Conversational analysis, proactive risk signals, and ERP-native integrations — coming to ReconIQ.",
     items: [
       {
+        slug: "ai-copilot",
         icon: Bot, title: "AI Copilot", status: "soon",
         desc: "Ask questions in plain English about close health, variance drivers, and exception backlogs — grounded in your data.",
         highlights: ["Natural language", "Grounded answers", "Action-ready"],
+        detail: {
+          tagline: "A conversational copilot grounded in your reconciliation, exception, and audit data.",
+          screenshots: [{ src: imgSoon, caption: "Preview — AI Copilot is on the roadmap." }],
+          workflow: [
+            { title: "Ask in plain English", body: "“Why did EU close slip 4 days?” — Copilot answers from live data." },
+            { title: "See the reasoning", body: "Every answer cites the rows, exceptions, and audit entries it used." },
+            { title: "Take action", body: "Trigger a re-run, escalate an exception, or draft a stakeholder note inline." },
+          ],
+          routes: [],
+        },
       },
       {
+        slug: "risk-intelligence",
         icon: ShieldAlert, title: "Risk Intelligence", status: "soon",
         desc: "Continuous anomaly detection across vendors, entities, and accounts — surface risk before it surfaces in the boardroom.",
         highlights: ["Anomaly detection", "Vendor patterns", "Predictive"],
+        detail: {
+          tagline: "Continuous anomaly detection across vendors, entities, and accounts.",
+          screenshots: [{ src: imgSoon, caption: "Preview — Risk Intelligence is on the roadmap." }],
+          workflow: [
+            { title: "Baseline the org", body: "Models learn normal patterns per vendor, entity, and account." },
+            { title: "Flag deviations", body: "Spikes, duplicates, and unusual counterparties are surfaced early." },
+            { title: "Investigate in context", body: "Jump from a signal straight to the underlying transactions and audit trail." },
+          ],
+          routes: [],
+        },
       },
       {
+        slug: "erp-integrations",
         icon: Plug, title: "ERP Integrations", status: "soon",
         desc: "Native connectors to NetSuite, SAP, Oracle, and Workday — with bi-directional sync and posting workflows.",
         highlights: ["NetSuite", "SAP", "Oracle"],
+        detail: {
+          tagline: "Native, bi-directional connectors to the systems your finance org already runs on.",
+          screenshots: [{ src: imgSoon, caption: "Preview — ERP integrations are on the roadmap." }],
+          workflow: [
+            { title: "Connect your ERP", body: "OAuth or API-key flow for NetSuite, SAP, Oracle, or Workday." },
+            { title: "Sync continuously", body: "Pull ledgers, vendors, and entities; push approved adjustments back." },
+            { title: "Post with confidence", body: "Approved reconciliations and journal entries land back in your ERP." },
+          ],
+          routes: [],
+        },
       },
       {
+        slug: "reports",
         icon: FileBarChart2, title: "Reports", status: "soon",
         desc: "Board-ready packs, statutory schedules, and custom analytics — exported in seconds, not weeks.",
         highlights: ["Board packs", "Custom analytics", "Scheduled"],
+        detail: {
+          tagline: "Board-ready packs and statutory schedules — built from the same canonical close data.",
+          screenshots: [{ src: imgSoon, caption: "Preview — Reports are on the roadmap." }],
+          workflow: [
+            { title: "Pick a template", body: "Board pack, statutory schedule, or a custom analytics view." },
+            { title: "Tune the slice", body: "Filter by period, entity, or business unit." },
+            { title: "Export or schedule", body: "Generate on demand or schedule a recurring delivery." },
+          ],
+          routes: [],
+        },
       },
     ],
   },
 ];
-
-const STATUS_STYLES: Record<Status, string> = {
-  live: "bg-success/15 text-success border-success/30",
-  beta: "bg-ai/15 text-ai border-ai/30",
-  soon: "bg-muted text-muted-foreground border-border",
-};
-
-const STATUS_LABEL: Record<Status, string> = {
-  live: "Live",
-  beta: "Beta",
-  soon: "Coming soon",
-};
 
 const PRINCIPLES = [
   { icon: Brain, title: "Explainable", body: "Every match ships with confidence, reasoning, and a model trail." },
@@ -131,7 +288,54 @@ const PRINCIPLES = [
   { icon: Zap, title: "Fast to value", body: "Auto column mapping and AI matching ship results from day one." },
 ];
 
+const STATUS_STYLES: Record<Status, string> = {
+  live: "bg-success/15 text-success border-success/30",
+  beta: "bg-ai/15 text-ai border-ai/30",
+  soon: "bg-muted text-muted-foreground border-border",
+};
+const STATUS_LABEL: Record<Status, string> = {
+  live: "Live",
+  beta: "Beta",
+  soon: "Coming soon",
+};
+
 export default function Features() {
+  const [params, setParams] = useSearchParams();
+  const [open, setOpen] = useState(false);
+  const [activeSlug, setActiveSlug] = useState<string | null>(null);
+
+  const allFeatures = useMemo(() => GROUPS.flatMap((g) => g.items), []);
+  const active = useMemo(
+    () => allFeatures.find((f) => f.slug === activeSlug) ?? null,
+    [allFeatures, activeSlug],
+  );
+
+  // Sync from query param on mount / change
+  useEffect(() => {
+    const slug = params.get("feature");
+    if (slug && allFeatures.some((f) => f.slug === slug)) {
+      setActiveSlug(slug);
+      setOpen(true);
+    }
+  }, [params, allFeatures]);
+
+  const openFeature = (slug: string) => {
+    setActiveSlug(slug);
+    setOpen(true);
+    const next = new URLSearchParams(params);
+    next.set("feature", slug);
+    setParams(next, { replace: true });
+  };
+
+  const handleOpenChange = (v: boolean) => {
+    setOpen(v);
+    if (!v) {
+      const next = new URLSearchParams(params);
+      next.delete("feature");
+      setParams(next, { replace: true });
+    }
+  };
+
   return (
     <div className="px-6 lg:px-10 py-8 max-w-7xl mx-auto">
       <PageHeader
@@ -185,49 +389,47 @@ export default function Features() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-5">
-              {g.items.map((f, i) => {
-                const Wrapper: any = f.to ? Link : "div";
-                const wrapperProps = f.to ? { to: f.to } : {};
-                return (
-                  <motion.div
-                    key={f.title}
-                    initial={{ opacity: 0, y: 12 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true, margin: "-50px" }}
-                    transition={{ duration: 0.35, delay: (i % 4) * 0.05 }}
+              {g.items.map((f, i) => (
+                <motion.div
+                  key={f.title}
+                  initial={{ opacity: 0, y: 12 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: "-50px" }}
+                  transition={{ duration: 0.35, delay: (i % 4) * 0.05 }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => openFeature(f.slug)}
+                    className="group relative block w-full text-left h-full rounded-2xl border border-border/70 bg-surface-1 p-6 transition-colors hover:border-accent-ai/50 focus:outline-none focus:ring-2 focus:ring-accent-ai/40"
                   >
-                    <Wrapper
-                      {...wrapperProps}
-                      className={`group relative block h-full rounded-2xl border border-border/70 bg-surface-1 p-6 transition-colors ${
-                        f.to ? "hover:border-accent-ai/50" : "opacity-90"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between mb-5">
-                        <div className="size-11 rounded-xl bg-accent-ai/10 grid place-items-center text-accent-ai">
-                          <f.icon className="size-5" />
-                        </div>
-                        <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-md border ${STATUS_STYLES[f.status]}`}>
-                          {STATUS_LABEL[f.status]}
-                        </span>
+                    <div className="flex items-start justify-between mb-5">
+                      <div className="size-11 rounded-xl bg-accent-ai/10 grid place-items-center text-accent-ai">
+                        <f.icon className="size-5" />
                       </div>
-                      <div className="font-display text-lg font-semibold mb-1.5 flex items-center gap-2">
-                        {f.title}
-                        {f.to && <ArrowRight className="size-4 text-muted-foreground opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />}
+                      <span className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-md border ${STATUS_STYLES[f.status]}`}>
+                        {STATUS_LABEL[f.status]}
+                      </span>
+                    </div>
+                    <div className="font-display text-lg font-semibold mb-1.5 flex items-center gap-2">
+                      {f.title}
+                      <ArrowRight className="size-4 text-muted-foreground opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
+                    </div>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
+                    {f.highlights && (
+                      <div className="mt-5 flex flex-wrap gap-1.5">
+                        {f.highlights.map((h) => (
+                          <span key={h} className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-2/60 px-2.5 py-1 text-[11px] text-muted-foreground">
+                            <CheckCircle2 className="size-3 text-accent-ai" /> {h}
+                          </span>
+                        ))}
                       </div>
-                      <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
-                      {f.highlights && (
-                        <div className="mt-5 flex flex-wrap gap-1.5">
-                          {f.highlights.map((h) => (
-                            <span key={h} className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-surface-2/60 px-2.5 py-1 text-[11px] text-muted-foreground">
-                              <CheckCircle2 className="size-3 text-accent-ai" /> {h}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </Wrapper>
-                  </motion.div>
-                );
-              })}
+                    )}
+                    <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ai opacity-0 group-hover:opacity-100 transition-opacity">
+                      View details <ArrowRight className="size-3.5" />
+                    </div>
+                  </button>
+                </motion.div>
+              ))}
             </div>
             {gi < GROUPS.length - 1 && <div className="mt-16 h-px bg-border/60" />}
           </section>
@@ -259,6 +461,8 @@ export default function Features() {
           </div>
         </div>
       </div>
+
+      <FeatureDetailDrawer feature={active} open={open} onOpenChange={handleOpenChange} />
     </div>
   );
 }

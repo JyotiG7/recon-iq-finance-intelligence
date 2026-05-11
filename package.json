@@ -10,7 +10,10 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:auth": "bun run e2e/scripts/capture-auth.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "^2.0.47",

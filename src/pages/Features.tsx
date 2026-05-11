@@ -73,10 +73,28 @@ const GROUPS: Group[] = [
           ],
         },
       },
+      {
+        slug: "board-pack",
+        icon: FileDown, title: "Board Pack Export", to: "/app", status: "live",
+        desc: "Generate a CFO-ready PDF in one click — KPIs, exception summary, risk heatmap, and AI-narrated highlights.",
+        highlights: ["One-click PDF", "AI narrative", "Section toggles"],
+        detail: {
+          tagline: "Ship the board the same view the close team is looking at — narrated, branded, and audit-tagged.",
+          screenshots: [{ src: imgDashboard, caption: "Export Board Pack from the Close Dashboard with section toggles." }],
+          workflow: [
+            { title: "Open the export dialog", body: "Click Export Board Pack on the dashboard to choose period and sections." },
+            { title: "Toggle sections", body: "Include or exclude KPIs, exceptions, heatmap, what-changed narrative, and AI executive summary." },
+            { title: "Generate PDF", body: "ReconIQ renders a branded, narrated pack and downloads it instantly." },
+          ],
+          routes: [
+            { path: "/app", label: "Close dashboard" },
+            { path: "/whats-changed", label: "Source delta narrative" },
+            { path: "/risk-heatmap", label: "Source risk heatmap" },
+          ],
+        },
+      },
     ],
   },
-  {
-    eyebrow: "Reconciliation",
     title: "From raw ledgers to a verified close",
     blurb: "An AI pipeline that ingests, matches, and resolves — with auditable reasoning behind every decision.",
     items: [

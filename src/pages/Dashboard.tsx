@@ -1,0 +1,330 @@
+import { motion } from "framer-motion";
+import { useMemo } from "react";
+import { Activity, AlertTriangle, CheckCircle2, Clock, Sparkles, TrendingUp, ArrowUpRight, Zap, Calendar, Building2 } from "lucide-react";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { KpiCard } from "@/components/shared/KpiCard";
+import { ReconStatusBadge } from "@/components/shared/StatusBadges";
+import { entities, reconciliations, aiInsights, closeTrend, currentPeriod } from "@/lib/mock/data";
+import { fmtCurrency } from "@/lib/format";
+import { Button } from "@/components/ui/button";
+import { useRole, roleMeta } from "@/lib/stores/role";
+import { Link } from "react-router-dom";
+import { cn } from "@/lib/utils";
+
+export default function Dashboard() {
+  const role = useRole((s) => s.role);
+  const meta = roleMeta(role);
+
+  const stats = useMemo(() => {
+    const total = reconciliations.length;
+    const complete = reconciliations.filter((r) => r.status === "complete").length;
+    const exceptions = reconciliations.reduce((a, r) => a + r.exceptions, 0);
+    const matched = reconciliations.reduce((a, r) => a + r.matched, 0);
+    const totalTx = reconciliations.reduce((a, r) => a + r.total, 0);
+    const blocked = reconciliations.filter((r) => r.status === "blocked").length;
+    const breached = reconciliations.filter((r) => r.hoursToSla < 0).length;
+    return {
+      total, complete, exceptions, matched, totalTx, blocked, breached,
+      pctComplete: Math.round((complete / total) * 100),
+      autoMatchRate: ((matched / totalTx) * 100),
+      readinessScore: 73,
+    };
+  }, []);
+
+  // entity rollup
+  const byEntity = entities.map((e) => {
+    const recs = reconciliations.filter((r) => r.entity === e.code);
+    const done = recs.filter((r) => r.status === "complete").length;
+    const exc = recs.reduce((a, r) => a + r.exceptions, 0);
+    const breach = recs.some((r) => r.hoursToSla < 0);
+    return { entity: e, total: recs.length, done, exc, breach, progress: recs.length ? Math.round((done / recs.length) * 100) : 0 };
+  });
+
+  return (
+    <div className="px-6 py-6 max-w-[1600px] mx-auto">
+      <PageHeader
+        eyebrow={`${meta.label} · ${currentPeriod} Close`}
+        title="Financial Close — Control Tower"
+        description="Real-time visibility across reconciliations, exceptions, and SLA risk for the period in close."
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="gap-2"><Calendar className="size-3.5" />Period: {currentPeriod}</Button>
+            <Button size="sm" className="gap-2 gradient-ai text-white border-0 hover:opacity-90"><Sparkles className="size-3.5" />Run AI close brief</Button>
+          </>
+        }
+      />
+
+      {/* Hero: readiness + KPIs */}
+      <div className="grid grid-cols-12 gap-4 mb-4">
+        <ReadinessCard score={stats.readinessScore} pctComplete={stats.pctComplete} />
+        <div className="col-span-12 lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
+          <KpiCard label="Auto-match rate" value={`${stats.autoMatchRate.toFixed(1)}%`} icon={Zap} accent="ai"
+            delta={{ dir: "up", value: "+4.1pp", tone: "good" }} hint="vs last close" />
+          <KpiCard label="Open exceptions" value={String(stats.exceptions)} icon={AlertTriangle}
+            delta={{ dir: "down", value: "−12", tone: "good" }} hint="across 6 entities" accent="warning" />
+          <KpiCard label="Financial impact" value={fmtCurrency(2_412_840, "USD", true)} icon={TrendingUp}
+            delta={{ dir: "down", value: "−18%", tone: "good" }} hint="exception value" />
+          <KpiCard label="SLA breaches" value={String(stats.breached)} icon={Clock} accent="danger"
+            delta={{ dir: "up", value: "+1", tone: "bad" }} hint="needs attention" />
+        </div>
+      </div>
+
+      {/* Trend + AI insights */}
+      <div className="grid grid-cols-12 gap-4 mb-4">
+        <div className="col-span-12 lg:col-span-8 rounded-xl border border-border bg-surface-1 shadow-glass p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close progression</div>
+              <div className="font-display text-lg font-semibold mt-0.5">% Reconciliations complete · last 4 closes</div>
+            </div>
+            <div className="flex items-center gap-3 text-[11px]">
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ai" />Actual</span>
+              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-muted-foreground/40" />Target</span>
+            </div>
+          </div>
+          <div className="h-[220px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={closeTrend} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="g-ai" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="hsl(var(--accent-ai))" stopOpacity={0.5} />
+                    <stop offset="100%" stopColor="hsl(var(--accent-ai))" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} domain={[0, 100]} />
+                <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                <Area type="monotone" dataKey="target" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" fill="transparent" strokeWidth={1.5} />
+                <Area type="monotone" dataKey="complete" stroke="hsl(var(--accent-ai))" fill="url(#g-ai)" strokeWidth={2.5} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <AiInsightsCard />
+      </div>
+
+      {/* Entity grid + heatmap */}
+      <div className="grid grid-cols-12 gap-4 mb-4">
+        <div className="col-span-12 lg:col-span-7 rounded-xl border border-border bg-surface-1 shadow-glass">
+          <div className="flex items-center justify-between p-5 pb-3">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Entity status</div>
+              <div className="font-display text-lg font-semibold mt-0.5">6 entities · {currentPeriod}</div>
+            </div>
+            <Link to="/reconciliations" className="text-[12px] text-ai hover:underline inline-flex items-center gap-1">View all <ArrowUpRight className="size-3" /></Link>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-border border-t border-border">
+            {byEntity.map((b) => (
+              <div key={b.entity.code} className="bg-surface-1 p-4 hover:bg-surface-2 transition-colors">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="text-base">{b.entity.flag}</span>
+                      <span className="font-medium text-sm truncate">{b.entity.name}</span>
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-0.5">{b.entity.region} · {b.entity.currency} · {b.entity.owner}</div>
+                  </div>
+                  {b.breach ? (
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-danger/10 text-danger">SLA</span>
+                  ) : b.progress === 100 ? (
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-success/10 text-success">Done</span>
+                  ) : (
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-info/10 text-info">{b.progress}%</span>
+                  )}
+                </div>
+                <div className="mt-3 h-1.5 rounded-full bg-surface-3 overflow-hidden">
+                  <div className={cn("h-full rounded-full", b.breach ? "bg-danger" : b.progress === 100 ? "bg-success" : "gradient-ai")} style={{ width: `${b.progress}%` }} />
+                </div>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
+                  <span>{b.done}/{b.total} recons</span>
+                  <span>{b.exc} exceptions</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Risk heatmap */}
+        <div className="col-span-12 lg:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Risk heatmap</div>
+              <div className="font-display text-lg font-semibold mt-0.5">Entity × recon-type</div>
+            </div>
+            <span className="text-[10px] text-muted-foreground">intensity = exception value</span>
+          </div>
+          <Heatmap />
+        </div>
+      </div>
+
+      {/* Activity feed */}
+      <ActivityFeed />
+    </div>
+  );
+}
+
+function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: number }) {
+  const C = 2 * Math.PI * 56;
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+      className="col-span-12 lg:col-span-4 relative rounded-xl border border-border bg-surface-1 p-5 shadow-glass overflow-hidden"
+    >
+      <div className="absolute inset-0 opacity-[0.06] gradient-ai pointer-events-none" />
+      <div className="relative">
+        <div className="flex items-center justify-between">
+          <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close readiness</div>
+          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ai/15 text-ai">AI</span>
+        </div>
+        <div className="mt-3 flex items-center gap-5">
+          <div className="relative size-[136px] grid place-items-center">
+            <svg className="absolute inset-0 -rotate-90" viewBox="0 0 128 128">
+              <circle cx="64" cy="64" r="56" stroke="hsl(var(--surface-3))" strokeWidth="10" fill="none" />
+              <motion.circle
+                cx="64" cy="64" r="56" stroke="url(#grad-r)" strokeWidth="10" fill="none" strokeLinecap="round"
+                strokeDasharray={C}
+                initial={{ strokeDashoffset: C }}
+                animate={{ strokeDashoffset: C - (C * score) / 100 }}
+                transition={{ duration: 1.2, ease: "easeOut" }}
+              />
+              <defs>
+                <linearGradient id="grad-r" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="hsl(var(--accent-ai))" />
+                  <stop offset="100%" stopColor="hsl(var(--accent-ai-glow))" />
+                </linearGradient>
+              </defs>
+            </svg>
+            <div className="text-center">
+              <div className="font-display text-[36px] font-bold leading-none tabular">{score}</div>
+              <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">/ 100</div>
+            </div>
+          </div>
+          <div className="flex-1 space-y-2">
+            <Row icon={CheckCircle2} tone="success" label="Reconciliations" value={`${pctComplete}% complete`} />
+            <Row icon={Clock} tone="warning" label="Time to close" value="9 days left" />
+            <Row icon={AlertTriangle} tone="danger" label="At-risk entities" value="2 of 6" />
+          </div>
+        </div>
+        <div className="mt-4 text-[12px] text-muted-foreground">
+          AI projection: on-time close <span className="text-foreground font-medium">probable</span> · confidence <span className="font-mono text-foreground">68%</span>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+function Row({ icon: Icon, tone, label, value }: { icon: typeof CheckCircle2; tone: "success" | "warning" | "danger"; label: string; value: string }) {
+  const cls = { success: "text-success bg-success/10", warning: "text-warning bg-warning/10", danger: "text-danger bg-danger/10" }[tone];
+  return (
+    <div className="flex items-center gap-2.5">
+      <span className={cn("size-6 rounded-md grid place-items-center", cls)}><Icon className="size-3.5" /></span>
+      <div className="flex-1 text-[12px] text-muted-foreground">{label}</div>
+      <div className="text-[12px] font-medium tabular">{value}</div>
+    </div>
+  );
+}
+
+function AiInsightsCard() {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+      className="col-span-12 lg:col-span-4 rounded-xl border border-border bg-surface-1 shadow-glass p-5 relative overflow-hidden"
+    >
+      <div className="absolute -right-12 -top-12 size-40 rounded-full bg-ai/10 blur-3xl pointer-events-none" />
+      <div className="relative">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <div className="size-7 rounded-md gradient-ai grid place-items-center"><Sparkles className="size-3.5 text-white" /></div>
+            <div>
+              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">AI insights</div>
+              <div className="font-display text-sm font-semibold">Generated for your role</div>
+            </div>
+          </div>
+        </div>
+        <ul className="space-y-2.5">
+          {aiInsights.map((i, idx) => (
+            <li key={idx} className="text-[13px] leading-snug border-l-2 pl-3 py-1"
+              style={{ borderColor: i.tone === "danger" ? "hsl(var(--danger))" : i.tone === "warning" ? "hsl(var(--warning))" : i.tone === "success" ? "hsl(var(--success))" : "hsl(var(--info))" }}>
+              <div>{i.text}</div>
+              <div className="mt-0.5 text-[11px] text-muted-foreground font-mono">{i.impact}</div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </motion.div>
+  );
+}
+
+function Heatmap() {
+  const types: Array<"AR" | "AP" | "Bank" | "Intercompany"> = ["AR", "AP", "Bank", "Intercompany"];
+  const matrix = entities.map((e) => ({
+    e,
+    cells: types.map((t) => {
+      const recs = reconciliations.filter((r) => r.entity === e.code && r.type === t);
+      const exc = recs.reduce((a, r) => a + r.exceptions, 0);
+      const val = recs.reduce((a, r) => a + (r.exceptions > 0 ? r.value * 0.02 : 0), 0);
+      return { type: t, exc, val };
+    }),
+  }));
+  const max = Math.max(...matrix.flatMap((r) => r.cells.map((c) => c.exc)), 1);
+
+  return (
+    <div className="space-y-1.5">
+      <div className="grid grid-cols-[120px_repeat(4,1fr)] gap-1.5 text-[10px] text-muted-foreground uppercase tracking-wider">
+        <div></div>
+        {types.map((t) => <div key={t} className="text-center">{t}</div>)}
+      </div>
+      {matrix.map((row) => (
+        <div key={row.e.code} className="grid grid-cols-[120px_repeat(4,1fr)] gap-1.5 items-center">
+          <div className="text-[12px] truncate flex items-center gap-1.5"><span>{row.e.flag}</span>{row.e.code}</div>
+          {row.cells.map((c, i) => {
+            const intensity = c.exc / max;
+            return (
+              <div key={i} className="aspect-[2/1] rounded-md border border-border grid place-items-center text-[11px] font-mono tabular relative overflow-hidden"
+                style={{
+                  background: c.exc === 0 ? "hsl(var(--surface-2))" : `hsl(var(--accent-ai) / ${0.12 + intensity * 0.6})`,
+                  color: c.exc === 0 ? "hsl(var(--muted-foreground))" : "hsl(var(--accent-ai-foreground))",
+                }}
+                title={`${c.exc} exceptions · ${fmtCurrency(c.val, "USD", true)}`}>
+                {c.exc || "—"}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ActivityFeed() {
+  const events = [
+    { who: "AI Copilot", what: "auto-resolved 18 exceptions in AR – Top 50 customers", when: "12m ago", icon: Sparkles, tone: "ai" as const },
+    { who: "S. Reynolds", what: "approved EXC-1043 (duplicate payment hold)", when: "32m ago", icon: CheckCircle2, tone: "success" as const },
+    { who: "A. Kulkarni", what: "uploaded intercompany_us_in_nov26.xlsx", when: "1h ago", icon: Building2, tone: "info" as const },
+    { who: "System", what: "SLA breach detected — IC US↔India (-4 hrs)", when: "2h ago", icon: AlertTriangle, tone: "danger" as const },
+    { who: "AI Copilot", what: "learned reference rule PAY-99* → INV-* (saved 1,840 hrs)", when: "1d ago", icon: Zap, tone: "ai" as const },
+  ];
+  const tonecls = { ai: "bg-ai/10 text-ai", success: "bg-success/10 text-success", info: "bg-info/10 text-info", danger: "bg-danger/10 text-danger" };
+  return (
+    <div className="rounded-xl border border-border bg-surface-1 shadow-glass p-5">
+      <div className="flex items-center justify-between mb-3">
+        <div>
+          <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Activity</div>
+          <div className="font-display text-lg font-semibold mt-0.5 flex items-center gap-2"><Activity className="size-4 text-muted-foreground" />Live across the close</div>
+        </div>
+      </div>
+      <ul className="divide-y divide-border">
+        {events.map((e, i) => (
+          <li key={i} className="py-3 flex items-center gap-3">
+            <span className={cn("size-7 rounded-md grid place-items-center shrink-0", tonecls[e.tone])}><e.icon className="size-3.5" /></span>
+            <div className="flex-1 text-[13px]"><span className="font-medium">{e.who}</span> <span className="text-muted-foreground">{e.what}</span></div>
+            <div className="text-[11px] text-muted-foreground font-mono">{e.when}</div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

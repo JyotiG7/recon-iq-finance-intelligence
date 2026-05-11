@@ -1,0 +1,34 @@
+import { useState, useCallback } from "react";
+import { Outlet, useNavigate } from "react-router-dom";
+import { Sidebar } from "./Sidebar";
+import { TopBar } from "./TopBar";
+import { CommandPalette } from "./CommandPalette";
+import { useShortcut, useSequenceShortcut } from "@/lib/hooks/useShortcut";
+import { useTheme } from "@/lib/stores/theme";
+
+export function AppShell() {
+  const [collapsed, setCollapsed] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const navigate = useNavigate();
+  const toggleTheme = useTheme((s) => s.toggle);
+
+  useShortcut("mod+k", useCallback(() => setCmdOpen((v) => !v), []));
+  useShortcut("t", useCallback(() => toggleTheme(), [toggleTheme]));
+  useSequenceShortcut(["g", "d"], () => navigate("/"));
+  useSequenceShortcut(["g", "r"], () => navigate("/reconciliations"));
+  useSequenceShortcut(["g", "e"], () => navigate("/exceptions"));
+  useSequenceShortcut(["g", "u"], () => navigate("/upload"));
+
+  return (
+    <div className="min-h-screen w-full flex bg-background bg-grid bg-grid-fade">
+      <Sidebar collapsed={collapsed} />
+      <div className="flex-1 min-w-0 flex flex-col">
+        <TopBar onToggleSidebar={() => setCollapsed((v) => !v)} onOpenCmdK={() => setCmdOpen(true)} />
+        <main className="flex-1 min-w-0">
+          <Outlet />
+        </main>
+      </div>
+      <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
+    </div>
+  );
+}

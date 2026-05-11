@@ -182,10 +182,27 @@ const GROUPS: Group[] = [
           ],
         },
       },
+      {
+        slug: "playback-theater",
+        icon: PlayCircle, title: "Playback Theater", to: "/reconciliations", status: "live",
+        desc: "Scrub a reconciliation cycle on a timeline — see when matches landed, when exceptions opened, and how SLAs trended.",
+        highlights: ["Timeline scrubber", "SLA replay", "Audit-grade"],
+        detail: {
+          tagline: "A cinematic timeline of how a reconciliation actually played out — frame by frame.",
+          screenshots: [{ src: imgRecons, caption: "Playback Theater scrubs every match, override, and exception event." }],
+          workflow: [
+            { title: "Open from a recon row", body: "Click the Playback action on any reconciliation in the queue." },
+            { title: "Scrub the timeline", body: "Step through matches, overrides, exceptions, and approvals as they happened." },
+            { title: "Brief the audit team", body: "Use the playback as evidence — every event is logged and timestamped." },
+          ],
+          routes: [
+            { path: "/reconciliations", label: "Reconciliation queue" },
+            { path: "/audit", label: "Audit trail" },
+          ],
+        },
+      },
     ],
   },
-  {
-    eyebrow: "Governance",
     title: "Audit-ready by default",
     blurb: "Every action logged. Every decision explainable. Every role enforced.",
     items: [

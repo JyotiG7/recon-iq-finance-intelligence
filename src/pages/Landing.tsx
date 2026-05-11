@@ -357,7 +357,7 @@ export default function Landing() {
           </div>
           <div className="flex items-center gap-5">
             <Link to="/auth" className="hover:text-foreground">Sign in</Link>
-            <a href="#cta" className="hover:text-foreground">Book demo</a>
+            <button type="button" onClick={openDemo} className="hover:text-foreground">Book demo</button>
           </div>
         </div>
       </footer>

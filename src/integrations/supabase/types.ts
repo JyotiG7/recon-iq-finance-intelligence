@@ -298,6 +298,30 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_roles: {
+        Row: {
+          granted_at: string
+          granted_by: string | null
+          id: string
+          role: Database["public"]["Enums"]["platform_role"]
+          user_id: string
+        }
+        Insert: {
+          granted_at?: string
+          granted_by?: string | null
+          id?: string
+          role: Database["public"]["Enums"]["platform_role"]
+          user_id: string
+        }
+        Update: {
+          granted_at?: string
+          granted_by?: string | null
+          id?: string
+          role?: Database["public"]["Enums"]["platform_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           active_organization_id: string | null
@@ -534,10 +558,12 @@ export type Database = {
       }
       is_kyc_verified: { Args: { _org: string }; Returns: boolean }
       is_org_member: { Args: { _org: string }; Returns: boolean }
+      is_super_admin: { Args: { _uid: string }; Returns: boolean }
     }
     Enums: {
       app_role: "owner" | "admin" | "member" | "viewer"
       kyc_status: "unsubmitted" | "pending" | "verified" | "rejected"
+      platform_role: "super_admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -667,6 +693,7 @@ export const Constants = {
     Enums: {
       app_role: ["owner", "admin", "member", "viewer"],
       kyc_status: ["unsubmitted", "pending", "verified", "rejected"],
+      platform_role: ["super_admin"],
     },
   },
 } as const

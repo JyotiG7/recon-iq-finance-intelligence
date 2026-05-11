@@ -1,56 +1,65 @@
-## GitHub Actions: Playwright E2E on every PR
+# Make sanjay@ficxit.com a Platform Super Admin
 
-Add a CI workflow that runs the existing Playwright suite on every pull request (and pushes to `main`) against a locally-built preview, uploading the HTML report, traces, videos, and screenshots as downloadable artifacts.
+Adds a platform-wide (cross-organization) super admin capability and grants it to Sanjay. Org-scoped roles (`owner/admin/member/viewer`) stay unchanged.
 
-### New file: `.github/workflows/e2e.yml`
+## 1. Database (migration)
 
-- **Triggers**: `pull_request` (all branches), `push` to `main`, and `workflow_dispatch` for manual runs.
-- **Concurrency**: cancel in-progress runs on the same ref to save minutes.
-- **Single job `e2e`** on `ubuntu-latest`, ~20 min timeout.
+Create a dedicated table for platform-level roles — kept separate from `organization_members` to avoid privilege-escalation patterns and follow the user_roles best practice.
 
-Steps:
-1. `actions/checkout@v4`
-2. `oven-sh/setup-bun@v2` (matches local toolchain)
-3. Cache Bun install + Playwright browsers (`~/.cache/ms-playwright`) keyed on `bun.lockb`.
-4. `bun install --frozen-lockfile`
-5. `bunx playwright install --with-deps chromium` (only Chromium — matches `playwright.config.ts`).
-6. **Build & serve**: `bun run build`, then start `bunx vite preview --port 8080 --host` in background; wait for `http://localhost:8080` with a poll loop (max ~60s).
-7. **Seed auth fixture**: `e2e/fixtures/storageState.json` is gitignored, so CI can't reuse a real session. Two options handled by the workflow:
-   - Write an empty storage-state stub (`{ "cookies": [], "origins": [] }`) so Playwright config loads cleanly.
-   - Skip auth-gated specs in CI via Playwright's `grep-invert` using a new `@auth` tag (see "Spec tagging" below). Public specs (landing, auth page, responsive at public routes) still run. A follow-up can wire a service-account login via repo secrets.
-8. `bunx playwright test --reporter=html,list` with `PLAYWRIGHT_BASE_URL=http://localhost:8080` and `CI=true` (enables retries=2 already configured).
-9. **Always-run upload steps** (`if: always()`):
-   - `actions/upload-artifact@v4` → `playwright-report/` (retain 14 days)
-   - `actions/upload-artifact@v4` → `test-results/` (traces, videos, screenshots; retain 7 days)
-10. Optional PR comment via `daun/playwright-report-summary@v3` to surface pass/fail counts inline.
+```sql
+CREATE TYPE public.platform_role AS ENUM ('super_admin');
 
-### Spec tagging (small edit to existing specs)
+CREATE TABLE public.platform_roles (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL,
+  role public.platform_role NOT NULL,
+  granted_at timestamptz NOT NULL DEFAULT now(),
+  granted_by uuid,
+  UNIQUE(user_id, role)
+);
 
-Most specs assume a logged-in session. To keep CI green without leaking credentials, add a `@auth` tag to the `test.describe` block of every spec that requires the session fixture:
+ALTER TABLE public.platform_roles ENABLE ROW LEVEL SECURITY;
 
-- `dashboard`, `reconciliations`, `reconciliation-engine`, `exceptions`, `exceptions-drilldown`, `copilot`, `ai-learning`, `whats-changed`, `risk-heatmap`, `board-pack`, `upload`, `audit`, `team-settings`, `navigation`, `responsive` (the `/app` parts).
-- Leave untagged: `auth.spec.ts` (covers sign-out → `/auth`), and a small public-route slice of `responsive`.
+-- SECURITY DEFINER helper (avoids recursive RLS)
+CREATE OR REPLACE FUNCTION public.is_super_admin(_uid uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT EXISTS (SELECT 1 FROM public.platform_roles WHERE user_id = _uid AND role = 'super_admin');
+$$;
 
-CI runs: `bunx playwright test --grep-invert @auth`.
-Local devs run the full suite as today (no flag).
+-- Self-read; only super admins can manage
+CREATE POLICY pr_self_read ON public.platform_roles
+  FOR SELECT USING (user_id = auth.uid() OR public.is_super_admin(auth.uid()));
+CREATE POLICY pr_admin_write ON public.platform_roles
+  FOR ALL USING (public.is_super_admin(auth.uid()))
+  WITH CHECK (public.is_super_admin(auth.uid()));
 
-### Optional secrets-driven auth job (documented, off by default)
+-- Extend existing org-scoped policies so super admins can read/write across all orgs
+-- Tables: organizations, organization_members, audit_events, tenant_exceptions,
+--         reconciliation_runs, uploaded_dataset_summaries, org_invitations, org_kyc_submissions
+-- Pattern: add OR public.is_super_admin(auth.uid()) to USING/WITH CHECK
+```
 
-Add a commented second job `e2e-auth` gated on `secrets.E2E_USER_EMAIL` / `E2E_USER_PASSWORD` being present. When enabled later, it runs `bun run e2e/scripts/capture-auth.ts` headlessly (a tiny tweak to the script to accept env creds) before executing the full suite. Not enabled in this change — just scaffolded with comments so the user can flip it on by adding repo secrets.
+A separate **insert** step (not a migration) seeds Sanjay:
+```sql
+INSERT INTO public.platform_roles(user_id, role)
+VALUES ('a3f3aed5-2d79-4d6a-99d8-3ad7ae858d04', 'super_admin');
+```
 
-### Doc updates
+## 2. Frontend
 
-- `e2e/README.md`: add a "Running in CI" section explaining the `@auth` tag, how to view the uploaded HTML report from the PR's Checks tab, and how to enable the auth-gated job via secrets.
+- `src/app/AuthProvider.tsx`: load `is_super_admin` flag once per session via the helper RPC; expose `isSuperAdmin: boolean` on the auth context.
+- `src/app/RequireAuth.tsx` / route gating: super admins bypass KYC / org checks.
+- `src/app/TopBar.tsx`: small "Super Admin" badge next to the avatar when flag is true (visual only).
 
-### Out of scope
+No new admin UI pages in this pass — that can be a follow-up. The role simply unlocks cross-org reads/writes everywhere RLS is enforced.
 
-- Cross-browser matrix (Firefox/WebKit).
-- Visual regression / Percy.
-- Deploying preview environments per PR.
-- Auto-merging or required-status configuration (user can mark the check required in branch protection).
+## 3. Out of scope (call out, don't build)
 
-### Files touched
+- A dedicated `/admin` back-office (org list, KYC review, impersonation).
+- Audit logging of super-admin actions (recommended next step).
 
-- **New**: `.github/workflows/e2e.yml`
-- **Edited**: each `e2e/*.spec.ts` that requires auth — add `{ tag: '@auth' }` to the top-level `test.describe`. No logic changes.
-- **Edited**: `e2e/README.md` — CI section.
+## Files to change
+
+- new migration (schema + policy updates)
+- `src/app/AuthProvider.tsx`
+- `src/app/TopBar.tsx`

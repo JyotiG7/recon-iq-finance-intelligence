@@ -182,12 +182,17 @@ export function CopilotChat({ variant = "dock" }: { variant?: "dock" | "page" })
 
       {/* Composer */}
       <div className="border-t border-border bg-surface-1 p-3 shrink-0">
-        {!empty && (
-          <SuggestedPrompts
-            prompts={SUGGESTED_PROMPTS.slice(0, 3)}
-            onPick={(p) => submit(p)}
-            className="mb-2"
-          />
+        {!empty && nextIntents.length > 0 && (
+          <div className={cn(variant === "page" && "max-w-3xl mx-auto")}>
+            <div className="mb-1 text-[10px] uppercase tracking-[0.18em] text-muted-foreground/70">
+              Suggested next
+            </div>
+            <SuggestedPrompts
+              prompts={nextIntents}
+              onPick={(p) => submit(p)}
+              className="mb-2"
+            />
+          </div>
         )}
         <div
           className={cn(

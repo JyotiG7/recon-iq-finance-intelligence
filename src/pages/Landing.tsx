@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { BookDemoModal } from "@/components/landing/BookDemoModal";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,
   ShieldCheck, Workflow, Brain, Layers, Lock, Database, CheckCircle2,

@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { BookDemoModal } from "@/components/landing/BookDemoModal";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,
   ShieldCheck, Workflow, Brain, Layers, Lock, Database, CheckCircle2,
@@ -20,8 +22,11 @@ const Pill = ({ children }: { children: React.ReactNode }) => (
 );
 
 export default function Landing() {
+  const [demoOpen, setDemoOpen] = useState(false);
+  const openDemo = () => setDemoOpen(true);
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+      <BookDemoModal open={demoOpen} onOpenChange={setDemoOpen} />
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3.5">
@@ -41,7 +46,7 @@ export default function Landing() {
           </nav>
           <div className="flex items-center gap-2">
             <Button asChild variant="ghost" size="sm"><Link to="/auth">Sign in</Link></Button>
-            <Button asChild size="sm" className="gradient-ai text-white border-0"><a href="#cta">Book demo</a></Button>
+            <Button size="sm" onClick={openDemo} className="gradient-ai text-white border-0">Book demo</Button>
           </div>
         </div>
       </header>
@@ -66,8 +71,8 @@ export default function Landing() {
             and explainable intelligence.
           </p>
           <div className="mt-9 flex items-center justify-center gap-3">
-            <Button asChild size="lg" className="gradient-ai text-white border-0 h-12 px-6 shadow-elev">
-              <a href="#cta">Book demo <ArrowRight className="ml-1.5 size-4" /></a>
+            <Button size="lg" onClick={openDemo} className="gradient-ai text-white border-0 h-12 px-6 shadow-elev">
+              Book demo <ArrowRight className="ml-1.5 size-4" />
             </Button>
             <Button asChild size="lg" variant="outline" className="h-12 px-6">
               <Link to="/auth">Explore interactive demo</Link>
@@ -332,8 +337,8 @@ export default function Landing() {
             See ReconIQ run against your own data in a 30-minute working session with our solutions team.
           </p>
           <div className="mt-9 flex items-center justify-center gap-3">
-            <Button asChild size="lg" className="gradient-ai text-white border-0 h-12 px-7 shadow-elev">
-              <a href="mailto:hello@reconiq.ai?subject=Book%20a%20demo">Book a demo <ArrowRight className="ml-1.5 size-4" /></a>
+            <Button size="lg" onClick={openDemo} className="gradient-ai text-white border-0 h-12 px-7 shadow-elev">
+              Book a demo <ArrowRight className="ml-1.5 size-4" />
             </Button>
             <Button asChild size="lg" variant="outline" className="h-12 px-7">
               <Link to="/auth">Explore the platform</Link>
@@ -352,7 +357,7 @@ export default function Landing() {
           </div>
           <div className="flex items-center gap-5">
             <Link to="/auth" className="hover:text-foreground">Sign in</Link>
-            <a href="#cta" className="hover:text-foreground">Book demo</a>
+            <button type="button" onClick={openDemo} className="hover:text-foreground">Book demo</button>
           </div>
         </div>
       </footer>

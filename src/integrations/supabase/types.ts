@@ -55,6 +55,42 @@ export type Database = {
           },
         ]
       }
+      demo_requests: {
+        Row: {
+          company: string
+          created_at: string
+          id: string
+          message: string | null
+          name: string | null
+          source: string | null
+          team_size: string
+          user_agent: string | null
+          work_email: string
+        }
+        Insert: {
+          company: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          name?: string | null
+          source?: string | null
+          team_size: string
+          user_agent?: string | null
+          work_email: string
+        }
+        Update: {
+          company?: string
+          created_at?: string
+          id?: string
+          message?: string | null
+          name?: string | null
+          source?: string | null
+          team_size?: string
+          user_agent?: string | null
+          work_email?: string
+        }
+        Relationships: []
+      }
       email_verification_codes: {
         Row: {
           attempts: number

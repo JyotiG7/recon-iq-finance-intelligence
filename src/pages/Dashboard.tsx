@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Clock, Sparkles, TrendingUp, ArrowUpRight, Zap, Calendar, Building2, Brain } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Clock, Sparkles, TrendingUp, ArrowUpRight, Zap, Calendar, Building2, Brain, FileDown, GitCompare, Flame } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { KpiCard } from "@/components/shared/KpiCard";

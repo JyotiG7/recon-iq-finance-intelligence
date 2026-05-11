@@ -223,6 +223,20 @@
     animation: ai-shimmer 2s linear infinite;
   }
 
+  .ai-shimmer-text {
+    background: linear-gradient(
+      90deg,
+      hsl(var(--muted-foreground)) 0%,
+      hsl(var(--accent-ai)) 50%,
+      hsl(var(--muted-foreground)) 100%
+    );
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: ai-shimmer 2.2s linear infinite;
+  }
+
   @keyframes pulse-ring {
     0% { box-shadow: 0 0 0 0 hsl(var(--accent-ai) / 0.5); }
     100% { box-shadow: 0 0 0 12px hsl(var(--accent-ai) / 0); }

@@ -3,6 +3,7 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
 import { CommandPalette } from "./CommandPalette";
+import { CopilotDock } from "@/components/copilot/CopilotDock";
 import { useShortcut, useSequenceShortcut } from "@/lib/hooks/useShortcut";
 import { useTheme } from "@/lib/stores/theme";
 
@@ -30,6 +31,7 @@ export function AppShell() {
         </main>
       </div>
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} />
+      <CopilotDock />
     </div>
   );
 }

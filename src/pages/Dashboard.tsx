@@ -48,7 +48,7 @@ export default function Dashboard() {
   });
 
   return (
-    <div className="px-6 py-6 max-w-[1600px] mx-auto">
+    <div className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
       <PageHeader
         eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
         title="Financial Close — Command Center"
@@ -65,7 +65,7 @@ export default function Dashboard() {
       />
 
       {/* Intelligence quick links */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
         <Link to="/whats-changed" className="group rounded-xl border border-ai/30 bg-gradient-to-br from-ai/5 to-primary/5 p-4 flex items-center gap-3 hover:border-ai/60 transition">
           <div className="size-10 rounded-lg gradient-ai grid place-items-center text-white"><GitCompare className="size-5" /></div>
           <div className="flex-1">
@@ -90,7 +90,7 @@ export default function Dashboard() {
       </div>
 
       {/* Hero: readiness + KPIs */}
-      <div className="grid grid-cols-12 gap-4 mb-4">
+      <div className="grid grid-cols-12 gap-3 mb-3">
         <ReadinessCard score={stats.readinessScore} pctComplete={stats.pctComplete} />
         <div className="col-span-12 lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard label="Auto-match rate" value={`${stats.autoMatchRate.toFixed(1)}%`} icon={Zap} accent="ai"
@@ -105,8 +105,8 @@ export default function Dashboard() {
       </div>
 
       {/* Trend + AI insights */}
-      <div className="grid grid-cols-12 gap-4 mb-4">
-        <div className="col-span-12 lg:col-span-8 rounded-xl border border-border bg-surface-1 shadow-glass p-5">
+      <div className="grid grid-cols-12 gap-3 mb-3">
+        <div className="col-span-12 lg:col-span-8 rounded-xl border border-border bg-surface-1 shadow-glass p-4">
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close progression</div>
@@ -141,9 +141,9 @@ export default function Dashboard() {
       </div>
 
       {/* Entity grid + heatmap */}
-      <div className="grid grid-cols-12 gap-4 mb-4">
+      <div className="grid grid-cols-12 gap-3 mb-3">
         <div className="col-span-12 lg:col-span-7 rounded-xl border border-border bg-surface-1 shadow-glass">
-          <div className="flex items-center justify-between p-5 pb-3">
+          <div className="flex items-center justify-between p-4 pb-2">
             <div>
               <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Entity status</div>
               <div className="font-display text-lg font-semibold mt-0.5">6 entities · {currentPeriod}</div>
@@ -182,7 +182,7 @@ export default function Dashboard() {
         </div>
 
         {/* Risk heatmap */}
-        <div className="col-span-12 lg:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass p-5">
+        <div className="col-span-12 lg:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass p-4">
           <div className="flex items-center justify-between mb-4">
             <div>
               <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Risk heatmap</div>
@@ -261,7 +261,7 @@ function AiInsightsCard() {
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-      className="col-span-12 lg:col-span-4 rounded-xl border border-border bg-surface-1 shadow-glass p-5 relative overflow-hidden"
+      className="col-span-12 lg:col-span-4 rounded-xl border border-border bg-surface-1 shadow-glass p-4 relative overflow-hidden"
     >
       <div className="absolute -right-12 -top-12 size-40 rounded-full bg-ai/10 blur-3xl pointer-events-none" />
       <div className="relative">
@@ -339,7 +339,7 @@ function ActivityFeed() {
   ];
   const tonecls = { ai: "bg-ai/10 text-ai", success: "bg-success/10 text-success", info: "bg-info/10 text-info", danger: "bg-danger/10 text-danger" };
   return (
-    <div className="rounded-xl border border-border bg-surface-1 shadow-glass p-5">
+    <div className="rounded-xl border border-border bg-surface-1 shadow-glass p-4">
       <div className="flex items-center justify-between mb-3">
         <div>
           <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Activity</div>

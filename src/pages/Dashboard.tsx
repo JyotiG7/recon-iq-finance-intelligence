@@ -51,13 +51,24 @@ export default function Dashboard() {
   });
 
   return (
-    <div className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
+    <div data-density={density} className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
       <PageHeader
         eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
         title="Financial Close — Command Center"
         description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
         actions={
           <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={toggleDensity}
+              title={`Switch to ${density === "comfortable" ? "compact" : "comfortable"} density`}
+              aria-pressed={density === "compact"}
+            >
+              {density === "comfortable" ? <Rows2 className="size-3.5" /> : <Rows3 className="size-3.5" />}
+              <span className="hidden sm:inline">{density === "comfortable" ? "Compact" : "Comfortable"}</span>
+            </Button>
             <Button variant="outline" size="sm" className="gap-2"><Calendar className="size-3.5" />Period: {currentPeriod}</Button>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => setExportOpen(true)}>
               <FileDown className="size-3.5" /> Export Board Pack

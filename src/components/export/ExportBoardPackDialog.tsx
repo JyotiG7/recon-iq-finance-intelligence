@@ -30,7 +30,7 @@ const DEFAULT_SECTIONS = {
 export function ExportBoardPackDialog({ open, onOpenChange, deltaReport, executiveNarrative }: Props) {
   const items = useExceptions((s) => s.items);
   const audit = useExceptions((s) => s.audit);
-  const { user, profile } = useAuth() as any;
+  const { user, profile, org } = useAuth();
   const [sections, setSections] = useState(DEFAULT_SECTIONS);
   const [busy, setBusy] = useState(false);
 

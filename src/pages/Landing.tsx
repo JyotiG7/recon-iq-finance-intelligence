@@ -321,13 +321,17 @@ export default function Landing() {
           <div className="mt-14 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               { icon: GitMerge, title: "Reconciliation Engine", items: ["Exact, fuzzy, many-to-many matching", "Confidence + feature weights", "FX-aware variance tolerances", "Run history & dataset summaries", "Reconciliations index with SLA"] },
-              { icon: AlertTriangle, title: "Exceptions & Approvals", items: ["Priority + status + root cause", "AI suggested resolutions", "Multi-level approval chain", "Comments & attachments", "KYC-gated mutations"] },
+              { icon: AlertTriangle, title: "Exceptions & Approvals", items: ["Priority + status + root cause", "AI suggested resolutions", "Heatmap drill-down filter", "Multi-level approval chain", "KYC-gated mutations"] },
+              { icon: Bot, title: "AI Copilot (live)", items: ["Plain-English questions over close data", "Streaming answers with citations", "Voice input", "Global dock on every page", "Action-ready handoffs"] },
+              { icon: Flame, title: "Risk Heatmap (live)", items: ["Entity × period × cause grid", "AI risk score per cell", "Top causes in popover", "One-click drill-down to exceptions", "Toggle Entity / Cause / Priority"] },
+              { icon: GitCompare, title: "What's Changed (live)", items: ["WoW / MoM / QoQ deltas", "AI-narrated brief", "Category bars & top drivers", "Exposure & SLA trends", "Direct drill-through"] },
+              { icon: GraduationCap, title: "AI Learning (live)", items: ["Learning signals timeline", "Accuracy trend chart", "Category & surface filters", "Override → improvement loop", "Audit-trailed feedback"] },
+              { icon: FileDown, title: "Board Pack Export (live)", items: ["One-click branded PDF", "AI executive summary", "Toggle KPIs / heatmap / delta", "Period-scoped sections", "Audit-tagged"] },
+              { icon: PlayCircle, title: "Playback Theater (live)", items: ["Cinematic recon timeline", "Scrub matches & exceptions", "SLA replay", "Audit-grade evidence", "From any recon row"] },
               { icon: ShieldCheck, title: "Multi-tenant & RBAC", items: ["Auto-provisioned organizations", "Role hierarchy: owner→viewer", "Email invites with 14-day tokens", "Row-level security on every table", "Per-org data isolation"] },
               { icon: Lock, title: "Onboarding & KYC", items: ["Email/password + Google OAuth", "6-digit email verification", "Org KYC submission flow", "Auto-skip for OAuth users", "Gated route guard"] },
               { icon: Eye, title: "Audit & Governance", items: ["Per-org event log", "Actor, action, target, details", "RLS-scoped read/insert", "Captures recon + KYC events", "Auditor role + view"] },
-              { icon: LineChart, title: "Executive Dashboard", items: ["Close readiness %", "Financial exposure", "SLA breach tracking", "Risk heatmap", "Unresolved exceptions"] },
-              { icon: Upload, title: "Smart Upload", items: ["Excel + CSV parsing", "Auto column mapping", "Quality validation", "Currency & date detection", "Persisted dataset summaries"] },
-              { icon: Sparkles, title: "Roadmap", items: ["AI Copilot (chat over close)", "Risk Intelligence scoring", "ERP integrations", "Reports & exports", "Realtime collaboration"] },
+              { icon: Sparkles, title: "Roadmap", items: ["Risk Intelligence (anomaly scoring)", "ERP integrations (NetSuite, SAP, Oracle)", "Scheduled reports & exports", "Realtime collaboration cursors", "Adjustment posting back to ERP"] },
             ].map((g) => (
               <div key={g.title} className="rounded-2xl border border-border/70 bg-surface-1 p-6 hover:border-accent-ai/40 transition-colors">
                 <div className="flex items-center gap-3 mb-5">

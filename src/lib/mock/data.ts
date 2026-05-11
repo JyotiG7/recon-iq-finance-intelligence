@@ -1,4 +1,4 @@
-import { Entity, ReconciliationSummary, ExceptionItem, AuditEvent, MatchRow, Transaction } from "./types";
+import type { Entity, ReconciliationSummary, ExceptionItem, AuditEvent, MatchRow, Transaction } from "../types";
 
 export const entities: Entity[] = [
   { code: "ACME-HOLD", name: "Acme Holdings Ltd", region: "Global", currency: "USD", flag: "🌐", owner: "P. Mehta" },

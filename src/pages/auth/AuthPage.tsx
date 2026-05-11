@@ -52,7 +52,7 @@ export default function AuthPage() {
       const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
       if (result.error) throw result.error;
       if (result.redirected) return; // browser is redirecting to Google
-      navigate("/app", { replace: true });
+      nav("/app", { replace: true });
     } catch (e) { toast.error((e as Error).message); setBusy(false); }
   };
 

@@ -33,6 +33,7 @@ export default function Exceptions() {
   const meta = roleMeta(role);
   const canApprove = can(role, "approve_exception");
 
+  const [view, setView] = useState<"list" | "graph">("list");
   const [filter, setFilter] = useState<"all" | "open" | "mine">("all");
   const [q, setQ] = useState("");
   const filtered = useMemo(() => items

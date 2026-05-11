@@ -8,7 +8,6 @@ import { AiPulse } from "@/components/ai/AiPulse";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { ExceptionItem } from "@/lib/types";
-import { supabase } from "@/integrations/supabase/client";
 
 const SEVERITY_TONE: Record<RootCauseAnalysis["severity"], string> = {
   low: "text-info bg-info/10 border-info/20",

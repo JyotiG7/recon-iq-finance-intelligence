@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Activity, ArrowDown, ArrowRight, ArrowUp, Flame, Sparkles } from "lucide-react";
+import { Activity, ArrowDown, ArrowRight, ArrowUp, ExternalLink, Flame, Sparkles } from "lucide-react";
+import { Link } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { useExceptions } from "@/lib/stores/exceptions";
 import { buildHeatGrid, type HeatDimension, type HeatCell } from "@/lib/ai/riskHeatmap";

@@ -432,10 +432,12 @@ export default function Features() {
                         ))}
                       </div>
                     )}
-                    <div className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ai opacity-0 group-hover:opacity-100 transition-opacity">
-                      View details <ArrowRight className="size-3.5" />
+                    <div className={`mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-accent-ai transition-opacity ${isActive ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}>
+                      {isActive ? "Showing details" : "View details"} <ArrowRight className="size-3.5" />
                     </div>
                   </button>
+                    );
+                  })()}
                 </motion.div>
               ))}
             </div>

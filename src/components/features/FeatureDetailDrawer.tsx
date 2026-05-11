@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, CheckCircle2, ExternalLink } from "lucide-react";
+import { ArrowRight, CheckCircle2, ExternalLink, ImageOff, Loader2 } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -15,6 +16,7 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Feature, Status } from "@/pages/Features";
 
 const STATUS_STYLES: Record<Status, string> = {
@@ -32,10 +34,92 @@ interface Props {
   feature: Feature | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** When true, renders premium skeletons in place of screenshots & workflow. */
+  loading?: boolean;
 }
 
-export function FeatureDetailDrawer({ feature, open, onOpenChange }: Props) {
+function Shimmer({ className = "" }: { className?: string }) {
+  return (
+    <div className={`relative overflow-hidden rounded-md bg-surface-2 border border-border/60 ${className}`}>
+      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.8s_infinite] bg-gradient-to-r from-transparent via-accent-ai/15 to-transparent" />
+    </div>
+  );
+}
+
+function ScreenshotSkeleton({ label = "Generating preview" }: { label?: string }) {
+  return (
+    <div className="relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-border/70 bg-surface-2">
+      <div className="absolute inset-0 bg-[radial-gradient(600px_circle_at_30%_20%,hsl(var(--accent-ai)/0.18),transparent_55%),radial-gradient(500px_circle_at_80%_80%,hsl(var(--accent-ai)/0.12),transparent_60%)]" />
+      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.8s_infinite] bg-gradient-to-r from-transparent via-foreground/5 to-transparent" />
+      <div className="relative h-full w-full p-5 grid grid-rows-[auto_1fr] gap-4">
+        <div className="flex items-center justify-between">
+          <div className="flex gap-1.5">
+            <span className="size-2.5 rounded-full bg-foreground/15" />
+            <span className="size-2.5 rounded-full bg-foreground/15" />
+            <span className="size-2.5 rounded-full bg-foreground/15" />
+          </div>
+          <Skeleton className="h-3 w-24 bg-foreground/10" />
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <Skeleton className="h-full w-full bg-foreground/5" />
+          <Skeleton className="h-full w-full bg-foreground/5" />
+          <Skeleton className="h-full w-full bg-foreground/5" />
+        </div>
+      </div>
+      <div className="absolute inset-x-0 bottom-0 grid place-items-center pb-4">
+        <span className="inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+          <Loader2 className="size-3 animate-spin text-accent-ai" /> {label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function WorkflowSkeleton() {
+  return (
+    <ol className="space-y-4">
+      {[0, 1, 2, 3].map((i) => (
+        <li key={i} className="flex gap-4">
+          <div className="flex flex-col items-center">
+            <div className="size-7 rounded-full border border-border/70 bg-surface-2 grid place-items-center">
+              <span className="size-2 rounded-full bg-accent-ai/40 animate-pulse" />
+            </div>
+            {i < 3 && <div className="w-px flex-1 bg-border/60 mt-1" />}
+          </div>
+          <div className="pb-2 min-w-0 flex-1 space-y-2">
+            <Shimmer className="h-3.5 w-2/5" />
+            <Shimmer className="h-3 w-full" />
+            <Shimmer className="h-3 w-4/5" />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function ScreenshotEmpty() {
+  return (
+    <div className="aspect-[16/10] w-full rounded-xl border border-dashed border-border/70 bg-surface-2/50 grid place-items-center text-center px-6">
+      <div className="space-y-2">
+        <ImageOff className="size-6 mx-auto text-muted-foreground" />
+        <div className="text-sm font-medium text-foreground">No preview yet</div>
+        <div className="text-xs text-muted-foreground max-w-xs">
+          Visuals for this feature haven't been captured yet.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function FeatureDetailDrawer({ feature, open, onOpenChange, loading = false }: Props) {
   const navigate = useNavigate();
+  const [loadedImages, setLoadedImages] = useState<Record<string, boolean>>({});
+  const [erroredImages, setErroredImages] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    setLoadedImages({});
+    setErroredImages({});
+  }, [feature?.slug]);
 
   if (!feature) return null;
   const Icon = feature.icon;

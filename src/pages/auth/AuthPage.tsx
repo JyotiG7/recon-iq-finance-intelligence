@@ -35,6 +35,8 @@ export default function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
+      const pending = sessionStorage.getItem("pendingInvite");
+      if (pending) { sessionStorage.removeItem("pendingInvite"); nav(`/invite/${pending}`, { replace: true }); return; }
       const dest = (loc.state as { from?: string } | null)?.from || "/";
       nav(dest, { replace: true });
     } catch (e) {

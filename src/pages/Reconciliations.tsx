@@ -69,6 +69,7 @@ export default function Reconciliations() {
                 <th className="px-4 py-2.5 font-medium text-right">Value</th>
                 <th className="px-4 py-2.5 font-medium">SLA</th>
                 <th className="px-4 py-2.5 font-medium">Last run</th>
+                <th className="px-4 py-2.5 font-medium text-center">Replay</th>
               </tr>
             </thead>
             <tbody>

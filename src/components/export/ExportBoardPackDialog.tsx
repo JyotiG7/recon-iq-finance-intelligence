@@ -69,7 +69,7 @@ export function ExportBoardPackDialog({ open, onOpenChange, deltaReport, executi
       }
 
       downloadBoardPack({
-        orgName: profile?.active_organization_name ?? "Your Organization",
+        orgName: org?.name ?? "Your Organization",
         generatedBy: profile?.full_name ?? user?.email ?? "ReconIQ User",
         period: currentPeriod,
         sections,

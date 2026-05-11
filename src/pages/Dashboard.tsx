@@ -167,7 +167,11 @@ export default function Dashboard() {
 }
 
 function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: number }) {
-  const C = 2 * Math.PI * 56;
+  const size = 128;
+  const strokeWidth = 9;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const strokeOffset = circumference * (1 - score / 100);
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -179,17 +183,30 @@ function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: num
           <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close readiness</div>
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ai/15 text-ai">AI</span>
         </div>
-        <div className="mt-3 flex items-center gap-5">
-          <div className="relative size-[136px] grid place-items-center">
-            <svg className="absolute inset-0 -rotate-90" viewBox="0 0 128 128">
-              <circle cx="64" cy="64" r="56" stroke="hsl(var(--surface-3))" strokeWidth="10" fill="none" />
+        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-5">
+          <div className="relative mx-auto grid size-[128px] shrink-0 place-items-center sm:mx-0">
+            <svg className="absolute inset-0" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+              <circle
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                stroke="hsl(var(--surface-3))"
+                strokeWidth={strokeWidth}
+                fill="none"
+              />
               <motion.circle
-                cx="64" cy="64" r="56" stroke="url(#grad-r)" strokeWidth="10" fill="none" strokeLinecap="round"
-                strokeDasharray={C}
-                initial={{ strokeDashoffset: C }}
-                animate={{ strokeDashoffset: C - (C * score) / 100 }}
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                stroke="url(#grad-r)"
+                strokeWidth={strokeWidth}
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                initial={{ strokeDashoffset: circumference }}
+                animate={{ strokeDashoffset: strokeOffset }}
                 transition={{ duration: 1.2, ease: "easeOut" }}
-                style={{ transformOrigin: "64px 64px", transform: "scaleX(-1)" }}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
               />
               <defs>
                 <linearGradient id="grad-r" x1="0" y1="0" x2="1" y2="1">
@@ -199,11 +216,11 @@ function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: num
               </defs>
             </svg>
             <div className="text-center">
-              <div className="font-display text-[36px] font-bold leading-none tabular">{score}</div>
+              <div className="font-display text-[34px] font-bold leading-none tabular">{score}</div>
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">/ 100</div>
             </div>
           </div>
-          <div className="flex-1 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             <Row icon={CheckCircle2} tone="success" label="Reconciliations" value={`${pctComplete}% complete`} />
             <Row icon={Clock} tone="warning" label="Time to close" value="9 days left" />
             <Row icon={AlertTriangle} tone="danger" label="At-risk entities" value="2 of 6" />

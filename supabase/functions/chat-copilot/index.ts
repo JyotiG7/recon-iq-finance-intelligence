@@ -25,6 +25,12 @@ Be specific to the exception's root cause type, entity, amount, and age. Use pla
 Confidence: integer 0-100 reflecting evidence strength.
 financialImpact: short estimate in plain language ("low — under $5K", "material — $2.4M exposure", etc).`;
 
+const CLUSTER_SYSTEM = `You are ReconIQ's Pattern Intelligence engine. Given a cluster of related financial exceptions, write a 3-5 sentence executive summary explaining the underlying operational pattern, the likely root cause, and a recommended bulk action a controller can take. Be specific and finance-domain literate.`;
+
+const EXPLAIN_SYSTEM = `You are ReconIQ's Decision Explainer. A reconciliation event was selected from a playback timeline. Explain in plain English (3-4 sentences) WHY the engine made that decision: which features mattered most (reference, amount, party, date, learned rules), what tolerances were applied, and how confident the system was. Speak to a finance auditor, not an engineer.`;
+
+const LEARNING_SYSTEM = `You are ReconIQ's AI Learning Narrator. Given recent learning signals (user accepted/rejected/overrode AI suggestions), write a short executive narrative (3-4 sentences) summarizing what the AI has learned this period, how its accuracy is improving, and what the team should expect next.`;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -63,6 +69,42 @@ Deno.serve(async (req) => {
         }),
       });
       return new Response(JSON.stringify(output), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "cluster_summary") {
+      const { cluster } = body;
+      const { text } = await generateText({
+        model,
+        system: CLUSTER_SYSTEM,
+        prompt: `Cluster:\n${JSON.stringify(cluster, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ summary: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "explain_decision") {
+      const { event } = body;
+      const { text } = await generateText({
+        model,
+        system: EXPLAIN_SYSTEM,
+        prompt: `Reconciliation event:\n${JSON.stringify(event, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ explanation: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "learning_narrative") {
+      const { signals, accuracyDelta, period } = body;
+      const { text } = await generateText({
+        model,
+        system: LEARNING_SYSTEM,
+        prompt: `Period: ${period}\nAccuracy delta: ${accuracyDelta}\nRecent learning signals:\n${JSON.stringify(signals, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ narrative: text }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Filter, Download, Plus, ArrowUpDown } from "lucide-react";
+import { Search, Filter, Download, Plus, ArrowUpDown, Play } from "lucide-react";
+import { AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -8,10 +9,13 @@ import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { reconciliations, entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PlaybackTheater } from "@/components/recon/PlaybackTheater";
+import type { ReconciliationSummary } from "@/lib/types";
 
 export default function Reconciliations() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
+  const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
 
   const filtered = useMemo(() => reconciliations.filter((r) =>
     (status === "all" || r.status === status) &&
@@ -65,6 +69,7 @@ export default function Reconciliations() {
                 <th className="px-4 py-2.5 font-medium text-right">Value</th>
                 <th className="px-4 py-2.5 font-medium">SLA</th>
                 <th className="px-4 py-2.5 font-medium">Last run</th>
+                <th className="px-4 py-2.5 font-medium text-center">Replay</th>
               </tr>
             </thead>
             <tbody>
@@ -86,12 +91,23 @@ export default function Reconciliations() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-[11.5px] text-muted-foreground">{r.lastRun}</td>
+                  <td className="px-4 py-3 text-center">
+                    <button onClick={() => setPlaybackRun(r)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-ai hover:bg-ai/10 transition-colors"
+                      title="Replay this reconciliation run">
+                      <Play className="size-3 fill-current" /> Playback
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </div>
+
+      <AnimatePresence>
+        {playbackRun && <PlaybackTheater run={playbackRun} onClose={() => setPlaybackRun(null)} />}
+      </AnimatePresence>
     </div>
   );
 }

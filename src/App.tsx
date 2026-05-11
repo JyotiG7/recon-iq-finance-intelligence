@@ -25,6 +25,7 @@ import AcceptInvite from "./pages/AcceptInvite";
 import Landing from "./pages/Landing";
 import Features from "./pages/Features";
 import Copilot from "./pages/Copilot";
+import AiLearning from "./pages/AiLearning";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +48,7 @@ const App = () => (
                 <Route path="/app" element={<Dashboard />} />
                 <Route path="/features" element={<Features />} />
                 <Route path="/copilot" element={<Copilot />} />
+                <Route path="/ai-learning" element={<AiLearning />} />
                 <Route path="/reconciliations" element={<Reconciliations />} />
                 <Route path="/engine" element={<ReconciliationEngine />} />
                 <Route path="/engine/:id" element={<ReconciliationEngine />} />

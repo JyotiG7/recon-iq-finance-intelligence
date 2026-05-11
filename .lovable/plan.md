@@ -1,64 +1,123 @@
-# ReconIQ → AI Financial Operations Intelligence Platform
+# Phase B — Forensic & Explainable AI Layer
 
-This is a large, multi-week scope (10 major features). To ship quality without breaking existing flows, I'll deliver in 3 phases. **This message proposes Phase A** (the highest-impact "wow" surface). Phases B and C will be separate approvals.
-
----
-
-## Phase A — The "AI-native" core (this delivery)
-
-Builds the surfaces that change the product's identity immediately.
-
-### A1. AI Finance Copilot (`/copilot` + global dock)
-- New route `/copilot` with full conversational workspace.
-- Floating dock button in `AppShell` (bottom-right), expandable side panel, available on every authenticated route.
-- Streaming chat UI (AI SDK + Lovable AI Gateway, `google/gemini-3-flash-preview`) via a new `chat-copilot` edge function.
-- Context injection: serializes current dashboard KPIs, open exceptions, recent runs from existing zustand stores so answers reference real data.
-- Suggested prompt chips ("Why is close readiness low?", "What changed since yesterday?", "Approval bottlenecks").
-- Confidence badge + follow-up prompts under each answer.
-- Persisted threads in localStorage (per the chat-agent contract — single-user dock, no DB threads needed yet).
-
-### A2. AI Root Cause Engine (Exceptions upgrade)
-- Adds an "AI Investigation" panel inside the existing Exceptions detail view (no route change).
-- For each exception, an `Investigate with AI` action calls the same edge function with a structured-output schema returning:
-  `{ rootCause, reasoning, confidence, recommendedAction, financialImpact, relatedExceptionIds[] }`.
-- New components: `RootCauseCard`, `EvidenceTimeline`, `RelatedExceptionsList`, `ConfidenceMeter`.
-- Caches result on the exception in the zustand store so re-opens are instant.
-
-### A3. Financial Close Command Center (Dashboard upgrade)
-- Keeps existing Dashboard route; reorganizes into a "Command Center" layout above current widgets.
-- New KPI tiles: Auto-match rate, Manual review reduction, Hours saved, Open exposure, Approval SLA health, Predicted close completion.
-- New `ClosePredictionCard` — risk level (Low/Med/High), expected delay days, primary drivers list, AI-generated narrative.
-- New `LiveActivityStream` (right rail): animated feed seeded from `audit_events` + mock operational events, severity dots, pulse animation, grouped by time bucket.
-- New `EntityHealthGrid` — small cards per entity (APAC/EMEA/AMER) with readiness ring + status.
-
-### Shared building blocks (reused by Phases B/C)
-- `src/components/ai/` — `AiPulse`, `StreamingText`, `ConfidenceBadge`, `InsightCard`, `SuggestedPrompts`.
-- `src/lib/ai/context.ts` — collects live app state into a compact prompt context.
-- `src/lib/stores/copilot.ts` — thread state, dock open/closed, last context snapshot.
-- Edge function `supabase/functions/chat-copilot/index.ts` — streaming + structured-output modes, uses `LOVABLE_API_KEY` (already configured).
-
-### Design
-- Dark-first, navy + gold preserved. New tokens: `--ai-pulse`, `--ai-glow`, `--severity-{low,med,high,critical}` mapped from existing palette.
-- Motion: subtle pulse on live elements, framer-motion stream-in for messages, no flashy effects.
-- Inspirations: Notion AI dock, Linear command surface, Bloomberg density for Command Center.
-
-### Out of scope for Phase A (deferred)
-- Phase B: Exception Relationship Graph, Recon Playback Mode, AI Learning Visibility timeline.
-- Phase C: "What Changed?" deep delta engine (basic version included in Copilot answers), Executive Summary export (PDF), predictive heatmaps across all entities.
+Builds on Phase A's Copilot + Root Cause Engine to give finance teams **visual investigation, time-travel, and AI transparency**. Three additive surfaces, no schema changes, no breaking changes to existing routes.
 
 ---
 
-## Technical notes (for the curious)
+## B1. Exception Relationship Graph
 
-- AI calls go through a new edge function using AI SDK + `@ai-sdk/openai-compatible` against `https://ai.gateway.lovable.dev/v1`. No new secrets needed — `LOVABLE_API_KEY` is already provisioned.
-- All new state is client-side zustand; no DB schema changes in Phase A. Audit events table is read-only consumed for the activity stream.
-- Existing routes, RBAC checks, KYC gates, and the reconciliation engine are untouched.
-- Adds `ai`, `@ai-sdk/openai-compatible`, `@ai-sdk/react` to the frontend; AI Elements components installed for the chat surface (`conversation`, `message`, `prompt-input`, `shimmer`).
+**Goal:** Show how exceptions cluster — same vendor, same GL account, same root cause, same period — so a controller can resolve 12 related breaks in one action instead of 12.
+
+**Where it lives**
+- New tab inside the existing Exceptions page: `List | Graph | Timeline`
+- Also accessible from any exception detail via a "View related" action that deep-links to the graph centered on that node
+
+**Components (new)**
+- `src/components/exceptions/RelationshipGraph.tsx` — force-directed graph using `react-force-graph-2d` (lightweight, canvas-based)
+- `src/components/exceptions/GraphLegend.tsx` — node types (Exception, Vendor, GL Account, Entity, Root Cause Cluster), edge types
+- `src/components/exceptions/GraphFilters.tsx` — filter by entity, severity, age, cluster size
+- `src/components/exceptions/ClusterInsightCard.tsx` — when a cluster is selected, AI summarizes the pattern and suggests bulk action
+
+**Logic**
+- Pure client-side relationship inference from existing `useExceptions` store (no DB)
+- Edges generated by: shared vendor, shared GL account, similar amount (±5%), shared error pattern, AI-detected root cause cluster
+- Cluster summarization calls existing `chat-copilot` edge function with structured-output schema
+
+**Interactions**
+- Hover node → tooltip with key facts
+- Click node → side panel with exception detail + "Investigate with AI" (reuses Phase A `RootCausePanel`)
+- Select cluster → bulk-resolve / bulk-assign / bulk-comment
 
 ---
 
-## Deliverable from Phase A
+## B2. Recon Playback Mode
 
-After approval you'll get: Copilot dock everywhere, `/copilot` full page, AI investigation on exceptions, and a Command Center dashboard with live activity + close prediction. Phases B & C will be proposed once you've used Phase A and confirmed direction.
+**Goal:** Replay a reconciliation run as a scrubabble timeline. Auditors see *exactly* what the engine matched, when, with what confidence, and why each break occurred.
 
-Reply **approve** to start Phase A, or tell me to reshape scope (e.g. "do A1 only first", "skip the dashboard rework", "include the relationship graph now").
+**Where it lives**
+- New action on each row in `/reconciliations`: "▶ Playback"
+- Opens a full-screen overlay (not a new route) — `src/components/recon/PlaybackTheater.tsx`
+
+**Components (new)**
+- `PlaybackTheater.tsx` — top: scrubber + play/pause/speed (1x/2x/4x); center: split-pane source A vs source B with animated match lines; right rail: event log
+- `PlaybackTimeline.tsx` — scrubber with severity markers (matches green, fuzzy amber, breaks red)
+- `PlaybackEventLog.tsx` — streaming list of decisions ("Matched INV-2231 ↔ PMT-8842 · 98% confidence · exact amount + ±1d date")
+- `PlaybackStatsBar.tsx` — live counters as scrubber moves: matched, fuzzy, exceptions, $ reconciled
+
+**Logic**
+- Synthesize a deterministic event timeline from existing run data (`reconciliation_runs` + mock matches in `src/lib/recon`) — no new tables
+- Each event: `{ t, type, sourceA?, sourceB?, confidence, reason }`
+- Playback driver = `requestAnimationFrame` loop interpolating event timestamps over 30s default duration
+
+**AI layer**
+- "Explain this decision" button on any event → calls `chat-copilot` with the event payload, returns plain-English rationale
+- "Why did this break?" on any unmatched row → reuses `RootCausePanel`
+
+---
+
+## B3. AI Learning Visibility Timeline
+
+**Goal:** Make the AI's learning auditable. Every time a user accepts/rejects a suggestion, overrides a match, or reclassifies an exception, the AI "learns" — show that.
+
+**Where it lives**
+- New page `/ai-learning` (added to sidebar under "Intelligence" group, below Copilot)
+- Compact widget version on Dashboard: "AI Learning this week — 47 signals · accuracy +2.3%"
+
+**Components (new)**
+- `src/pages/AiLearning.tsx`
+- `src/components/ai-learning/LearningTimeline.tsx` — vertical timeline of learning events grouped by day
+- `src/components/ai-learning/LearningEventCard.tsx` — what happened + what the AI updated + confidence shift
+- `src/components/ai-learning/AccuracyTrendChart.tsx` — recharts line chart, last 30 days
+- `src/components/ai-learning/CategoryBreakdown.tsx` — per-category learning signal counts (Matching, Categorization, Root Cause, Anomaly)
+- `src/components/ai-learning/TopPatternsCard.tsx` — "AI now auto-matches X with 96% confidence (was 72% 14 days ago)"
+
+**Logic**
+- Reads existing `audit_events` table (already has actor + action) + zustand exception/copilot stores
+- Synthesizes "learning signals" client-side from action types: `approve_suggestion`, `reject_match`, `reclassify_exception`, `accept_root_cause`
+- Trend chart uses deterministic seeded mock data anchored to real signal counts
+
+---
+
+## Shared building blocks (reused across B1–B3)
+
+- `src/components/ai/InsightCard.tsx` — stub from Phase A, fully built in Phase B (used by ClusterInsightCard, TopPatternsCard, AI explain panels)
+- `src/components/ai/EvidenceTimeline.tsx` — used by Playback event log + AI Learning timeline
+- `src/lib/ai/clustering.ts` — pure-function exception clustering (vendor / GL / pattern similarity)
+- `src/lib/recon/playback.ts` — converts a run into a playback event stream
+- `src/lib/stores/playback.ts` — playback transport state (playing, speed, cursor, selectedEvent)
+- Edge function reuse: `chat-copilot` handles all 3 surfaces' AI calls (cluster summary, decision explain, learning narrative) via different system prompts
+
+---
+
+## Design
+
+- Preserves dark navy + gold palette
+- New tokens: `--graph-node-bg`, `--graph-edge`, `--graph-cluster-{1..5}` (palette of muted accents), `--playback-cursor`
+- Motion: framer-motion for graph node entry, spring physics on playback scrubber, subtle pulse on live learning events
+- Inspirations: Linear's relationship graph, Stripe's Sigma timeline, Notion AI's "what changed" panels
+
+---
+
+## Out of scope for Phase B (kept for Phase C)
+
+- "What Changed?" deep delta engine (period-over-period diff)
+- Executive Summary PDF export
+- Predictive heatmaps across all entities
+
+---
+
+## Technical notes
+
+- New deps: `react-force-graph-2d` (~80KB gz), `d3-force` (peer)
+- No DB migrations; no new edge functions; no new secrets
+- All RBAC respected via existing `useRole` checks; KYC gates untouched
+- Graph + playback are lazy-loaded routes/components to keep bundle lean
+- Reuses Phase A's `chat-copilot` function — adds new system prompts in `supabase/functions/chat-copilot/index.ts` keyed by `mode` param (`chat | root_cause | cluster_summary | explain_decision | learning_narrative`)
+
+---
+
+## Deliverable
+
+After approval: graph view in Exceptions, full-screen Playback Theater on any recon run, and a new `/ai-learning` page + dashboard widget. Phase C will be proposed once Phase B is in your hands.
+
+Reply **approve** to start Phase B, or reshape (e.g. "graph only first", "skip playback", "add the PDF export now").

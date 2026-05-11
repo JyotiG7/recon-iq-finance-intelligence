@@ -79,40 +79,85 @@ jobs:
           path: test-results
           retention-days: 7
 
-# ---------------------------------------------------------------------------
-# Optional: full suite with a real signed-in session.
-# To enable:
-#   1. Add repo secrets E2E_USER_EMAIL and E2E_USER_PASSWORD
-#   2. Update e2e/scripts/capture-auth.ts to read those env vars and sign in
-#      headlessly, then uncomment the job below.
-# ---------------------------------------------------------------------------
-#  e2e-auth:
-#    name: Playwright (authenticated)
-#    runs-on: ubuntu-latest
-#    timeout-minutes: 25
-#    if: ${{ secrets.E2E_USER_EMAIL != '' && secrets.E2E_USER_PASSWORD != '' }}
-#    env:
-#      CI: "true"
-#      PLAYWRIGHT_BASE_URL: http://localhost:8080
-#      E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
-#      E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
-#    steps:
-#      - uses: actions/checkout@v4
-#      - uses: oven-sh/setup-bun@v2
-#      - run: bun install --frozen-lockfile
-#      - run: bunx playwright install --with-deps chromium
-#      - run: bun run build
-#      - run: |
-#          nohup bunx vite preview --port 8080 --host > preview.log 2>&1 &
-#          for i in $(seq 1 60); do
-#            curl -sf http://localhost:8080 > /dev/null && exit 0
-#            sleep 1
-#          done
-#          exit 1
-#      - run: bun run e2e/scripts/capture-auth.ts
-#      - run: bunx playwright test --reporter=html,list
-#      - if: always()
-#        uses: actions/upload-artifact@v4
-#        with:
-#          name: playwright-report-auth
-#          path: playwright-report
+  # -------------------------------------------------------------------------
+  # Full suite with a real signed-in session.
+  # Requires repo secrets E2E_USER_EMAIL and E2E_USER_PASSWORD.
+  # The job auto-skips when either secret is missing.
+  # -------------------------------------------------------------------------
+  e2e-auth:
+    name: Playwright (authenticated)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: "true"
+      PLAYWRIGHT_BASE_URL: http://localhost:8080
+      E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+      E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+
+    steps:
+      - name: Check secrets
+        id: check
+        run: |
+          if [ -n "${E2E_USER_EMAIL}" ] && [ -n "${E2E_USER_PASSWORD}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::E2E_USER_EMAIL / E2E_USER_PASSWORD not set — skipping authenticated suite."
+          fi
+
+      - if: steps.check.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+
+      - if: steps.check.outputs.enabled == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - if: steps.check.outputs.enabled == 'true'
+        name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lockb', 'package.json') }}
+
+      - if: steps.check.outputs.enabled == 'true'
+        run: bun install --frozen-lockfile
+
+      - if: steps.check.outputs.enabled == 'true'
+        run: bunx playwright install --with-deps chromium
+
+      - if: steps.check.outputs.enabled == 'true'
+        run: bun run build
+
+      - if: steps.check.outputs.enabled == 'true'
+        name: Start preview server
+        run: |
+          nohup bunx vite preview --port 8080 --host > preview.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080 > /dev/null && echo "preview up" && exit 0
+            sleep 1
+          done
+          echo "preview failed to start" && cat preview.log && exit 1
+
+      - if: steps.check.outputs.enabled == 'true'
+        name: Capture authenticated session
+        run: bun run e2e/scripts/capture-auth.ts
+
+      - if: steps.check.outputs.enabled == 'true'
+        name: Run full Playwright suite
+        run: bunx playwright test --reporter=html,list
+
+      - if: always() && steps.check.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-auth
+          path: playwright-report
+          retention-days: 14
+
+      - if: always() && steps.check.outputs.enabled == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results-auth
+          path: test-results
+          retention-days: 7
+

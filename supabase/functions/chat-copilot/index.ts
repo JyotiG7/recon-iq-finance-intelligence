@@ -73,6 +73,42 @@ Deno.serve(async (req) => {
       });
     }
 
+    if (mode === "cluster_summary") {
+      const { cluster } = body;
+      const { text } = await generateText({
+        model,
+        system: CLUSTER_SYSTEM,
+        prompt: `Cluster:\n${JSON.stringify(cluster, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ summary: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "explain_decision") {
+      const { event } = body;
+      const { text } = await generateText({
+        model,
+        system: EXPLAIN_SYSTEM,
+        prompt: `Reconciliation event:\n${JSON.stringify(event, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ explanation: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "learning_narrative") {
+      const { signals, accuracyDelta, period } = body;
+      const { text } = await generateText({
+        model,
+        system: LEARNING_SYSTEM,
+        prompt: `Period: ${period}\nAccuracy delta: ${accuracyDelta}\nRecent learning signals:\n${JSON.stringify(signals, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ narrative: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     // Default: streaming chat
     const { messages, context } = body as { messages: UIMessage[]; context?: string };
     const sys = context

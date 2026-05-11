@@ -189,6 +189,7 @@ function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: num
                 initial={{ strokeDashoffset: C }}
                 animate={{ strokeDashoffset: C - (C * score) / 100 }}
                 transition={{ duration: 1.2, ease: "easeOut" }}
+                style={{ transformOrigin: "64px 64px", transform: "scaleX(-1)" }}
               />
               <defs>
                 <linearGradient id="grad-r" x1="0" y1="0" x2="1" y2="1">

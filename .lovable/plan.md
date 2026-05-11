@@ -1,37 +1,26 @@
-## Root cause
+## Plan
 
-In `src/pages/auth/AuthPage.tsx` the Google sign-in is initiated with:
+1. **Centralize post-login destination logic**
+   - Add a small helper in `AuthProvider` that determines the correct landing path after sign-in:
+     - No verified KYC email -> `/onboarding/verify-email`
+     - Email verified and KYC unsubmitted/rejected -> `/onboarding/kyc`
+     - KYC pending/verified -> `/app`
+   - This prevents `/` and `/auth/callback` from guessing before profile/org context is loaded.
 
-```ts
-lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin })
-```
+2. **Fix Google OAuth callback navigation**
+   - Update `AuthCallback.tsx` to wait until auth context finishes loading, then route using the centralized onboarding destination.
+   - Preserve invite handling (`pendingInvite`) first.
+   - Only honor a `from` route if the user is already allowed to access it; otherwise send them to the required onboarding step.
 
-`window.location.origin` resolves to `https://reconiq.lovable.app/` — the public Landing route. After the OAuth broker sets the session, the browser lands on `/`, and `Landing.tsx` has no logic to forward an already-signed-in user to `/app`, so the user just sees the marketing page (auth logs confirm `/token` returns 200, so the session is fine — only the post-redirect destination is wrong).
+3. **Fix password sign-in navigation**
+   - Update `AuthPage.tsx` so email/password sign-in does not immediately navigate to `/app` before context refresh completes.
+   - Route through the same post-login logic or `/auth/callback` flow so KYC gating is consistent across Google and password login.
 
-`AuthCallback.tsx` already exists at `/auth/callback` and bounces to `/app`, which is the right landing zone (then `RequireAuth` walks the user through verify-email / KYC as needed).
+4. **Fix signed-in users landing on `/`**
+   - Update `Landing.tsx` to use the same computed destination after loading, so signed-in users go to KYC when required and dashboard only when onboarding is complete.
 
-## Fix (frontend only, minimal)
-
-1. **`src/pages/auth/AuthPage.tsx`** — change the Google OAuth redirect target from the origin to the existing callback route, and preserve the `?from=` deep-link if present:
-   ```ts
-   const dest = (loc.state as { from?: string } | null)?.from;
-   const redirect_uri = `${window.location.origin}/auth/callback${dest ? `?from=${encodeURIComponent(dest)}` : ""}`;
-   await lovable.auth.signInWithOAuth("google", { redirect_uri });
-   ```
-
-2. **`src/pages/auth/AuthCallback.tsx`** — read the optional `from` query param and forward there, defaulting to `/app`. Also honor `pendingInvite` in `sessionStorage` (same pattern used by the password flow) so invitees end up on `/invite/:token`.
-
-3. **`src/pages/Landing.tsx`** (defense-in-depth) — if `useAuth().session` is present once `loading` is false, redirect to `/app`. This catches any future case where someone with an active session lands on `/` (bookmarks, back-button, OAuth providers that strip query params, etc.).
-
-No edge function, schema, RLS, or Supabase config changes — the OAuth provider, redirect URL allowlist, and managed credentials are all already correct (the auth logs show successful `/token` 200 responses for `provider=google`).
-
-## Verification
-
-- Sign in with Google from `/auth` → should land on `/app` (or onboarding step required by `RequireAuth`), not on `/`.
-- Sign in with Google after clicking a deep link (e.g. `/exceptions`) → should land on the original target.
-- Already-signed-in user navigating to `/` → auto-forwarded to `/app`.
-- Email/password flow unchanged.
-
-## Out of scope
-
-- No changes to `AuthProvider`, RLS, edge functions, KYC flow, or the Lovable Cloud auth provider config.
+5. **Validation**
+   - Check that the route flow is:
+     - Google sign-in -> `/auth/callback` -> `/onboarding/verify-email` or `/onboarding/kyc` or `/app`
+     - Existing signed-in visit to `/` -> same destination logic
+     - Direct visit to protected routes still uses `RequireAuth` as the safety gate.

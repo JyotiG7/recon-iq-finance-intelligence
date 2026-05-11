@@ -48,12 +48,7 @@ export default function Dashboard() {
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={
-          <span className="inline-flex items-center gap-1.5">
-            <AiPulse size={6} />
-            {meta.label} · Financial Close Command Center · {currentPeriod}
-          </span>
-        }
+        eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
         title="Financial Close — Command Center"
         description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
         actions={

@@ -31,9 +31,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3.5">
           <Link to="/" className="flex items-center gap-2.5">
-            <div className="size-7 rounded-md gradient-ai grid place-items-center shadow-elev">
-              <Sparkles className="size-4 text-white" />
-            </div>
+            <img src={reconiqMark} alt="ReconIQ" className="size-8 object-contain" />
             <span className="font-display text-lg font-semibold tracking-tight">ReconIQ</span>
             <span className="ml-2 hidden sm:inline text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Close Intelligence</span>
           </Link>
@@ -351,7 +349,7 @@ export default function Landing() {
       <footer className="border-t border-border/60 py-10">
         <div className="mx-auto max-w-7xl px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
-            <div className="size-5 rounded-md gradient-ai" />
+            <img src={reconiqMark} alt="ReconIQ" className="size-6 object-contain" />
             <span className="font-display font-semibold text-foreground">ReconIQ</span>
             <span className="ml-2">© {new Date().getFullYear()} — Financial Operations Intelligence</span>
           </div>

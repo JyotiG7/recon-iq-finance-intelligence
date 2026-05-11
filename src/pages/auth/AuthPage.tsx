@@ -60,9 +60,7 @@ export default function AuthPage() {
         <div className="absolute bottom-0 right-0 size-[420px] rounded-full bg-primary/30 blur-3xl" />
         <div className="relative z-10 p-12 flex flex-col justify-between w-full">
           <div className="flex items-center gap-2">
-            <div className="size-9 rounded-xl gradient-ai grid place-items-center shadow-elev">
-              <Sparkles className="size-5 text-white" />
-            </div>
+            <img src={reconiqMark} alt="ReconIQ" className="size-10 object-contain" />
             <div className="font-display font-bold text-lg">ReconIQ</div>
           </div>
           <div>
@@ -92,7 +90,7 @@ export default function AuthPage() {
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
           <div className="rounded-2xl border border-border bg-surface-1 shadow-glass p-8">
             <div className="flex items-center gap-2 mb-1 lg:hidden">
-              <div className="size-8 rounded-lg gradient-ai grid place-items-center"><Sparkles className="size-4 text-white" /></div>
+              <img src={reconiqMark} alt="ReconIQ" className="size-8 object-contain" />
               <div className="font-display font-bold">ReconIQ</div>
             </div>
             <h1 className="font-display text-2xl font-bold">{mode === "signup" ? "Create your workspace" : "Sign in"}</h1>

@@ -15,6 +15,7 @@ import type { ReconciliationSummary } from "@/lib/types";
 export default function Reconciliations() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
+  const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
 
   const filtered = useMemo(() => reconciliations.filter((r) =>
     (status === "all" || r.status === status) &&

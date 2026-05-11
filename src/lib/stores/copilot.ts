@@ -28,6 +28,59 @@ export const useCopilot = create<CopilotState>()(
   ),
 );
 
+export type TodayIntent = {
+  id: string;
+  label: string;
+  description: string;
+  icon: "close" | "exceptions" | "exposure" | "anomaly" | "report" | "approvals";
+  prompt: string;
+};
+
+export const TODAY_INTENTS: TodayIntent[] = [
+  {
+    id: "close",
+    label: "Drive the close",
+    description: "Walk me through what's blocking financial close today.",
+    icon: "close",
+    prompt: "What's blocking the close right now? Give me the top 3 priorities I should action today, ranked by financial impact.",
+  },
+  {
+    id: "exceptions",
+    label: "Triage exceptions",
+    description: "Show me the highest-priority exceptions to investigate.",
+    icon: "exceptions",
+    prompt: "Triage my open exceptions. Group them by likely root cause and tell me which to investigate first.",
+  },
+  {
+    id: "exposure",
+    label: "Review exposure",
+    description: "Break down unresolved financial exposure by entity.",
+    icon: "exposure",
+    prompt: "What's our current unresolved financial exposure? Break it down by entity and severity.",
+  },
+  {
+    id: "anomaly",
+    label: "Spot anomalies",
+    description: "Find unusual patterns across reconciliations today.",
+    icon: "anomaly",
+    prompt: "Detect any unusual patterns or anomalies across today's reconciliations and flag what needs attention.",
+  },
+  {
+    id: "approvals",
+    label: "Clear approvals",
+    description: "Where are approval bottlenecks holding things up?",
+    icon: "approvals",
+    prompt: "Where are the approval bottlenecks slowing down the close, and who needs nudging?",
+  },
+  {
+    id: "report",
+    label: "Brief the CFO",
+    description: "Generate an executive summary of operational health.",
+    icon: "report",
+    prompt: "Draft a concise CFO-ready briefing on reconciliation health, exposure, and close readiness for this period.",
+  },
+];
+
 export const SUGGESTED_PROMPTS: { label: string; prompt: string }[] = [
   { label: "Why is close readiness low?", prompt: "Why is close readiness at 73%? Walk me through the primary drivers and what we should do first." },
   { label: "Highest-risk entities", prompt: "Show me the highest-risk entities right now and why they're at risk." },

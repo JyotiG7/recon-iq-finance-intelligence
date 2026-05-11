@@ -4,6 +4,7 @@ import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldChe
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
 import reconiqMark from "@/assets/reconiq-mark.png";
+import reconiqLogo from "@/assets/reconiq-logo-full.png";
 
 interface Item {
   to: string;
@@ -44,16 +45,14 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
         collapsed ? "w-[68px]" : "w-[252px]",
       )}
     >
-      <div className={cn("flex items-center gap-2 px-4 h-14 border-b border-sidebar-border", collapsed && "justify-center px-0")}>
-        <div className="relative">
-          <img src={reconiqMark} alt="ReconIQ" className="size-9 object-contain" />
-          <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-success ring-2 ring-sidebar" />
-        </div>
-        {!collapsed && (
-          <div className="leading-tight">
-            <div className="font-display text-[15px] font-bold tracking-tight">ReconIQ</div>
-            <div className="text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Close Intelligence</div>
+      <div className={cn("flex items-center gap-2 px-3 h-14 border-b border-sidebar-border", collapsed && "justify-center px-0")}>
+        {collapsed ? (
+          <div className="relative">
+            <img src={reconiqMark} alt="ReconIQ" className="size-9 object-contain" />
+            <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-success ring-2 ring-sidebar" />
           </div>
+        ) : (
+          <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-10 w-auto object-contain" />
         )}
       </div>
 

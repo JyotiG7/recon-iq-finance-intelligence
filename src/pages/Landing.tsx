@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
 import { useAuth, resolveOnboardingDest } from "@/app/AuthProvider";
-import reconiqMark from "@/assets/reconiq-mark.png";
+import reconiqLogo from "@/assets/reconiq-logo-full.png";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,
   ShieldCheck, Workflow, Brain, Layers, Lock, Database, CheckCircle2,
@@ -37,10 +37,8 @@ export default function Landing() {
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3.5">
-          <Link to="/" className="flex items-center gap-2.5">
-            <img src={reconiqMark} alt="ReconIQ" className="size-8 object-contain" />
-            <span className="font-display text-lg font-semibold tracking-tight">ReconIQ</span>
-            <span className="ml-2 hidden sm:inline text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Close Intelligence</span>
+          <Link to="/" className="flex items-center">
+            <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-10 w-auto object-contain" />
           </Link>
           <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
             <a href="#problem" className="hover:text-foreground">Problem</a>
@@ -399,10 +397,9 @@ export default function Landing() {
       {/* FOOTER */}
       <footer className="border-t border-border/60 py-10">
         <div className="mx-auto max-w-7xl px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <img src={reconiqMark} alt="ReconIQ" className="size-6 object-contain" />
-            <span className="font-display font-semibold text-foreground">ReconIQ</span>
-            <span className="ml-2">© {new Date().getFullYear()} — Financial Operations Intelligence</span>
+          <div className="flex items-center gap-3">
+            <img src={reconiqLogo} alt="ReconIQ" className="h-8 w-auto object-contain" />
+            <span>© {new Date().getFullYear()} — Financial Operations Intelligence</span>
           </div>
           <div className="flex items-center gap-5">
             <Link to="/auth" className="hover:text-foreground">Sign in</Link>

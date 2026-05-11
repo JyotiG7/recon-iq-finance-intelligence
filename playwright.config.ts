@@ -5,6 +5,7 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://localhost:8080";
 // Specs that require a real authenticated session (storageState.json captured
 // from a signed-in browser). Skipped in CI unless E2E credentials are wired up.
 const AUTH_SPECS = [
+  "**/auth.spec.ts",
   "**/dashboard.spec.ts",
   "**/reconciliations.spec.ts",
   "**/reconciliation-engine.spec.ts",

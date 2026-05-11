@@ -1,0 +1,296 @@
+import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { AlertTriangle, Sparkles, Check, X, MessageSquare, Paperclip, Filter, Search, ChevronRight, Clock, Bot, Send, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { ExceptionStatusBadge, PriorityBadge } from "@/components/shared/StatusBadges";
+import { useExceptions } from "@/lib/stores/exceptions";
+import { useRole, can, roleMeta } from "@/lib/stores/role";
+import { fmtCurrency } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import type { ExceptionItem, RootCause } from "@/lib/types";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+
+const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
+  timing: "Timing difference",
+  missing_entry: "Missing entry",
+  fx_revaluation: "FX revaluation",
+  duplicate: "Duplicate payment",
+  reference_mismatch: "Reference mismatch",
+  amount_variance: "Amount variance",
+};
+
+export default function Exceptions() {
+  const items = useExceptions((s) => s.items);
+  const approveLevel = useExceptions((s) => s.approveLevel);
+  const addComment = useExceptions((s) => s.addComment);
+  const role = useRole((s) => s.role);
+  const meta = roleMeta(role);
+  const canApprove = can(role, "approve_exception");
+
+  const [filter, setFilter] = useState<"all" | "open" | "mine">("all");
+  const [q, setQ] = useState("");
+  const filtered = useMemo(() => items
+    .filter((e) => filter === "all" ? true : filter === "open" ? e.status !== "resolved" : e.assignee.includes(meta.initials.charAt(0)))
+    .filter((e) => !q || e.title.toLowerCase().includes(q.toLowerCase()) || e.id.toLowerCase().includes(q.toLowerCase()))
+    .sort((a, b) => {
+      const score = (e: ExceptionItem) => (e.priority === "critical" ? 4 : e.priority === "high" ? 3 : e.priority === "medium" ? 2 : 1) * 100 + e.ageDays;
+      return score(b) - score(a);
+    }), [items, filter, q, meta]);
+
+  const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
+  const active = filtered.find((e) => e.id === activeId) ?? filtered[0];
+
+  const [draft, setDraft] = useState("");
+  const submitComment = () => {
+    if (!draft.trim() || !active) return;
+    addComment(active.id, { id: `c-${Date.now()}`, author: meta.label, role, at: "just now", text: draft.trim() });
+    setDraft("");
+    toast.success("Comment added");
+  };
+
+  return (
+    <div className="px-6 py-6 max-w-[1700px] mx-auto">
+      <PageHeader
+        eyebrow={`${filtered.length} exceptions · AI prioritized`}
+        title="Exception Workspace"
+        description="Investigate, resolve, and approve exceptions with AI-suggested actions."
+        actions={
+          <>
+            <Button variant="outline" size="sm" className="gap-2"><Filter className="size-3.5" />Filter</Button>
+            <Button size="sm" className="gap-2 gradient-ai text-white border-0 hover:opacity-90"><Sparkles className="size-3.5" />Auto-resolve eligible</Button>
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-12 gap-4 min-h-[640px]">
+        {/* List */}
+        <div className="col-span-12 lg:col-span-3 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
+          <div className="p-3 border-b border-border space-y-2">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search exceptions…" className="pl-8 h-8" />
+            </div>
+            <div className="flex gap-1">
+              {(["all", "open", "mine"] as const).map((f) => (
+                <button key={f} onClick={() => setFilter(f)}
+                  className={cn("px-2.5 py-1 text-[11px] rounded font-medium uppercase tracking-wider",
+                    filter === f ? "bg-ai/10 text-ai" : "text-muted-foreground hover:bg-surface-2")}>{f}</button>
+              ))}
+            </div>
+          </div>
+          <ul className="flex-1 overflow-y-auto scrollbar-thin divide-y divide-border">
+            {filtered.map((e) => (
+              <li key={e.id}>
+                <button onClick={() => setActiveId(e.id)}
+                  className={cn("w-full text-left p-3 hover:bg-surface-2 transition-colors", active?.id === e.id && "bg-surface-2 border-l-2 border-ai")}>
+                  <div className="flex items-center gap-2 mb-1">
+                    <PriorityBadge priority={e.priority} />
+                    <span className="text-[10px] font-mono text-muted-foreground">{e.id}</span>
+                    <span className="ml-auto text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="size-3" />{e.ageDays}d</span>
+                  </div>
+                  <div className="text-[13px] font-medium leading-snug line-clamp-2">{e.title}</div>
+                  <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>{e.entity}</span>
+                    <span className="font-mono tabular">{fmtCurrency(e.impact, e.currency, true)}</span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Detail */}
+        <div className="col-span-12 lg:col-span-6 rounded-xl border border-border bg-surface-1 shadow-glass flex flex-col">
+          {!active ? (
+            <div className="flex-1 grid place-items-center text-muted-foreground text-sm">No exception selected</div>
+          ) : (
+            <motion.div key={active.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col h-full">
+              <div className="p-5 border-b border-border">
+                <div className="flex items-center gap-2 mb-2">
+                  <PriorityBadge priority={active.priority} />
+                  <ExceptionStatusBadge status={active.status} />
+                  <span className="text-[11px] font-mono text-muted-foreground">{active.id}</span>
+                  <span className="text-[11px] text-muted-foreground">· {active.entity}</span>
+                  <span className="ml-auto text-[11px] text-muted-foreground flex items-center gap-1"><AlertTriangle className="size-3" />{ROOT_CAUSE_LABEL[active.rootCause]}</span>
+                </div>
+                <h2 className="font-display text-xl font-semibold leading-tight">{active.title}</h2>
+                <div className="mt-2 grid grid-cols-3 gap-3 text-[12px]">
+                  <Stat label="Financial impact" value={fmtCurrency(active.impact, active.currency)} />
+                  <Stat label="Age" value={`${active.ageDays} days`} />
+                  <Stat label="Reconciliation" value={active.reconName} />
+                </div>
+              </div>
+
+              <div className="p-5 space-y-5 overflow-y-auto scrollbar-thin">
+                {/* AI suggestion */}
+                <div className="rounded-lg border border-ai/30 bg-ai/5 p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="size-6 rounded-md gradient-ai grid place-items-center"><Sparkles className="size-3 text-white" /></div>
+                    <div className="text-[11px] uppercase tracking-wider font-medium text-ai">AI suggested resolution · {active.aiConfidence}% confidence</div>
+                  </div>
+                  <div className="text-[13.5px] font-medium">{active.suggestion}</div>
+                  <div className="text-[12.5px] text-muted-foreground mt-1.5 leading-relaxed">{active.suggestionDetail}</div>
+                  <div className="mt-3 flex items-center gap-2">
+                    <Button size="sm" disabled={!canApprove} onClick={() => { approveLevel(active.id, 1, { name: meta.label, role }); toast.success("AI suggestion applied"); }} className="gap-2 gradient-ai text-white border-0 hover:opacity-90 disabled:opacity-50">
+                      <Check className="size-3.5" />Apply suggestion
+                    </Button>
+                    <Button size="sm" variant="outline" className="gap-2"><X className="size-3.5" />Dismiss</Button>
+                  </div>
+                </div>
+
+                {/* Linked transactions */}
+                {active.transactions.length > 0 && (
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Linked transactions</div>
+                    <div className="rounded-lg border border-border overflow-hidden">
+                      <table className="w-full text-[12px]">
+                        <thead className="bg-surface-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+                          <tr><th className="text-left px-3 py-1.5">Source</th><th className="text-left px-3 py-1.5">Reference</th><th className="text-left px-3 py-1.5">Party</th><th className="text-right px-3 py-1.5">Amount</th><th className="text-left px-3 py-1.5">Date</th></tr>
+                        </thead>
+                        <tbody>
+                          {active.transactions.map((t) => (
+                            <tr key={t.id} className="border-t border-border">
+                              <td className="px-3 py-1.5"><span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface-3">{t.source}</span></td>
+                              <td className="px-3 py-1.5 font-mono">{t.reference}</td>
+                              <td className="px-3 py-1.5">{t.party}</td>
+                              <td className="px-3 py-1.5 text-right font-mono tabular">{fmtCurrency(t.amount)}</td>
+                              <td className="px-3 py-1.5 text-muted-foreground">{t.date}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {/* Approval workflow */}
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Approval workflow</div>
+                  <div className="flex items-center gap-2">
+                    {active.approvalChain.map((s, i) => (
+                      <div key={i} className="flex items-center gap-2 flex-1">
+                        <div className={cn("flex-1 rounded-md border p-2.5",
+                          s.status === "approved" && "border-success/30 bg-success/5",
+                          s.status === "pending" && "border-ai/30 bg-ai/5",
+                          s.status === "waiting" && "border-border bg-surface-2",
+                          s.status === "rejected" && "border-danger/30 bg-danger/5")}>
+                          <div className="text-[10px] uppercase tracking-wider text-muted-foreground">L{s.level} · {s.role}</div>
+                          <div className="text-[12px] font-medium">{s.user}</div>
+                          <div className="text-[10px] mt-0.5">
+                            {s.status === "approved" && <span className="text-success">✓ Approved · {s.at}</span>}
+                            {s.status === "pending" && <span className="text-ai">⟳ Pending</span>}
+                            {s.status === "waiting" && <span className="text-muted-foreground">Waiting</span>}
+                            {s.status === "rejected" && <span className="text-danger">✗ Rejected</span>}
+                          </div>
+                        </div>
+                        {i < active.approvalChain.length - 1 && <ChevronRight className="size-4 text-muted-foreground shrink-0" />}
+                      </div>
+                    ))}
+                  </div>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span>
+                        <Button size="sm" disabled={!canApprove} onClick={() => { const next = active.approvalChain.find((s) => s.status === "pending"); if (next) approveLevel(active.id, next.level, { name: meta.label, role }); }} className="mt-3 gap-2">
+                          <Check className="size-3.5" />Approve next level
+                        </Button>
+                      </span>
+                    </TooltipTrigger>
+                    {!canApprove && <TooltipContent>Your role can't approve exceptions</TooltipContent>}
+                  </Tooltip>
+                </div>
+
+                {/* Attachments */}
+                {active.attachments.length > 0 && (
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Attachments</div>
+                    <div className="flex flex-wrap gap-2">
+                      {active.attachments.map((a) => (
+                        <div key={a.name} className="flex items-center gap-2 rounded-md border border-border bg-surface-2 px-2.5 py-1.5 text-[12px]">
+                          <FileText className="size-3.5 text-muted-foreground" /><span>{a.name}</span><span className="text-[10px] text-muted-foreground">{a.size}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Comments */}
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5"><MessageSquare className="size-3" />Discussion ({active.comments.length})</div>
+                  <ul className="space-y-2.5">
+                    {active.comments.map((c) => (
+                      <li key={c.id} className="flex gap-2.5">
+                        <div className={cn("size-7 shrink-0 rounded-md grid place-items-center text-[10px] font-bold text-white",
+                          c.author === "AI Copilot" ? "gradient-ai" : "bg-gradient-to-br from-blue-500 to-cyan-500")}>
+                          {c.author === "AI Copilot" ? <Bot className="size-3.5" /> : c.author.split(" ").map(p => p[0]).join("").slice(0, 2)}
+                        </div>
+                        <div className="flex-1 rounded-md bg-surface-2 p-2.5 text-[12.5px]">
+                          <div className="flex items-baseline gap-2">
+                            <span className="font-medium">{c.author}</span>
+                            <span className="text-[10px] text-muted-foreground">{c.at}</span>
+                          </div>
+                          <div className="mt-0.5 text-foreground/90">{c.text}</div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="mt-3 flex gap-2">
+                    <Input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a comment…" className="h-9" onKeyDown={(e) => e.key === "Enter" && submitComment()} />
+                    <Button size="sm" onClick={submitComment} className="gap-1.5"><Send className="size-3.5" /></Button>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </div>
+
+        {/* AI assistant rail */}
+        <div className="col-span-12 lg:col-span-3 rounded-xl border border-border bg-surface-1 shadow-glass p-4 space-y-4 relative overflow-hidden">
+          <div className="absolute -top-12 -right-12 size-32 rounded-full bg-ai/15 blur-3xl pointer-events-none" />
+          <div className="relative">
+            <div className="flex items-center gap-2">
+              <div className="size-7 rounded-md gradient-ai grid place-items-center"><Sparkles className="size-3.5 text-white" /></div>
+              <div className="font-display font-semibold text-sm">AI Investigator</div>
+              <span className="ml-auto text-[10px] text-muted-foreground">beta</span>
+            </div>
+            {active && (
+              <>
+                <div className="mt-3 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px] leading-relaxed">
+                  <div className="font-medium mb-1">Pattern analysis</div>
+                  <div className="text-muted-foreground">Similar exceptions occurred {Math.max(2, active.ageDays)} times in the past 90 days for entity <span className="text-foreground font-mono">{active.entity}</span>. Recommended action matches 3 of 4 historical resolutions.</div>
+                </div>
+                <div className="mt-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px]">
+                  <div className="font-medium mb-1">Suggested journal entry</div>
+                  <div className="font-mono text-[11.5px] mt-1">
+                    <div>Dr  FX Loss             {fmtCurrency(active.impact, active.currency)}</div>
+                    <div>  Cr  IC Payable     {fmtCurrency(active.impact, active.currency)}</div>
+                  </div>
+                </div>
+                <div className="mt-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px]">
+                  <div className="font-medium mb-1">Risk score</div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex-1 h-1.5 rounded-full bg-surface-3 overflow-hidden">
+                      <div className="h-full gradient-ai rounded-full" style={{ width: `${active.aiConfidence}%` }} />
+                    </div>
+                    <span className="font-mono text-[11px]">{active.aiConfidence}/100</span>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="font-medium tabular truncate">{value}</div>
+    </div>
+  );
+}

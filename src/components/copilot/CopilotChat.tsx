@@ -466,18 +466,28 @@ function EmptyState({
   );
 }
 
-type Intent = { label: string; prompt: string };
+type Confidence = "high" | "medium" | "low";
+type EvidenceType = CopilotSource["type"]; // "run" | "exception" | "audit"
+type Intent = {
+  label: string;
+  prompt: string;
+  confidence: Confidence;
+  evidenceCount: number;
+  evidenceTypes: EvidenceType[];
+};
+type IntentSpec = { label: string; prompt: string };
 
-const DEFAULT_INTENTS: Intent[] = [
+const DEFAULT_INTENTS: IntentSpec[] = [
   { label: "Explain variance", prompt: "Explain the biggest variance in my latest reconciliation run and what likely caused it." },
   { label: "Draft journal entries", prompt: "Draft suggested journal entries to clear the top open exceptions." },
   { label: "Summarize audit changes", prompt: "Summarize the most recent audit events and any policy-relevant changes." },
   { label: "Where should I focus?", prompt: "Given my current close state, what are the top 3 things I should focus on right now?" },
 ];
 
-const RULES: { match: RegExp; intents: Intent[] }[] = [
+const RULES: { match: RegExp; evidenceTypes: EvidenceType[]; intents: IntentSpec[] }[] = [
   {
     match: /\bvariance|discrepan|differen|delta|gap\b/i,
+    evidenceTypes: ["run", "exception"],
     intents: [
       { label: "Draft journal entries", prompt: "Draft journal entries that would resolve the variance you just described." },
       { label: "Show supporting evidence", prompt: "List the specific reconciliation rows and audit events supporting that variance explanation." },
@@ -486,6 +496,7 @@ const RULES: { match: RegExp; intents: Intent[] }[] = [
   },
   {
     match: /\bexception|unmatched|break|aging|overdue\b/i,
+    evidenceTypes: ["exception"],
     intents: [
       { label: "Prioritize by risk", prompt: "Prioritize the open exceptions by financial risk and aging, and tell me which to tackle first." },
       { label: "Suggest assignees", prompt: "Suggest the right assignee for each top exception and a one-line rationale." },
@@ -494,6 +505,7 @@ const RULES: { match: RegExp; intents: Intent[] }[] = [
   },
   {
     match: /\baudit|policy|control|approval|sox\b/i,
+    evidenceTypes: ["audit"],
     intents: [
       { label: "Summarize audit changes", prompt: "Summarize the most recent audit events grouped by actor and action." },
       { label: "Flag policy risks", prompt: "Flag any audit events that look policy- or control-relevant and explain why." },
@@ -502,6 +514,7 @@ const RULES: { match: RegExp; intents: Intent[] }[] = [
   },
   {
     match: /\breconcil|run|match|confidence\b/i,
+    evidenceTypes: ["run"],
     intents: [
       { label: "Explain variance", prompt: "Explain the largest variance from the reconciliation run you just referenced." },
       { label: "Why low confidence?", prompt: "Why is the average match confidence at that level, and how can we improve it?" },
@@ -510,6 +523,7 @@ const RULES: { match: RegExp; intents: Intent[] }[] = [
   },
   {
     match: /\bclose|month-?end|quarter-?end|deadline\b/i,
+    evidenceTypes: ["run", "exception"],
     intents: [
       { label: "What's blocking close?", prompt: "What is currently blocking close, and what's the fastest path to unblock it?" },
       { label: "Draft status update", prompt: "Draft a concise close status update I can send to the CFO." },
@@ -518,6 +532,7 @@ const RULES: { match: RegExp; intents: Intent[] }[] = [
   },
   {
     match: /\bexposure|fx|currency|hedge|risk\b/i,
+    evidenceTypes: ["run", "exception"],
     intents: [
       { label: "Quantify FX exposure", prompt: "Quantify my current FX exposure by currency and the largest single contributor." },
       { label: "Suggest hedge actions", prompt: "Suggest hedge actions for the top exposures you just identified." },
@@ -526,34 +541,136 @@ const RULES: { match: RegExp; intents: Intent[] }[] = [
   },
 ];
 
+function scoreConfidence(count: number): Confidence {
+  if (count >= 2) return "high";
+  if (count === 1) return "medium";
+  return "low";
+}
+
 function suggestNextIntents(
   messages: ReturnType<typeof useChat>["messages"],
+  sourcesIndex: Record<string, CopilotSource>,
 ): Intent[] {
   const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
   const text = lastAssistant
     ? lastAssistant.parts.map((p) => (p.type === "text" ? p.text : "")).join(" ")
     : "";
-  if (!text.trim()) {
-    // After the user has sent a message but no assistant reply yet, fall back to defaults
-    return DEFAULT_INTENTS.slice(0, 3);
+
+  // Resolve [ref:id] markers in the last assistant turn to known sources, then
+  // count how many evidence rows of each type backed that reply.
+  const evidenceByType: Record<EvidenceType, number> = { run: 0, exception: 0, audit: 0 };
+  if (text) {
+    const seen = new Set<string>();
+    const re = /\[ref:([a-z0-9-]+)\]/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const id = m[1].toLowerCase();
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const src = sourcesIndex[id];
+      if (src) evidenceByType[src.type] += 1;
+    }
   }
+
+  const wrap = (spec: IntentSpec, types: EvidenceType[]): Intent => {
+    const count = types.reduce((acc, t) => acc + evidenceByType[t], 0);
+    return {
+      ...spec,
+      confidence: scoreConfidence(count),
+      evidenceCount: count,
+      evidenceTypes: types,
+    };
+  };
+
+  if (!text.trim()) {
+    // No assistant reply yet — generic defaults, low confidence
+    return DEFAULT_INTENTS.slice(0, 3).map((spec) => wrap(spec, []));
+  }
+
   const picked: Intent[] = [];
   const seen = new Set<string>();
   for (const rule of RULES) {
     if (!rule.match.test(text)) continue;
-    for (const intent of rule.intents) {
-      if (seen.has(intent.label)) continue;
-      seen.add(intent.label);
-      picked.push(intent);
-      if (picked.length >= 3) return picked;
+    for (const spec of rule.intents) {
+      if (seen.has(spec.label)) continue;
+      seen.add(spec.label);
+      picked.push(wrap(spec, rule.evidenceTypes));
+      if (picked.length >= 3) break;
     }
-  }
-  // Fill remaining slots with defaults that aren't duplicates
-  for (const intent of DEFAULT_INTENTS) {
     if (picked.length >= 3) break;
-    if (seen.has(intent.label)) continue;
-    seen.add(intent.label);
-    picked.push(intent);
   }
+  for (const spec of DEFAULT_INTENTS) {
+    if (picked.length >= 3) break;
+    if (seen.has(spec.label)) continue;
+    seen.add(spec.label);
+    picked.push(wrap(spec, []));
+  }
+
+  // Sort so higher-confidence chips appear first
+  const rank: Record<Confidence, number> = { high: 0, medium: 1, low: 2 };
+  picked.sort((a, b) => rank[a.confidence] - rank[b.confidence]);
   return picked;
+}
+
+const TYPE_SHORT: Record<EvidenceType, string> = {
+  run: "run",
+  exception: "exc",
+  audit: "audit",
+};
+
+const CONF_STYLE: Record<Confidence, string> = {
+  high: "bg-success/15 text-success border-success/30",
+  medium: "bg-ai/15 text-ai border-ai/30",
+  low: "bg-muted text-muted-foreground border-border",
+};
+
+function IntentChips({
+  intents,
+  onPick,
+  className,
+}: {
+  intents: Intent[];
+  onPick: (prompt: string) => void;
+  className?: string;
+}) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <div className={cn("flex flex-wrap gap-1.5", className)}>
+        {intents.map((intent) => {
+          const evidenceLabel = intent.evidenceCount
+            ? `${intent.evidenceCount} ${intent.evidenceTypes.map((t) => TYPE_SHORT[t]).join("/")} ref${intent.evidenceCount === 1 ? "" : "s"}`
+            : "no direct evidence in last reply";
+          return (
+            <Tooltip key={intent.label}>
+              <TooltipTrigger asChild>
+                <button
+                  onClick={() => onPick(intent.prompt)}
+                  className="group inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-2 hover:bg-surface-3 hover:border-ai/40 pl-2.5 pr-1.5 py-1 text-[11.5px] text-foreground/80 hover:text-foreground transition-colors"
+                >
+                  <Sparkles className="size-3 text-ai/70 group-hover:text-ai transition-colors" />
+                  <span>{intent.label}</span>
+                  <span
+                    className={cn(
+                      "ml-1 rounded-full border px-1.5 py-[1px] text-[9.5px] font-medium uppercase tracking-wider",
+                      CONF_STYLE[intent.confidence],
+                    )}
+                  >
+                    {intent.confidence}
+                  </span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="top" className="max-w-xs">
+                <div className="text-[11px] font-medium capitalize">
+                  {intent.confidence} confidence
+                </div>
+                <div className="mt-0.5 text-[10.5px] text-muted-foreground">
+                  Based on {evidenceLabel} cited in the last assistant reply.
+                </div>
+              </TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </div>
+    </TooltipProvider>
+  );
 }

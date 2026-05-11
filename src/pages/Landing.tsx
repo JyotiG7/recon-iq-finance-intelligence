@@ -45,6 +45,7 @@ export default function Landing() {
             <a href="#problem" className="hover:text-foreground">Problem</a>
             <a href="#workflow" className="hover:text-foreground">Workflow</a>
             <a href="#explainable" className="hover:text-foreground">AI</a>
+            <a href="#intelligence" className="hover:text-foreground">Intelligence</a>
             <a href="#dashboard" className="hover:text-foreground">Executive</a>
             <a href="#platform" className="hover:text-foreground">Platform</a>
             <a href="#enterprise" className="hover:text-foreground">Enterprise</a>

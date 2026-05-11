@@ -51,6 +51,8 @@ const App = () => (
                 <Route path="/features" element={<Features />} />
                 <Route path="/copilot" element={<Copilot />} />
                 <Route path="/ai-learning" element={<AiLearning />} />
+                <Route path="/whats-changed" element={<WhatsChanged />} />
+                <Route path="/risk-heatmap" element={<RiskHeatmap />} />
                 <Route path="/reconciliations" element={<Reconciliations />} />
                 <Route path="/engine" element={<ReconciliationEngine />} />
                 <Route path="/engine/:id" element={<ReconciliationEngine />} />

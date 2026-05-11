@@ -31,6 +31,10 @@ const EXPLAIN_SYSTEM = `You are ReconIQ's Decision Explainer. A reconciliation e
 
 const LEARNING_SYSTEM = `You are ReconIQ's AI Learning Narrator. Given recent learning signals (user accepted/rejected/overrode AI suggestions), write a short executive narrative (3-4 sentences) summarizing what the AI has learned this period, how its accuracy is improving, and what the team should expect next.`;
 
+const DELTA_SYSTEM = `You are ReconIQ's Period-over-Period Intelligence engine. Given metric deltas, category shifts, and top driving entities between two periods, write a CFO-grade narrative (4-6 sentences). Lead with the single most important shift. Quantify it. Name the top 1-2 drivers (entity / vendor / root cause). End with one prescriptive action. Tone: precise, calm, executive. No filler.`;
+
+const EXEC_SUMMARY_SYSTEM = `You are ReconIQ's Executive Summary Author. Produce a board-ready 1-page narrative for a CFO covering: (1) close health, (2) auto-match performance, (3) top exception themes & financial exposure, (4) AI learning impact this period, (5) one risk to watch and one action to take. Use 5-7 short paragraphs with bold leads. Markdown allowed. Avoid jargon. Cite figures from CONTEXT only.`;
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -109,7 +113,30 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Default: streaming chat
+    if (mode === "delta_narrative") {
+      const { report } = body;
+      const { text } = await generateText({
+        model,
+        system: DELTA_SYSTEM,
+        prompt: `Period delta report:\n${JSON.stringify(report, null, 2)}`,
+      });
+      return new Response(JSON.stringify({ narrative: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (mode === "executive_summary") {
+      const { context } = body;
+      const { text } = await generateText({
+        model,
+        system: EXEC_SUMMARY_SYSTEM,
+        prompt: `CONTEXT:\n${JSON.stringify(context, null, 2)}\n\nWrite the executive summary now.`,
+      });
+      return new Response(JSON.stringify({ summary: text }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { messages, context } = body as { messages: UIMessage[]; context?: string };
     const sys = context
       ? `${SYSTEM}\n\n--- CONTEXT (live operational snapshot) ---\n${context}\n--- END CONTEXT ---`

@@ -70,6 +70,18 @@
     --sidebar-accent-foreground: 224 30% 14%;
     --sidebar-border: 220 16% 88%;
     --sidebar-ring: 250 84% 58%;
+
+    /* Heatmap intensity ramp (light) */
+    --heat-zero: 220 24% 96%;
+    --heat-low: 152 64% 78%;
+    --heat-mid: 38 92% 64%;
+    --heat-high: 24 92% 56%;
+    --heat-critical: 358 80% 52%;
+
+    /* Delta direction */
+    --delta-up: 152 64% 38%;
+    --delta-down: 0 78% 56%;
+    --delta-neutral: 220 12% 50%;
   }
 
   .dark {
@@ -134,6 +146,17 @@
     --sidebar-accent-foreground: 220 20% 96%;
     --sidebar-border: 230 18% 14%;
     --sidebar-ring: 250 90% 68%;
+
+    /* Heatmap intensity ramp (dark) */
+    --heat-zero: 230 20% 14%;
+    --heat-low: 152 64% 36%;
+    --heat-mid: 38 92% 52%;
+    --heat-high: 24 92% 56%;
+    --heat-critical: 358 80% 60%;
+
+    --delta-up: 152 64% 52%;
+    --delta-down: 358 80% 64%;
+    --delta-neutral: 220 12% 64%;
   }
 }
 

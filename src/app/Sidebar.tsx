@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain } from "lucide-react";
+import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
 import reconiqMark from "@/assets/reconiq-mark.png";
@@ -27,7 +27,8 @@ const ITEMS: Item[] = [
   { to: "/team", label: "Team", icon: Users, group: "Governance" },
   { to: "/copilot", label: "AI Copilot", icon: Bot, group: "Intelligence", badge: "AI" },
   { to: "/ai-learning", label: "AI Learning", icon: Brain, group: "Intelligence", badge: "AI" },
-  { to: "/risk", label: "Risk Intelligence", icon: ShieldAlert, group: "Intelligence", comingSoon: true },
+  { to: "/whats-changed", label: "What Changed?", icon: GitCompare, group: "Intelligence", badge: "AI" },
+  { to: "/risk-heatmap", label: "Risk Heatmap", icon: Flame, group: "Intelligence", badge: "AI" },
   { to: "/erp", label: "ERP Integrations", icon: Plug, group: "Intelligence", comingSoon: true },
   { to: "/reports", label: "Reports", icon: FileBarChart2, group: "Intelligence", comingSoon: true },
   { to: "/settings", label: "Settings", icon: Settings, group: "System" },

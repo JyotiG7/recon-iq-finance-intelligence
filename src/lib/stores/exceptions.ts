@@ -2,17 +2,32 @@ import { create } from "zustand";
 import { exceptions as seedExc, auditEvents as seedAudit } from "../mock/data";
 import type { ExceptionItem, ExceptionStatus, AuditEvent, Role } from "../types";
 
+export interface RootCauseAnalysis {
+  rootCause: string;
+  reasoning: string;
+  confidence: number;
+  recommendedAction: string;
+  financialImpact: string;
+  evidence: { label: string; detail: string }[];
+  severity: "low" | "medium" | "high" | "critical";
+  generatedAt: string;
+}
+
 interface ExceptionState {
   items: ExceptionItem[];
   audit: AuditEvent[];
+  analyses: Record<string, RootCauseAnalysis>;
   setStatus: (id: string, status: ExceptionStatus, actor: { name: string; role: Role }) => void;
   addComment: (id: string, comment: ExceptionItem["comments"][number]) => void;
   approveLevel: (id: string, level: number, actor: { name: string; role: Role }) => void;
+  setAnalysis: (id: string, a: RootCauseAnalysis) => void;
 }
 
 export const useExceptions = create<ExceptionState>((set) => ({
   items: seedExc,
   audit: seedAudit,
+  analyses: {},
+  setAnalysis: (id, a) => set((s) => ({ analyses: { ...s.analyses, [id]: a } })),
   setStatus: (id, status, actor) =>
     set((s) => ({
       items: s.items.map((e) => (e.id === id ? { ...e, status } : e)),

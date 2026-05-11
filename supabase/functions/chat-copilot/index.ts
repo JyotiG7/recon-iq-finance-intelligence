@@ -1,0 +1,89 @@
+import { convertToModelMessages, streamText, generateText, Output, type UIMessage } from "npm:ai";
+import { z } from "npm:zod";
+import { createLovableAiGatewayProvider } from "../_shared/ai-gateway.ts";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
+
+const SYSTEM = `You are ReconIQ Copilot, an AI Financial Operations Intelligence assistant for CFOs, controllers, and finance managers.
+
+You help with: financial close readiness, reconciliation health, exception triage, approval bottlenecks, exposure analysis, and operational anomalies.
+
+Style:
+- Executive-grade. Concise, precise, confident.
+- Use markdown. Lead with the answer. Use short bullet lists and numbers.
+- When operational data is provided in CONTEXT, reason from it explicitly. Cite specific entities, recon IDs, and amounts.
+- Never invent figures not present in CONTEXT. If unknown, say so and propose how to find out.
+- End with 2-3 short suggested follow-up prompts when natural.`;
+
+const ROOT_CAUSE_SYSTEM = `You are ReconIQ's AI Root Cause Engine. Given an exception, produce an investigative analysis.
+
+Be specific to the exception's root cause type, entity, amount, and age. Use plausible finance-domain reasoning (settlement timing, FX revaluation cutoff, intercompany cutoffs, vendor master mismatches, duplicate payment runs, reference normalization gaps).
+
+Confidence: integer 0-100 reflecting evidence strength.
+financialImpact: short estimate in plain language ("low — under $5K", "material — $2.4M exposure", etc).`;
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    const apiKey = Deno.env.get("LOVABLE_API_KEY");
+    if (!apiKey) {
+      return new Response(JSON.stringify({ error: "LOVABLE_API_KEY missing" }), {
+        status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const gateway = createLovableAiGatewayProvider(apiKey);
+    const model = gateway("google/gemini-3-flash-preview");
+
+    const body = await req.json();
+    const mode = body.mode ?? "chat";
+
+    if (mode === "root_cause") {
+      const { exception } = body;
+      const { output } = await generateText({
+        model,
+        system: ROOT_CAUSE_SYSTEM,
+        prompt: `Analyze this exception and return structured findings:\n\n${JSON.stringify(exception, null, 2)}`,
+        output: Output.object({
+          schema: z.object({
+            rootCause: z.string().describe("One-sentence root cause"),
+            reasoning: z.string().describe("2-4 sentence narrative explaining why"),
+            confidence: z.number().min(0).max(100),
+            recommendedAction: z.string(),
+            financialImpact: z.string(),
+            evidence: z.array(z.object({
+              label: z.string(),
+              detail: z.string(),
+            })).max(5),
+            severity: z.enum(["low", "medium", "high", "critical"]),
+          }),
+        }),
+      });
+      return new Response(JSON.stringify(output), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Default: streaming chat
+    const { messages, context } = body as { messages: UIMessage[]; context?: string };
+    const sys = context
+      ? `${SYSTEM}\n\n--- CONTEXT (live operational snapshot) ---\n${context}\n--- END CONTEXT ---`
+      : SYSTEM;
+
+    const result = streamText({
+      model,
+      system: sys,
+      messages: convertToModelMessages(messages),
+    });
+
+    return result.toUIMessageStreamResponse({ headers: corsHeaders });
+  } catch (e) {
+    console.error("chat-copilot error", e);
+    return new Response(JSON.stringify({ error: String(e?.message ?? e) }), {
+      status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});

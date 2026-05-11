@@ -25,7 +25,7 @@ const ITEMS: Item[] = [
   { to: "/upload", label: "Smart Upload", icon: Upload, group: "Reconciliation" },
   { to: "/audit", label: "Audit Trail", icon: ShieldCheck, group: "Governance", requires: "view_audit" },
   { to: "/team", label: "Team", icon: Users, group: "Governance" },
-  { to: "/copilot", label: "AI Copilot", icon: Bot, group: "Intelligence", comingSoon: true },
+  { to: "/copilot", label: "AI Copilot", icon: Bot, group: "Intelligence", badge: "AI" },
   { to: "/risk", label: "Risk Intelligence", icon: ShieldAlert, group: "Intelligence", comingSoon: true },
   { to: "/erp", label: "ERP Integrations", icon: Plug, group: "Intelligence", comingSoon: true },
   { to: "/reports", label: "Reports", icon: FileBarChart2, group: "Intelligence", comingSoon: true },

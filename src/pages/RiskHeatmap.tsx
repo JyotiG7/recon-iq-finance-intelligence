@@ -22,8 +22,6 @@ function buildDrillUrl(dim: HeatDimension, rowKey: string, period: string, topCa
   if (dim === "entity") params.set("entity", rowKey);
   else if (dim === "rootCause") params.set("rootCause", rowKey);
   else if (dim === "category") params.set("priority", rowKey);
-  // Add top cause as secondary filter when drilling by entity
-  if (dim === "entity" && topCause) params.set("rootCause", topCause);
   return `/exceptions?${params.toString()}`;
 }
 

@@ -250,23 +250,83 @@ const GROUPS: Group[] = [
   },
   {
     eyebrow: "Intelligence",
-    title: "The next layer of finance AI",
-    blurb: "Conversational analysis, proactive risk signals, and ERP-native integrations — coming to ReconIQ.",
+    title: "The intelligence layer for the close",
+    blurb: "Conversational analysis, AI deltas, learning signals, and a live risk heatmap — already shipping inside ReconIQ.",
     items: [
       {
         slug: "ai-copilot",
-        icon: Bot, title: "AI Copilot", status: "soon",
-        desc: "Ask questions in plain English about close health, variance drivers, and exception backlogs — grounded in your data.",
-        highlights: ["Natural language", "Grounded answers", "Action-ready"],
+        icon: Bot, title: "AI Copilot", to: "/copilot", status: "live",
+        desc: "Ask plain-English questions about close health, variance drivers, exception backlogs, and root cause — grounded in your live data.",
+        highlights: ["Streaming answers", "Voice input", "Cited sources"],
         detail: {
           tagline: "A conversational copilot grounded in your reconciliation, exception, and audit data.",
-          screenshots: [{ src: imgSoon, caption: "Preview — AI Copilot is on the roadmap." }],
+          screenshots: [{ src: imgDashboard, caption: "Streaming Copilot answers cite the rows, exceptions, and audit entries used." }],
           workflow: [
-            { title: "Ask in plain English", body: "“Why did EU close slip 4 days?” — Copilot answers from live data." },
+            { title: "Ask in plain English", body: "“Why did EU close slip 4 days?” Copilot streams an answer from live data." },
             { title: "See the reasoning", body: "Every answer cites the rows, exceptions, and audit entries it used." },
-            { title: "Take action", body: "Trigger a re-run, escalate an exception, or draft a stakeholder note inline." },
+            { title: "Take action", body: "Trigger a re-run, escalate an exception, or draft a stakeholder note inline — or pop the dock anywhere." },
           ],
-          routes: [],
+          routes: [
+            { path: "/copilot", label: "Open Copilot" },
+            { path: "/exceptions", label: "Exceptions inbox" },
+          ],
+        },
+      },
+      {
+        slug: "risk-heatmap",
+        icon: Flame, title: "Risk Heatmap", to: "/risk-heatmap", status: "live",
+        desc: "Live entity × period heatmap of risk score, top causes, and exception count — click any cell to drill into the filtered exception list.",
+        highlights: ["Entity / Cause / Priority", "Cell drill-down", "AI-scored"],
+        detail: {
+          tagline: "See where risk is concentrating, then drill into the exact exceptions driving it.",
+          screenshots: [{ src: imgExceptions, caption: "Risk Heatmap with cell-level drill-down to a filtered exception list." }],
+          workflow: [
+            { title: "Pick a dimension", body: "Toggle between Entity, Root Cause, or Priority to slice the heatmap." },
+            { title: "Hover for context", body: "Each cell shows risk score, top causes, and exception volume in a popover." },
+            { title: "Drill into exceptions", body: "Click View N exceptions to land on a pre-filtered Exceptions inbox by entity, cause, and period." },
+          ],
+          routes: [
+            { path: "/risk-heatmap", label: "Risk Heatmap" },
+            { path: "/exceptions", label: "Exceptions inbox" },
+          ],
+        },
+      },
+      {
+        slug: "whats-changed",
+        icon: GitCompare, title: "What's Changed", to: "/whats-changed", status: "live",
+        desc: "AI-narrated WoW / MoM / QoQ deltas across exceptions, exposure, match rate, and SLAs — with category bars and top drivers.",
+        highlights: ["AI narrative", "Period toggle", "Top drivers"],
+        detail: {
+          tagline: "An automated delta brief for every period — what moved, why, and what to do next.",
+          screenshots: [{ src: imgDashboard, caption: "Delta narrative across WoW, MoM, and QoQ with category bars." }],
+          workflow: [
+            { title: "Pick a period", body: "Toggle WoW, MoM, or QoQ to recompute the metric grid instantly." },
+            { title: "Read the AI brief", body: "An AI narrative explains the headline movements and likely drivers." },
+            { title: "Drill the drivers", body: "Click a category bar or driver to land on the exception or recon causing it." },
+          ],
+          routes: [
+            { path: "/whats-changed", label: "What's Changed" },
+            { path: "/risk-heatmap", label: "Risk Heatmap" },
+          ],
+        },
+      },
+      {
+        slug: "ai-learning",
+        icon: GraduationCap, title: "AI Learning", to: "/ai-learning", status: "live",
+        desc: "Watch the engine improve in real time — accuracy trends, learning signals, category mix, and the human feedback shaping it.",
+        highlights: ["Accuracy trend", "Learning signals", "Category filter"],
+        detail: {
+          tagline: "Transparency into how the model is learning from your team — what's improving, where, and why.",
+          screenshots: [{ src: imgEngine, caption: "AI Learning timeline with accuracy chart and learning signals." }],
+          workflow: [
+            { title: "Open the timeline", body: "See every learning signal (override, confirm, rule edit) in chronological order." },
+            { title: "Filter by category", body: "Slice by match-engine, exceptions, or root-cause to focus on one surface." },
+            { title: "Track accuracy", body: "The accuracy chart shows how the model is trending after each batch of feedback." },
+          ],
+          routes: [
+            { path: "/ai-learning", label: "AI Learning" },
+            { path: "/audit", label: "Audit trail" },
+          ],
         },
       },
       {
@@ -297,22 +357,6 @@ const GROUPS: Group[] = [
             { title: "Connect your ERP", body: "OAuth or API-key flow for NetSuite, SAP, Oracle, or Workday." },
             { title: "Sync continuously", body: "Pull ledgers, vendors, and entities; push approved adjustments back." },
             { title: "Post with confidence", body: "Approved reconciliations and journal entries land back in your ERP." },
-          ],
-          routes: [],
-        },
-      },
-      {
-        slug: "reports",
-        icon: FileBarChart2, title: "Reports", status: "soon",
-        desc: "Board-ready packs, statutory schedules, and custom analytics — exported in seconds, not weeks.",
-        highlights: ["Board packs", "Custom analytics", "Scheduled"],
-        detail: {
-          tagline: "Board-ready packs and statutory schedules — built from the same canonical close data.",
-          screenshots: [{ src: imgSoon, caption: "Preview — Reports are on the roadmap." }],
-          workflow: [
-            { title: "Pick a template", body: "Board pack, statutory schedule, or a custom analytics view." },
-            { title: "Tune the slice", body: "Filter by period, entity, or business unit." },
-            { title: "Export or schedule", body: "Generate on demand or schedule a recurring delivery." },
           ],
           routes: [],
         },

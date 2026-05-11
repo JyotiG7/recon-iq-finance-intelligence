@@ -7,7 +7,8 @@ import reconiqLogo from "@/assets/reconiq-logo-full.png";
 import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,
   ShieldCheck, Workflow, Brain, Layers, Lock, Database, CheckCircle2,
-  Zap, Eye, Network, FileSpreadsheet, Activity
+  Zap, Eye, Network, FileSpreadsheet, Activity, Bot, Flame, GitCompare,
+  GraduationCap, FileDown, PlayCircle,
 } from "lucide-react";
 
 const Stat = ({ k, v }: { k: string; v: string }) => (

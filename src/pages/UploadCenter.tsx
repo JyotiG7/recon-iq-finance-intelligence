@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { useDropzone } from "react-dropzone";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileSpreadsheet, Sparkles, Check, X, Brain, ArrowRight, AlertTriangle, Database } from "lucide-react";
+import { Upload, FileSpreadsheet, Sparkles, Check, X, Brain, ArrowRight, AlertTriangle, Database, Layers, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -9,18 +9,18 @@ import { ConfidenceBar } from "@/components/shared/ConfidenceBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { parseFile, parseCsvText } from "@/lib/recon/parseFile";
+import { parseFile, parseCsvText, type ParsedFile, type ParsedSheet } from "@/lib/recon/parseFile";
 import { suggestMapping, FIELD_LABELS, CANONICAL_FIELDS } from "@/lib/recon/mapColumns";
 import { validateAndBuildDataset } from "@/lib/recon/validate";
-import { normalizeReference } from "@/lib/recon/normalize";
 import { useUploadStore } from "@/lib/stores/upload";
 import { sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
 
-type Stage = "drop" | "mapping" | "preview";
+type Stage = "drop" | "sheet" | "mapping";
 interface Pending {
   fileName: string;
+  parsed: ParsedFile; // keep so user can switch sheets without re-upload
   sheetName?: string;
   headers: string[];
   rows: Record<string, unknown>[];
@@ -29,34 +29,49 @@ interface Pending {
 
 export default function UploadCenter() {
   const navigate = useNavigate();
-  const { sourceA, sourceB, setSource, clearSource } = useUploadStore();
+  const { sourceA, sourceB, sourceAStagedAt, sourceBStagedAt, setSource, clearSource } = useUploadStore();
   const [stage, setStage] = useState<Stage>("drop");
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const buildPendingFromSheet = (parsed: ParsedFile, sheet: ParsedSheet): Pending => {
+    const mapping = suggestMapping(sheet.headers, sheet.rows);
+    return { fileName: parsed.fileName, parsed, sheetName: sheet.sheetName, headers: sheet.headers, rows: sheet.rows, mapping };
+  };
+
   const onDrop = useCallback(async (accepted: File[]) => {
-    const file = accepted[0];
-    if (!file) return;
+    const file = accepted[0]; if (!file) return;
     setBusy(true);
     try {
       const parsed = await parseFile(file);
-      const sheet = parsed.sheets[0];
-      if (!sheet || !sheet.headers.length) { toast.error("No data found in file"); return; }
-      const mapping = suggestMapping(sheet.headers, sheet.rows);
-      setPending({ fileName: parsed.fileName, sheetName: sheet.sheetName, headers: sheet.headers, rows: sheet.rows, mapping });
-      setStage("mapping");
-      toast.success(`Parsed ${sheet.rows.length} rows · ${sheet.headers.length} columns`);
+      const usable = parsed.sheets.filter((s) => s.headers.length > 0);
+      if (!usable.length) { toast.error("No data found in file"); return; }
+      if (usable.length > 1) {
+        // Multi-sheet → show picker
+        setPending({ fileName: parsed.fileName, parsed: { ...parsed, sheets: usable }, headers: [], rows: [], mapping: [] });
+        setStage("sheet");
+        toast.message(`Found ${usable.length} sheets · pick one to continue`);
+      } else {
+        setPending(buildPendingFromSheet(parsed, usable[0]));
+        setStage("mapping");
+        toast.success(`Parsed ${usable[0].rows.length} rows · ${usable[0].headers.length} columns`);
+      }
     } catch (e) {
       toast.error("Could not parse file", { description: String(e) });
-    } finally {
-      setBusy(false);
-    }
+    } finally { setBusy(false); }
   }, []);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop, multiple: false,
     accept: { "text/csv": [".csv"], "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"], "application/vnd.ms-excel": [".xls"] },
   });
+
+  const pickSheet = (sheet: ParsedSheet) => {
+    if (!pending) return;
+    setPending(buildPendingFromSheet(pending.parsed, sheet));
+    setStage("mapping");
+    toast.success(`Using sheet "${sheet.sheetName}" · ${sheet.rows.length} rows`);
+  };
 
   const seedDemo = (which: "ledger" | "bank") => {
     const headers = which === "ledger"
@@ -67,14 +82,10 @@ export default function UploadCenter() {
         ? { InvoiceNumber: t.reference, InvDate: t.date, "Customer Name": t.party, "Amt (USD)": t.amount, Description: t.description, PONum: `PO-${t.id}` }
         : { TxnRef: t.reference, "Posting Date": t.date, Payer: t.party, Amount: t.amount, Narration: t.description },
     );
-    // round-trip through CSV to exercise the real parse pipeline
     const csv = [headers.join(","), ...data.map((r: Record<string, unknown>) => headers.map((h) => JSON.stringify(r[h] ?? "")).join(","))].join("\n");
     const sheet = parseCsvText(csv);
-    const mapping = suggestMapping(sheet.headers, sheet.rows);
-    setPending({
-      fileName: which === "ledger" ? "demo_ar_ledger_nov26.csv" : "demo_bank_statement_nov26.csv",
-      sheetName: undefined, headers: sheet.headers, rows: sheet.rows, mapping,
-    });
+    const parsed: ParsedFile = { fileName: which === "ledger" ? "demo_ar_ledger_nov26.csv" : "demo_bank_statement_nov26.csv", sheets: [sheet] };
+    setPending(buildPendingFromSheet(parsed, sheet));
     setStage("mapping");
   };
 
@@ -84,7 +95,6 @@ export default function UploadCenter() {
       ...pending,
       mapping: pending.mapping.map((m) => {
         if (m.source === source) return { ...m, target, confidence: target === "ignore" ? 0 : Math.max(m.confidence, 70) };
-        // ensure uniqueness
         if (m.target === target && target !== "ignore") return { ...m, target: "ignore", confidence: 0 };
         return m;
       }),
@@ -92,21 +102,31 @@ export default function UploadCenter() {
   };
 
   const validated: Dataset | null = useMemo(() => {
-    if (!pending) return null;
+    if (!pending || stage !== "mapping") return null;
     return validateAndBuildDataset({
       fileName: pending.fileName, sheetName: pending.sheetName, side: "A",
       headers: pending.headers, rows: pending.rows, mapping: pending.mapping,
     });
-  }, [pending]);
+  }, [pending, stage]);
 
-  const stage_ = pending ? stage : "drop";
-  const avgConf = pending ? Math.round(pending.mapping.filter((m) => m.target !== "ignore").reduce((s, m) => s + m.confidence, 0) / Math.max(1, pending.mapping.filter((m) => m.target !== "ignore").length)) : 0;
+  const avgConf = pending && stage === "mapping"
+    ? Math.round(pending.mapping.filter((m) => m.target !== "ignore").reduce((s, m) => s + m.confidence, 0) / Math.max(1, pending.mapping.filter((m) => m.target !== "ignore").length))
+    : 0;
 
   const stageDataset = (side: "A" | "B") => {
     if (!validated) return;
     const ds: Dataset = { ...validated, side };
     setSource(side, ds);
-    toast.success(`Staged as Source ${side}`, { description: `${ds.stats.validRows.toLocaleString()} rows · ${ds.stats.errors} errors` });
+    toast.success(`Staged as Source ${side}`, { description: `${ds.stats.validRows.toLocaleString()} rows · saved on this device` });
+    // If file had multiple sheets and we have at least one side staged, allow user to pick another sheet for the other side.
+    if (pending && pending.parsed.sheets.length > 1) {
+      const otherStaged = side === "A" ? sourceB : sourceA;
+      if (!otherStaged) {
+        setStage("sheet");
+        toast.message("Pick another sheet for the second side, or upload a different file.");
+        return;
+      }
+    }
     setPending(null); setStage("drop");
   };
 
@@ -126,8 +146,8 @@ export default function UploadCenter() {
 
       {/* Staged datasets */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-        <StagedCard side="A" ds={sourceA} onClear={() => clearSource("A")} />
-        <StagedCard side="B" ds={sourceB} onClear={() => clearSource("B")} />
+        <StagedCard side="A" ds={sourceA} stagedAt={sourceAStagedAt} onClear={() => clearSource("A")} />
+        <StagedCard side="B" ds={sourceB} stagedAt={sourceBStagedAt} onClear={() => clearSource("B")} />
       </div>
       {sourceA && sourceB && (
         <div className="mb-6 rounded-xl border border-ai/30 bg-ai/5 p-4 flex items-center gap-3">
@@ -143,7 +163,7 @@ export default function UploadCenter() {
       )}
 
       {/* Dropzone */}
-      {stage_ === "drop" && (
+      {stage === "drop" && (
         <div {...getRootProps()} className={cn(
           "rounded-xl border-2 border-dashed p-10 text-center transition-colors cursor-pointer bg-surface-1 shadow-glass",
           isDragActive ? "border-ai bg-ai/5" : "border-border hover:border-ai/50",
@@ -154,22 +174,64 @@ export default function UploadCenter() {
             <Upload className="size-6 text-white" />
           </div>
           <div className="font-display text-lg font-semibold">{busy ? "Parsing…" : "Drop your Excel or CSV here"}</div>
-          <div className="text-[13px] text-muted-foreground mt-1">.xlsx, .xls, .csv · up to 50 MB · single file at a time</div>
+          <div className="text-[13px] text-muted-foreground mt-1">.xlsx, .xls, .csv · multi-sheet workbooks supported · stays on this device</div>
           <Button size="sm" variant="outline" className="mt-4">Browse files</Button>
         </div>
       )}
 
-      {/* Mapping + preview */}
+      {/* Sheet picker */}
       <AnimatePresence>
-        {pending && validated && (
+        {stage === "sheet" && pending && (
           <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-            {/* file chip */}
             <div className="rounded-xl border border-border bg-surface-1 shadow-glass p-3 flex items-center gap-3 mb-4">
               <FileSpreadsheet className="size-5 text-success" />
               <div className="flex-1">
                 <div className="text-[13px] font-medium">{pending.fileName}</div>
-                <div className="text-[11px] text-muted-foreground">{pending.rows.length.toLocaleString()} rows · {pending.headers.length} columns{pending.sheetName ? ` · sheet ${pending.sheetName}` : ""}</div>
+                <div className="text-[11px] text-muted-foreground">{pending.parsed.sheets.length} sheets detected</div>
               </div>
+              <Button size="sm" variant="ghost" onClick={() => { setPending(null); setStage("drop"); }}><X className="size-3.5" /></Button>
+            </div>
+            <div className="rounded-xl border border-ai/30 bg-ai/5 p-4 mb-4">
+              <div className="flex items-center gap-2 mb-3">
+                <div className="size-7 rounded-md gradient-ai grid place-items-center"><Layers className="size-3.5 text-white" /></div>
+                <div className="font-display font-semibold text-sm">Pick a worksheet</div>
+                <span className="ml-auto text-[11px] text-muted-foreground">Choose which sheet to use for this source</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {pending.parsed.sheets.map((s) => (
+                  <button key={s.sheetName} onClick={() => pickSheet(s)} className="text-left rounded-lg border border-border bg-surface-1 hover:border-ai hover:bg-ai/5 transition-colors p-3 group">
+                    <div className="flex items-center gap-2">
+                      <Layers className="size-3.5 text-ai" />
+                      <div className="font-mono text-[13px] font-medium truncate">{s.sheetName}</div>
+                      <ArrowRight className="size-3.5 ml-auto text-muted-foreground group-hover:text-ai transition-colors" />
+                    </div>
+                    <div className="text-[11px] text-muted-foreground mt-1 font-mono">{s.rows.length.toLocaleString()} rows · {s.headers.length} cols</div>
+                    <div className="mt-2 text-[11px] text-muted-foreground truncate">
+                      {s.headers.slice(0, 4).join(" · ")}{s.headers.length > 4 ? "…" : ""}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Mapping + preview */}
+      <AnimatePresence>
+        {stage === "mapping" && pending && validated && (
+          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
+            <div className="rounded-xl border border-border bg-surface-1 shadow-glass p-3 flex items-center gap-3 mb-4">
+              <FileSpreadsheet className="size-5 text-success" />
+              <div className="flex-1">
+                <div className="text-[13px] font-medium">{pending.fileName}{pending.sheetName ? ` · ${pending.sheetName}` : ""}</div>
+                <div className="text-[11px] text-muted-foreground">{pending.rows.length.toLocaleString()} rows · {pending.headers.length} columns</div>
+              </div>
+              {pending.parsed.sheets.length > 1 && (
+                <Button size="sm" variant="ghost" className="gap-1.5 h-7 text-[11.5px]" onClick={() => setStage("sheet")}>
+                  <Layers className="size-3" />Switch sheet
+                </Button>
+              )}
               <Button size="sm" variant="ghost" onClick={() => { setPending(null); setStage("drop"); }}><X className="size-3.5" /></Button>
             </div>
 
@@ -216,10 +278,8 @@ export default function UploadCenter() {
               </table>
             </div>
 
-            {/* Validation banner */}
             <ValidationBanner ds={validated} />
 
-            {/* Preview */}
             <div className="rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden mb-4">
               <div className="px-4 py-3 border-b border-border flex items-center gap-2">
                 <div className="font-display font-semibold text-sm">Preview</div>
@@ -257,7 +317,6 @@ export default function UploadCenter() {
               </div>
             </div>
 
-            {/* Stage actions */}
             <div className="flex items-center gap-3">
               <div className="text-[12px] text-muted-foreground">Stage this dataset as one side of the reconciliation.</div>
               <Button size="sm" variant="outline" className="ml-auto gap-2" disabled={validated.stats.errors > 0 || validated.stats.validRows === 0} onClick={() => stageDataset("A")}>
@@ -304,7 +363,16 @@ function ValidationBanner({ ds }: { ds: Dataset }) {
   );
 }
 
-function StagedCard({ side, ds, onClear }: { side: "A" | "B"; ds?: Dataset; onClear: () => void }) {
+function relTime(t?: number) {
+  if (!t) return "";
+  const s = Math.floor((Date.now() - t) / 1000);
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86400)}d ago`;
+}
+
+function StagedCard({ side, ds, stagedAt, onClear }: { side: "A" | "B"; ds?: Dataset; stagedAt?: number; onClear: () => void }) {
   if (!ds) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface-1/50 p-4">
@@ -317,6 +385,7 @@ function StagedCard({ side, ds, onClear }: { side: "A" | "B"; ds?: Dataset; onCl
     <div className="rounded-xl border border-success/30 bg-success/5 p-4">
       <div className="flex items-center gap-2">
         <div className="text-[11px] uppercase tracking-wider text-success">Source {side} · staged</div>
+        {stagedAt && <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Clock className="size-3" />{relTime(stagedAt)}</span>}
         <button onClick={onClear} className="ml-auto text-muted-foreground hover:text-foreground"><X className="size-3.5" /></button>
       </div>
       <div className="text-[13px] font-medium mt-1 truncate">{ds.name}</div>
@@ -326,6 +395,3 @@ function StagedCard({ side, ds, onClear }: { side: "A" | "B"; ds?: Dataset; onCl
     </div>
   );
 }
-
-// keep normalizeReference reachable so TS doesn't whine if unused later
-void normalizeReference;

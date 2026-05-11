@@ -302,6 +302,7 @@ export default function Exceptions() {
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

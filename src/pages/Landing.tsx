@@ -22,8 +22,11 @@ const Pill = ({ children }: { children: React.ReactNode }) => (
 );
 
 export default function Landing() {
+  const [demoOpen, setDemoOpen] = useState(false);
+  const openDemo = () => setDemoOpen(true);
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+      <BookDemoModal open={demoOpen} onOpenChange={setDemoOpen} />
       {/* NAV */}
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3.5">

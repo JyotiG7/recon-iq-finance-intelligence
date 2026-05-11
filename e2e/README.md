@@ -30,11 +30,14 @@ Artifacts uploaded on every run (open the PR's **Checks** tab → **E2E Tests** 
 
 ### Enabling the full suite in CI
 
-To exercise the auth-gated specs in CI:
+The `e2e-auth` job in `.github/workflows/e2e.yml` runs the entire suite (including dashboard, exceptions, copilot, etc.) against a real signed-in session. It auto-skips when credentials are missing.
 
-1. Add repo secrets `E2E_USER_EMAIL` and `E2E_USER_PASSWORD`.
-2. Update `e2e/scripts/capture-auth.ts` to read those env vars and sign in headlessly when present.
-3. Uncomment the `e2e-auth` job at the bottom of `.github/workflows/e2e.yml`.
+To enable it, add two repo secrets:
+
+- `E2E_USER_EMAIL` — email of a dedicated test account
+- `E2E_USER_PASSWORD` — its password
+
+When both are present, the job builds the app, signs in headlessly via `e2e/scripts/capture-auth.ts` (which detects the env vars), saves `storageState.json`, and runs the full Playwright suite. Reports are uploaded as the `playwright-report-auth` artifact.
 
 ## Run the suite
 

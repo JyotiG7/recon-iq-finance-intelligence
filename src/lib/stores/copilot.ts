@@ -1,0 +1,38 @@
+import { create } from "zustand";
+import { persist } from "zustand/middleware";
+import type { UIMessage } from "ai";
+
+interface CopilotState {
+  open: boolean;
+  messages: UIMessage[];
+  setOpen: (v: boolean) => void;
+  toggle: () => void;
+  setMessages: (m: UIMessage[]) => void;
+  clear: () => void;
+}
+
+export const useCopilot = create<CopilotState>()(
+  persist(
+    (set) => ({
+      open: false,
+      messages: [],
+      setOpen: (open) => set({ open }),
+      toggle: () => set((s) => ({ open: !s.open })),
+      setMessages: (messages) => set({ messages }),
+      clear: () => set({ messages: [] }),
+    }),
+    {
+      name: "reconiq-copilot",
+      partialize: (s) => ({ messages: s.messages }),
+    },
+  ),
+);
+
+export const SUGGESTED_PROMPTS: { label: string; prompt: string }[] = [
+  { label: "Why is close readiness low?", prompt: "Why is close readiness at 73%? Walk me through the primary drivers and what we should do first." },
+  { label: "Highest-risk entities", prompt: "Show me the highest-risk entities right now and why they're at risk." },
+  { label: "Approval bottlenecks", prompt: "Where are the approval bottlenecks slowing down the close?" },
+  { label: "What changed since yesterday?", prompt: "What changed in our financial operations since yesterday? Give me a concise delta summary." },
+  { label: "Summarize reconciliation health", prompt: "Give me an executive summary of reconciliation health for this period." },
+  { label: "Unresolved exposure", prompt: "What's our unresolved financial exposure broken down by entity?" },
+];

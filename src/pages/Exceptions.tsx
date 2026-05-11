@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { ExceptionItem, RootCause } from "@/lib/types";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { RootCausePanel } from "@/components/ai/RootCausePanel";
 
 const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
   timing: "Timing difference",
@@ -125,6 +126,9 @@ export default function Exceptions() {
               </div>
 
               <div className="p-5 space-y-5 overflow-y-auto scrollbar-thin">
+                {/* AI Root Cause */}
+                <RootCausePanel exception={active} />
+
                 {/* AI suggestion */}
                 <div className="rounded-lg border border-ai/30 bg-ai/5 p-4">
                   <div className="flex items-center gap-2 mb-2">

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, Filter, Download, Plus, ArrowUpDown } from "lucide-react";
+import { Search, Filter, Download, Plus, ArrowUpDown, Play } from "lucide-react";
+import { AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -8,6 +9,8 @@ import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { reconciliations, entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { PlaybackTheater } from "@/components/recon/PlaybackTheater";
+import type { ReconciliationSummary } from "@/lib/types";
 
 export default function Reconciliations() {
   const [q, setQ] = useState("");

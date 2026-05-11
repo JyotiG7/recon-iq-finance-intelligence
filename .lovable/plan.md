@@ -1,49 +1,37 @@
-## Goal
-Produce a complete, technically-detailed inventory of every ReconIQ feature shipped so far, and deliver it in three formats: (1) a chat summary, (2) downloadable artifacts in `/mnt/documents/`, and (3) a new "Complete platform" section on the public landing page.
+## Root cause
 
-## Source of truth (already audited)
-- 13 routes in `src/App.tsx` (Landing, Auth, AuthCallback, AcceptInvite, VerifyEmail, KycForm, Dashboard, Reconciliations, ReconciliationEngine, Exceptions, UploadCenter, AuditTrail, Team, Settings, ComingSoon)
-- 7 edge functions: `submit-demo-request`, `send-verification-code`, `verify-code`, `submit-kyc`, `invite-teammate`, `accept-invite`, `get-invite`
-- 11 Supabase tables with RLS, 6 SECURITY DEFINER helper functions, `handle_new_user` auto-provisioning trigger
-- AI/recon engine code under `src/lib/recon/*` (parseFile, mapColumns, normalize, similarity, match, validate, types)
-- Lovable Cloud auth incl. Google OAuth, email-code verification, KYC gating, org/role gating
-- shadcn UI, framer-motion, design tokens via `index.css` + `tailwind.config.ts`
+In `src/pages/auth/AuthPage.tsx` the Google sign-in is initiated with:
 
-## Deliverables
+```ts
+lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin })
+```
 
-### 1. Chat summary
-Grouped feature inventory posted directly in chat, organized by:
-- Marketing surface (landing, BookDemoModal, hero visual, KPI/heatmap, social proof, CTAs)
-- Authentication & onboarding (email/password, Google OAuth, email-code verification, KYC submission, gating in `RequireAuth`)
-- Multi-tenant org model (auto-provisioned org on signup, members table, role hierarchy owner→admin→member→viewer, invitations + `accept-invite` flow)
-- Reconciliation engine (Smart Upload with column auto-mapping & validation, AI Match Engine with exact/fuzzy/many-to-many/suggested matches, confidence scoring, variance + FX-aware logic, run history)
-- Exception management (priority, status, root cause, AI suggestion, approval chain, comments/attachments)
-- Executive dashboard (close readiness, exposure, SLA, risk heatmap)
-- Audit trail (per-org events, RLS-scoped read/insert)
-- Team management (invite, role assignment, accept-invite tokens with expiry)
-- Settings & RBAC (`useRole` + `can`)
-- Governance: RLS on every table, KYC-gated writes via `is_kyc_verified()`, audit logging
-- Design system (HSL semantic tokens, dark theme, framer-motion, command palette, sidebar, top bar, theme provider)
-- Coming-soon stubs (AI Copilot, Risk Intelligence, ERP Integrations, Reports)
+`window.location.origin` resolves to `https://reconiq.lovable.app/` — the public Landing route. After the OAuth broker sets the session, the browser lands on `/`, and `Landing.tsx` has no logic to forward an already-signed-in user to `/app`, so the user just sees the marketing page (auth logs confirm `/token` returns 200, so the session is fine — only the post-redirect destination is wrong).
 
-### 2. Downloadable artifacts
-Generate two files in `/mnt/documents/`:
-- `ReconIQ_Features.md` — full Markdown spec with sections matching the chat summary plus a "Backend topology" appendix (tables, RLS policies, edge functions, helper functions).
-- `ReconIQ_Features.pdf` — rendered via `reportlab` Platypus (US Letter, Arial, sectioned headings, bullet lists). QA every page by converting with `pdftoppm` and inspecting before delivering.
-Both surfaced via `<lov-artifact>` tags.
+`AuthCallback.tsx` already exists at `/auth/callback` and bounces to `/app`, which is the right landing zone (then `RequireAuth` walks the user through verify-email / KYC as needed).
 
-### 3. Landing page "Complete platform" section
-Add a new section to `src/pages/Landing.tsx` (placed between the existing `#enterprise` Enterprise Features section and the Social Proof section), id=`platform`. Also add a "Platform" link to the top nav.
-- 4-column grid (responsive: 1/2/4) of capability groups, each with a Lucide icon, title, and 4–6 bullet items, using existing semantic tokens (`bg-surface-1`, `border-border/70`, `text-accent-ai`).
-- Groups: Reconciliation Engine, Exceptions & Approvals, Multi-tenant & RBAC, Onboarding & KYC, Audit & Governance, Executive Dashboard, Smart Upload, Roadmap (Coming soon).
-- No new dependencies. Pure presentation; no business logic changes.
+## Fix (frontend only, minimal)
 
-## Technical notes
-- Landing change is frontend-only — no schema, no edge function, no auth changes.
-- PDF generation uses `python3` + `reportlab` already available in the sandbox; no installs needed.
-- Mandatory visual QA on the PDF (`pdftoppm -jpeg -r 150`) before emitting the artifact tag.
-- File naming uses `_v1` so future revisions can use `_v2`.
+1. **`src/pages/auth/AuthPage.tsx`** — change the Google OAuth redirect target from the origin to the existing callback route, and preserve the `?from=` deep-link if present:
+   ```ts
+   const dest = (loc.state as { from?: string } | null)?.from;
+   const redirect_uri = `${window.location.origin}/auth/callback${dest ? `?from=${encodeURIComponent(dest)}` : ""}`;
+   await lovable.auth.signInWithOAuth("google", { redirect_uri });
+   ```
+
+2. **`src/pages/auth/AuthCallback.tsx`** — read the optional `from` query param and forward there, defaulting to `/app`. Also honor `pendingInvite` in `sessionStorage` (same pattern used by the password flow) so invitees end up on `/invite/:token`.
+
+3. **`src/pages/Landing.tsx`** (defense-in-depth) — if `useAuth().session` is present once `loading` is false, redirect to `/app`. This catches any future case where someone with an active session lands on `/` (bookmarks, back-button, OAuth providers that strip query params, etc.).
+
+No edge function, schema, RLS, or Supabase config changes — the OAuth provider, redirect URL allowlist, and managed credentials are all already correct (the auth logs show successful `/token` 200 responses for `provider=google`).
+
+## Verification
+
+- Sign in with Google from `/auth` → should land on `/app` (or onboarding step required by `RequireAuth`), not on `/`.
+- Sign in with Google after clicking a deep link (e.g. `/exceptions`) → should land on the original target.
+- Already-signed-in user navigating to `/` → auto-forwarded to `/app`.
+- Email/password flow unchanged.
 
 ## Out of scope
-- No new product features, copy rewrites of existing sections, or design system changes.
-- No changes to RLS, edge functions, or DB schema.
+
+- No changes to `AuthProvider`, RLS, edge functions, KYC flow, or the Lovable Cloud auth provider config.

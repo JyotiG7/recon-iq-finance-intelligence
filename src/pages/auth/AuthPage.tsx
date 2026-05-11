@@ -49,10 +49,12 @@ export default function AuthPage() {
   const google = async () => {
     setBusy(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+      const dest = (loc.state as { from?: string } | null)?.from;
+      const redirect_uri = `${window.location.origin}/auth/callback${dest ? `?from=${encodeURIComponent(dest)}` : ""}`;
+      const result = await lovable.auth.signInWithOAuth("google", { redirect_uri });
       if (result.error) throw result.error;
       if (result.redirected) return; // browser is redirecting to Google
-      nav("/app", { replace: true });
+      nav(dest || "/app", { replace: true });
     } catch (e) { toast.error((e as Error).message); setBusy(false); }
   };
 

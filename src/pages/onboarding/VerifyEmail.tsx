@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/app/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,18 @@ export default function VerifyEmail() {
   const [sent, setSent] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
+
+  // Auto-skip for users whose email is already verified by their identity provider (e.g. Google).
+  useEffect(() => {
+    if (!user || !profile) return;
+    const providerVerified = !!user.email_confirmed_at || user.app_metadata?.provider === "google";
+    if (providerVerified && !profile.email_verified_for_kyc) {
+      (async () => {
+        const { error } = await supabase.from("profiles").update({ email_verified_for_kyc: true }).eq("id", user.id);
+        if (!error) { await refresh(); nav("/onboarding/kyc", { replace: true }); }
+      })();
+    }
+  }, [user, profile, nav, refresh]);
 
   const send = async () => {
     setBusy(true);

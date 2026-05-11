@@ -4,6 +4,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "./app/ThemeProvider";
+import { AuthProvider } from "./app/AuthProvider";
+import { RequireAuth } from "./app/RequireAuth";
 import { AppShell } from "./app/AppShell";
 import Dashboard from "./pages/Dashboard";
 import Reconciliations from "./pages/Reconciliations";
@@ -14,6 +16,12 @@ import AuditTrail from "./pages/AuditTrail";
 import SettingsPage from "./pages/Settings";
 import ComingSoon from "./pages/ComingSoon";
 import NotFound from "./pages/NotFound";
+import AuthPage from "./pages/auth/AuthPage";
+import AuthCallback from "./pages/auth/AuthCallback";
+import VerifyEmail from "./pages/onboarding/VerifyEmail";
+import KycForm from "./pages/onboarding/KycForm";
+import TeamPage from "./pages/Team";
+import AcceptInvite from "./pages/AcceptInvite";
 
 const queryClient = new QueryClient();
 
@@ -24,21 +32,29 @@ const App = () => (
         <Toaster />
         <Sonner />
         <BrowserRouter>
-          <Routes>
-            <Route element={<AppShell />}>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/reconciliations" element={<Reconciliations />} />
-              <Route path="/engine" element={<ReconciliationEngine />} />
-              <Route path="/engine/:id" element={<ReconciliationEngine />} />
-              <Route path="/exceptions" element={<Exceptions />} />
-              <Route path="/upload" element={<UploadCenter />} />
-              <Route path="/audit" element={<AuditTrail />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="/coming-soon" element={<ComingSoon />} />
-              <Route path="/admin" element={<Navigate to="/" replace />} />
-            </Route>
-            <Route path="*" element={<NotFound />} />
-          </Routes>
+          <AuthProvider>
+            <Routes>
+              <Route path="/auth" element={<AuthPage />} />
+              <Route path="/auth/callback" element={<AuthCallback />} />
+              <Route path="/invite/:token" element={<AcceptInvite />} />
+              <Route path="/onboarding/verify-email" element={<RequireAuth><VerifyEmail /></RequireAuth>} />
+              <Route path="/onboarding/kyc" element={<RequireAuth><KycForm /></RequireAuth>} />
+              <Route element={<RequireAuth><AppShell /></RequireAuth>}>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/reconciliations" element={<Reconciliations />} />
+                <Route path="/engine" element={<ReconciliationEngine />} />
+                <Route path="/engine/:id" element={<ReconciliationEngine />} />
+                <Route path="/exceptions" element={<Exceptions />} />
+                <Route path="/upload" element={<UploadCenter />} />
+                <Route path="/audit" element={<AuditTrail />} />
+                <Route path="/team" element={<TeamPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/coming-soon" element={<ComingSoon />} />
+                <Route path="/admin" element={<Navigate to="/" replace />} />
+              </Route>
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AuthProvider>
         </BrowserRouter>
       </TooltipProvider>
     </ThemeProvider>

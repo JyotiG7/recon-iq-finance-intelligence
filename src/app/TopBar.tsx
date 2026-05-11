@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sun, Moon, Bell, Search, ChevronDown, PanelLeft, Calendar, Building2, Check } from "lucide-react";
+import { Sun, Moon, Bell, Search, ChevronDown, PanelLeft, Calendar, Building2, Check, LogOut, Users, ShieldCheck, FlaskConical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/stores/theme";
 import { useRole, roleMeta, allRoles } from "@/lib/stores/role";
+import { useAuth } from "./AuthProvider";
 import { entities, currentPeriod } from "@/lib/mock/data";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useNavigate } from "react-router-dom";
 
 export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () => void; onOpenCmdK: () => void }) {
   const { theme, toggle } = useTheme();
@@ -15,6 +17,19 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const setRole = useRole((s) => s.setRole);
   const meta = roleMeta(role);
   const [entity, setEntity] = useState(entities[0]);
+  const { user, profile, org, membership, signOut } = useAuth();
+  const nav = useNavigate();
+
+  // Map real membership role → demo persona for permission-aware sidebar
+  useEffect(() => {
+    if (!membership) return;
+    const map: Record<string, typeof role> = { owner: "controller", admin: "controller", member: "analyst", viewer: "auditor" };
+    const target = map[membership.role];
+    if (target && target !== role) setRole(target);
+  }, [membership?.role]);
+
+  const initials = (profile?.full_name || profile?.email || "U").split(/\s+/).map((p) => p[0]).join("").slice(0, 2).toUpperCase();
+  const kyc = org?.kyc_status;
 
   return (
     <header className="sticky top-0 z-20 h-14 border-b border-border bg-background/70 backdrop-blur-xl backdrop-saturate-150">
@@ -23,17 +38,16 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           <PanelLeft className="size-4" />
         </Button>
 
-        {/* Entity */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
               <Building2 className="size-3.5 text-muted-foreground" />
-              <span className="font-medium">{entity.flag} {entity.name}</span>
+              <span className="font-medium truncate max-w-[160px]">{org?.name ?? entity.name}</span>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Switch entity</DropdownMenuLabel>
+            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Entities</DropdownMenuLabel>
             {entities.map((e) => (
               <DropdownMenuItem key={e.code} onClick={() => setEntity(e)} className="gap-2">
                 <span>{e.flag}</span>
@@ -47,18 +61,22 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Period */}
         <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
           <Calendar className="size-3.5 text-muted-foreground" />
           <span className="font-medium">{currentPeriod} Close</span>
           <span className="text-[10px] font-semibold text-warning bg-warning/10 px-1.5 py-0.5 rounded">9d left</span>
         </button>
 
-        {/* Search / cmdk */}
-        <button
-          onClick={onOpenCmdK}
-          className="ml-2 flex-1 max-w-md h-9 px-3 rounded-md border border-border bg-surface-1/60 hover:bg-surface-2 transition-colors flex items-center gap-2 text-sm text-muted-foreground"
-        >
+        {kyc && kyc !== "verified" && (
+          <span className={cn(
+            "hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border text-[11px] font-medium",
+            kyc === "pending" ? "border-warning/30 bg-warning/5 text-warning" : "border-danger/30 bg-danger/5 text-danger",
+          )}>
+            <ShieldCheck className="size-3" />KYC {kyc}
+          </span>
+        )}
+
+        <button onClick={onOpenCmdK} className="ml-2 flex-1 max-w-md h-9 px-3 rounded-md border border-border bg-surface-1/60 hover:bg-surface-2 transition-colors flex items-center gap-2 text-sm text-muted-foreground">
           <Search className="size-3.5" />
           <span>Jump to recon, exception, action…</span>
           <kbd className="ml-auto text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-3 border border-border text-foreground/70">⌘K</kbd>
@@ -85,48 +103,46 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           </AnimatePresence>
         </Button>
 
-        {/* Role switcher */}
+        {/* Account menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button className="h-9 pl-1 pr-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 transition-colors">
               <span className={cn("size-7 rounded-md grid place-items-center text-[11px] font-semibold text-white bg-gradient-to-br", meta.tone)}>
-                {meta.initials}
+                {initials}
               </span>
               <div className="text-left leading-tight hidden sm:block">
-                <div className="text-[12px] font-semibold">{meta.label}</div>
-                <div className="text-[10px] text-muted-foreground">Demo persona</div>
+                <div className="text-[12px] font-semibold truncate max-w-[120px]">{profile?.full_name || profile?.email || "Account"}</div>
+                <div className="text-[10px] text-muted-foreground capitalize">{membership?.role ?? "member"}</div>
               </div>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-72">
-            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Switch persona (demo)</DropdownMenuLabel>
-            {allRoles.map((r) => {
-              const m = roleMeta(r);
-              return (
-                <DropdownMenuItem
-                  key={r}
-                  onClick={() => {
-                    setRole(r);
-                    toast(`Now viewing as ${m.label}`, { description: "Permissions and dashboard updated." });
-                  }}
-                  className="gap-3"
-                >
-                  <span className={cn("size-7 rounded-md grid place-items-center text-[11px] font-semibold text-white bg-gradient-to-br", m.tone)}>
-                    {m.initials}
-                  </span>
-                  <div className="flex-1">
-                    <div className="text-sm font-medium">{m.label}</div>
-                    <div className="text-[11px] text-muted-foreground">{m.description}</div>
-                  </div>
-                  {role === r && <Check className="size-3.5 text-ai" />}
-                </DropdownMenuItem>
-              );
-            })}
+            <DropdownMenuLabel className="text-[11px]">
+              <div className="text-foreground font-medium">{profile?.full_name || "—"}</div>
+              <div className="text-muted-foreground">{profile?.email}</div>
+              <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">{org?.name} · {membership?.role}</div>
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem disabled className="text-[11px] text-muted-foreground">
-              Real auth available in Phase 2
-            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => nav("/team")} className="gap-2"><Users className="size-3.5" />Team & invitations</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => nav("/settings")} className="gap-2"><ShieldCheck className="size-3.5" />Workspace settings</DropdownMenuItem>
+            {import.meta.env.DEV && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5"><FlaskConical className="size-3" />Dev · persona</DropdownMenuLabel>
+                {allRoles.map((r) => {
+                  const m = roleMeta(r);
+                  return (
+                    <DropdownMenuItem key={r} onClick={() => setRole(r)} className="gap-2 text-[12px]">
+                      <span className={cn("size-5 rounded grid place-items-center text-[9px] font-semibold text-white bg-gradient-to-br", m.tone)}>{m.initials}</span>
+                      {m.label}{role === r && <Check className="size-3 text-ai ml-auto" />}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={async () => { await signOut(); nav("/auth"); }} className="gap-2 text-danger"><LogOut className="size-3.5" />Sign out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>

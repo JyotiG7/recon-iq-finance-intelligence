@@ -1,0 +1,19 @@
+project_id = "hpwhoixauwdhufylcbdy"
+
+[functions.send-verification-code]
+verify_jwt = false
+
+[functions.verify-code]
+verify_jwt = false
+
+[functions.submit-kyc]
+verify_jwt = false
+
+[functions.invite-teammate]
+verify_jwt = false
+
+[functions.get-invite]
+verify_jwt = false
+
+[functions.accept-invite]
+verify_jwt = false

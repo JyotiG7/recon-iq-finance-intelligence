@@ -1,150 +1,118 @@
+## Goal
 
-# ReconIQ — MVP Build Plan
+Replace the current mock Upload Center and static Reconciliation Engine with a real, end-to-end flow:
 
-A clickable, investor-demo-ready prototype of an AI-powered Financial Reconciliation & Close Intelligence Platform. Frontend-only (no backend yet) — every interaction works against a realistic in-memory finance dataset, so the product feels like it's already in use.
+1. Upload one or two ledger files (Excel/CSV).
+2. AI suggests column mappings; user confirms.
+3. Validate rows and preview the parsed dataset.
+4. Stage the dataset, jump to the Engine, and run a real auto-match (exact + fuzzy + many-to-many) with confidence scores.
 
-## Phase 1 scope (this build)
+All processing stays client-side (no backend). Mock data remains as a fallback / demo seed.
 
-Three deeply polished modules, glued together by a premium app shell:
+---
 
-1. **Financial Close Dashboard** — close progress, KPIs, risk heatmap, entity status, AI insights.
-2. **AI Reconciliation Engine** — workspace to run a recon, see exact + fuzzy AI matches, confidence scores, and explainability panels.
-3. **Exception Management Workspace** — AI-prioritized exceptions with root cause, suggested resolutions, comments, and approvals.
+## 1. Upload Center — real parsing flow
 
-Plus supporting surfaces required for a credible demo:
-- **Smart Upload Center** (drag/drop + AI column mapping preview)
-- **Reconciliations list** (single repository view across periods/entities)
-- **Audit Trail** (immutable log)
-- **Settings** (theme, entity selector, role permissions matrix — read-only view)
+File: `src/pages/UploadCenter.tsx` (rewrite) + new helpers under `src/lib/recon/`.
 
-Out of scope for Phase 1 (stubbed nav items marked "Coming soon"): AI Copilot chat, ERP Integration Hub, Risk Intelligence, Compliance Center, Predictive Analytics, Multi-currency consolidations.
-
-## Visual & UX direction
-
-- **Dark mode default**, fully tokenized light mode. Theme toggle in top bar.
-- **Aesthetic:** Linear/Vercel minimalism + Stripe/Ramp executive polish. Deep graphite canvas, electric violet→blue AI accent, subtle dotted grid texture, glassmorphic panels with soft shadows, sharp typographic hierarchy (Inter Tight display, Inter body, JetBrains Mono for figures/IDs).
-- **Density:** dense but breathable. Tabular numerals everywhere financial.
-- **Motion:** Framer Motion for page transitions, count-up KPIs, row reveal, exception drawer, AI "thinking" shimmer, theme cross-fade. Respect `prefers-reduced-motion`.
-- **Empty/loading states:** illustrated and on-brand, not generic spinners.
-- **Microcopy:** finance-native, confident, no marketing fluff.
-
-## App shell
-
-- Collapsible sidebar (icon-rail mode) with grouped nav: Workspace / Reconciliation / Governance / Settings.
-- Top bar: entity switcher, period selector (e.g. "Nov 2026 Close"), global ⌘K command palette, notifications bell, theme toggle, **role switcher avatar menu**.
-- Sticky command bar (`cmdk`) — jump to recon, exception, entity, action ("Run match", "Export audit", "Switch to Auditor").
-- Keyboard shortcuts: `g d` dashboard, `g r` recons, `g e` exceptions, `g u` upload, `?` help, `t` toggle theme.
-
-## Role switcher (no auth)
-
-Personas: **CFO, Controller, Finance Manager, Reconciliation Analyst, Auditor.** Selected role persists in `localStorage` and is exposed via `useRole()`. A `<RoleGate roles={[...]}>` wrapper hides/disables nav items, KPIs, action buttons, and sections. Each role has a tailored dashboard layout:
-
-| Role | Default landing | Key widgets |
-|---|---|---|
-| CFO | Close Dashboard | Close readiness score, financial impact, SLA breaches, risk heatmap, exec summary card |
-| Controller | Close Dashboard | Approval queue, entity status grid, variance tracking, compliance alerts |
-| Finance Manager | Reconciliations | Team workload, period progress, exception aging |
-| Analyst | Exception Workspace | Assigned exceptions, AI suggestions, upload shortcut, matching console |
-| Auditor | Audit Trail | Immutable log, timeline replay, approval history, export reports (recon actions disabled) |
-
-Switching role animates a layout reflow and shows a toast: *"Now viewing as Controller — permissions updated."*
-
-## Module detail
-
-### Close Dashboard
-- Hero: **Close Readiness Score** (0–100, animated radial), days-to-close countdown, % reconciliations complete.
-- KPI strip: Total recons, Auto-matched %, Open exceptions, Financial impact (₹/$).
-- **Entity status grid** — sortable cards per entity (status, owner avatar, SLA pill).
-- **Risk heatmap** — entity × recon-type matrix, intensity = exception value.
-- **Trend chart** — close progression vs prior 3 months (Recharts area).
-- **AI Insights panel** — 3–5 generated bullets ("3 entities trending late vs Oct — APAC drives 62% of variance").
-- Activity feed (right rail).
-
-### AI Reconciliation Engine
-- Layout: left = source A ledger, right = source B ledger, center = match canvas.
-- **Auto-match run:** progress stepper (Parsing → Normalizing references → Exact match → AI fuzzy match → Confidence scoring). Animated, ~3s simulation.
-- Result summary chips: Exact, Fuzzy, M:M, Unmatched, Suggested.
-- **Match table** with confidence bar (color-graded), match-type badge (1:1, M:1, 1:M, M:M), and **Explain** button → side drawer with AI reasoning ("Reference INV-2101 normalized to 2101; amount within 0.02% tolerance; date diff 1 day → confidence 96%").
-- Inline accept/reject; bulk actions; "Send to Exception" for low-confidence rows.
-- Reference normalization preview chip ("INV-2101 → 2101").
-- Empty state: drop-zone CTA → routes to Smart Upload.
-
-### Exception Workspace
-- Three-pane layout: filterable list ← detail → AI assistant rail.
-- **AI prioritization:** sorted by composite score (financial impact × age × risk). Priority badges.
-- Detail view: linked transactions, **root cause** (timing diff / missing entry / FX revaluation / duplicate / reference mismatch), suggested resolution card with "Apply suggestion" CTA, attachments, threaded comments, approval workflow stepper.
-- Bulk select → assign / approve / dispute.
-- Aging buckets, owner filter, entity filter, value bands.
-
-### Supporting screens
-- **Smart Upload Center:** drag-drop zone, file chips with parse progress, AI column mapper (auto-suggested mapping with confidence per column, user can override), validation results, "Use for reconciliation" CTA.
-- **Reconciliations list:** dense table — period, entity, type, status, owner, exceptions, value, last run; row click → Reconciliation Engine.
-- **Audit Trail:** immutable timeline with filters (actor, action, entity, date), expandable JSON diff per event, export CSV/PDF (mock).
-- **Settings:** theme, default entity, role permissions matrix (read-only visualization of RBAC), shortcuts cheatsheet.
-
-## Mock data
-
-Seed module `src/lib/mock/` with realistic finance fixtures:
-- 6 entities (Acme India Pvt Ltd, Acme US Inc, Acme EMEA BV, Acme APAC Pte, Acme LatAm SA, Acme Holdings).
-- 4 recon types (AR, AP, Bank, Intercompany).
-- ~800 transactions with reference variants (INV-, 2101, INV2101, etc.) so fuzzy matching looks real.
-- ~40 exceptions across categories with attachments/comment stubs.
-- ~120 audit events.
-- Close periods Sep / Oct / Nov 2026.
-
-State held in Zustand stores per domain (`useReconStore`, `useExceptionStore`, `useAuditStore`, `useRoleStore`, `useEntityStore`). All mutations go through stores so role permissions can gate them centrally.
-
-## Architecture
+Steps the user goes through:
 
 ```text
-src/
-  app/                       app shell, providers, theme, command palette
-    AppShell.tsx
-    CommandPalette.tsx
-    TopBar.tsx
-    Sidebar.tsx
-  pages/
-    Dashboard.tsx
-    Reconciliations.tsx
-    ReconciliationEngine.tsx
-    Exceptions.tsx
-    UploadCenter.tsx
-    AuditTrail.tsx
-    Settings.tsx
-    ComingSoon.tsx
-  modules/
-    dashboard/                widgets, heatmap, readiness score
-    reconciliation/           match table, explain drawer, run stepper
-    exceptions/               list, detail, ai-rail, workflow
-    upload/                   dropzone, column-mapper, validator
-    audit/                    timeline, diff viewer
-    shared/                   KpiCard, EntityPill, ConfidenceBar, RolePill, EmptyState
-  lib/
-    mock/                     entities, transactions, exceptions, audit, periods
-    stores/                   zustand stores
-    rbac/                     role definitions + permission matrix + <RoleGate>
-    format/                   currency, dates, references
-    hooks/                    useShortcut, useRole, useEntity
-  styles/
-    tokens.css                semantic HSL tokens (dark + light)
+Drop  →  Parse  →  AI map columns  →  Validate  →  Preview  →  Stage for matching
 ```
 
-Design system: extend `index.css` + `tailwind.config.ts` with semantic tokens (`--surface-1/2/3`, `--accent-ai`, `--accent-ai-glow`, `--success`, `--warning`, `--danger`, `--grid`, `--glass`, custom shadow + gradient tokens). All components consume tokens — never raw colors.
+- **Parsing**
+  - Add `xlsx` (SheetJS) for `.xlsx` and `papaparse` for `.csv`.
+  - New `src/lib/recon/parseFile.ts` returns `{ headers: string[]; rows: Record<string, unknown>[]; sheetName }`. Supports multi-sheet xlsx with a sheet picker if >1 sheet.
+- **AI column mapping** (`src/lib/recon/mapColumns.ts`)
+  - Heuristic scorer: normalize header (lowercase, strip non-alnum) and score against synonyms for each canonical field: `reference`, `date`, `amount`, `party`, `description`, `secondary_ref`, `currency`.
+  - Returns `{ source, target, confidence, alternatives }[]`. Confidence derived from match strength + sample-value type checks (e.g., parseable date, numeric).
+  - UI: editable mapping table — user can change `Mapped to` via a `Select`, mark as `Ignore`, or accept all. Show alternative suggestions on hover.
+- **Validation** (`src/lib/recon/validate.ts`)
+  - Required fields: `reference`, `date`, `amount`.
+  - Per-row checks: date parseable, amount numeric, reference non-empty, duplicate reference detection (warning).
+  - Returns `{ rows: ParsedTxn[]; errors: RowIssue[]; warnings: RowIssue[]; stats }`.
+  - UI: green/amber/red banner with counts; expandable list of first 20 issues with row numbers.
+- **Preview**
+  - Virtualized-ish table (first 100 rows) of the normalized dataset using mapped column names.
+  - Reference normalization preview (uppercase, strip prefixes like `INV-`, `#`, leading zeros) shown inline as `INV-001234 → 1234`.
+- **Stage**
+  - "Use as Source A" / "Use as Source B" buttons.
+  - Persists to a new Zustand store `useUploadStore` (`src/lib/stores/upload.ts`) with `{ sourceA?: Dataset; sourceB?: Dataset }`.
+  - Once both sides exist, CTA "Open in Reconciliation Engine →" navigates to `/engine`.
 
-Libraries to add: `framer-motion`, `recharts`, `cmdk`, `zustand`, `react-dropzone`, `date-fns`, `@tanstack/react-table`, `lucide-react` (already in shadcn). All tree-shakable; bundle stays light.
+Empty state when only one side is staged: nudge to upload the counter-source or load the demo bank file.
 
-## Acceptance checks
+---
 
-- All 5 roles render distinct dashboards and gate at least one nav item / action each.
-- Theme toggle flips the entire UI cleanly (no hardcoded colors anywhere).
-- ⌘K opens command palette, navigates, and triggers actions.
-- Run match on a sample recon produces animated stepper → match table with mixed exact/fuzzy/M:M results and working Explain drawer.
-- Drag-drop in Upload Center previews columns with AI-suggested mapping.
-- Exception detail flows: open → review AI suggestion → approve → status updates + audit log entry written.
-- Auditor cannot see action buttons (visually disabled with tooltip).
-- Responsive down to 1024px (laptop demo); usable on tablet, gracefully simplified on mobile.
-- No console errors; smooth 60fps animations on a typical laptop.
+## 2. Reconciliation Engine — real auto-match
 
-## Phase 2 (later, not in this build)
+File: `src/pages/ReconciliationEngine.tsx` (refactor) + new `src/lib/recon/match.ts`.
 
-AI Copilot chat (Lovable AI streaming), real auth + Lovable Cloud persistence, ERP Integration Hub, Risk Intelligence, Compliance Center, Predictive close intelligence, multi-currency consolidations, real Excel parsing pipeline.
+**Matching algorithm (pure TS, deterministic):**
+
+1. **Normalize** both sides (reuse normalization from upload).
+2. **Exact pass**: group by `(normalizedRef, amount, date±0d)`. Pair 1:1 matches → `confidence: 100`, `type: exact`.
+3. **Fuzzy pass** on remaining rows. Score = weighted sum of:
+   - Reference similarity (Levenshtein ratio on normalized refs) — weight 0.45
+   - Amount closeness (`1 - |Δ|/max(|a|,|b|)`, capped) — weight 0.35
+   - Date proximity (decay over ±7 days) — weight 0.15
+   - Party/description token overlap (Jaccard) — weight 0.05
+   - Pairs with score ≥ 0.6 emitted as `fuzzy` with `confidence = round(score*100)`. Variance = `aAmount - bAmount`.
+4. **Many-to-many pass**: for unmatched rows sharing a normalized reference key or party+date bucket, run a small subset-sum (limit n≤6 per side, pruned) to find groups whose totals match within tolerance. Emit `one_to_many`, `many_to_one`, or `many_to_many` with confidence based on amount delta + reference cohesion.
+5. **Suggested pass**: residual fuzzy candidates with score 0.45–0.6 → `type: suggested`, surfaced for human review.
+6. **Unmatched**: anything left → routed to a panel; one-click "Create exception".
+
+Each emitted `MatchRow` keeps reasoning strings and `features[]` so the existing Explain drawer keeps working.
+
+**UI changes:**
+
+- Source A / Source B panels read from `useUploadStore` if present; otherwise fall back to existing `sampleTransactionsA/B`.
+- "Run AI auto-match" button now actually invokes `runMatch(sourceA, sourceB)`; the existing 5-step animation maps 1:1 to algorithm phases (parse → normalize → exact → fuzzy → score). Steps advance as each phase completes (each phase wrapped in `await new Promise(setTimeout)` to keep the cinematic feel even on small datasets).
+- Summary chips, match table, accept/reject, and Explain drawer keep their current look but are driven by the live results.
+- New "Unmatched" tab/section under the match table with the residual rows from each source.
+
+---
+
+## 3. Shared library layout
+
+```text
+src/lib/recon/
+  parseFile.ts        // xlsx + csv parsing
+  mapColumns.ts       // AI-style heuristic mapper + canonical fields
+  validate.ts         // row-level validation, dedupe checks
+  normalize.ts        // reference + amount + date normalization
+  similarity.ts       // levenshtein, jaccard, date decay
+  match.ts            // exact / fuzzy / m:m pipeline → MatchRow[]
+  types.ts            // Dataset, ParsedTxn, MappingResult, MatchRunResult
+
+src/lib/stores/
+  upload.ts           // staged Source A / Source B datasets
+```
+
+Types extend (not replace) existing `MatchRow`/`Transaction` so the rest of the app keeps working.
+
+---
+
+## 4. Demo & fallback behavior
+
+- "Use demo file" in Upload Center now generates a real in-memory CSV from existing mock fixtures and runs it through the same parse → map → validate flow, so the demo path exercises the real pipeline.
+- If user opens Engine without staged datasets, show a banner: "Using demo dataset — upload your own in the Upload Center" plus a button to navigate.
+
+---
+
+## 5. Out of scope (kept for later)
+
+- Server-side / streaming parse for >100k rows (current cap: ~50k client-side).
+- Persistence of uploaded datasets across reload (Cloud).
+- ML-trained mapper (current mapper is heuristic but presented as AI in UI).
+- Multi-currency FX conversion in matcher (assumes single currency per dataset; flagged as warning if mixed).
+
+---
+
+## Technical notes
+
+- New deps: `xlsx`, `papaparse`, `@types/papaparse`.
+- All matching runs on the main thread; for >5k×5k we chunk the fuzzy pass with `requestIdleCallback` fallback to keep UI responsive. No web worker in this iteration.
+- Reference normalization rule set is centralized so Upload preview and Engine matcher can never drift.
+- No design-token changes; reuses existing `gradient-ai`, `surface-*`, `ConfidenceBar`, `MatchTypeBadge`.

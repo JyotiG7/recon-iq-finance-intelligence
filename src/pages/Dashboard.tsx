@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Clock, Sparkles, TrendingUp, ArrowUpRight, Zap, Calendar, Building2, Brain, FileDown, GitCompare, Flame } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Clock, Sparkles, TrendingUp, ArrowUpRight, Zap, Calendar, Building2, Brain, FileDown, GitCompare, Flame, Rows3, Rows2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { KpiCard } from "@/components/shared/KpiCard";
@@ -9,6 +9,7 @@ import { entities, reconciliations, aiInsights, closeTrend, currentPeriod } from
 import { fmtCurrency } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { useRole, roleMeta } from "@/lib/stores/role";
+import { useDensity } from "@/lib/stores/density";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { CommandCenterKpis } from "@/components/dashboard/CommandCenterKpis";

@@ -48,6 +48,7 @@ const App = () => (
                 <Route path="/app" element={<Dashboard />} />
                 <Route path="/features" element={<Features />} />
                 <Route path="/copilot" element={<Copilot />} />
+                <Route path="/ai-learning" element={<AiLearning />} />
                 <Route path="/reconciliations" element={<Reconciliations />} />
                 <Route path="/engine" element={<ReconciliationEngine />} />
                 <Route path="/engine/:id" element={<ReconciliationEngine />} />

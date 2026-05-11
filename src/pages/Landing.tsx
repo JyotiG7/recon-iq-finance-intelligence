@@ -337,8 +337,8 @@ export default function Landing() {
             See ReconIQ run against your own data in a 30-minute working session with our solutions team.
           </p>
           <div className="mt-9 flex items-center justify-center gap-3">
-            <Button asChild size="lg" className="gradient-ai text-white border-0 h-12 px-7 shadow-elev">
-              <a href="mailto:hello@reconiq.ai?subject=Book%20a%20demo">Book a demo <ArrowRight className="ml-1.5 size-4" /></a>
+            <Button size="lg" onClick={openDemo} className="gradient-ai text-white border-0 h-12 px-7 shadow-elev">
+              Book a demo <ArrowRight className="ml-1.5 size-4" />
             </Button>
             <Button asChild size="lg" variant="outline" className="h-12 px-7">
               <Link to="/auth">Explore the platform</Link>

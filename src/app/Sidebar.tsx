@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
+import reconiqMark from "@/assets/reconiq-mark.png";
 
 interface Item {
   to: string;
@@ -45,9 +46,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
     >
       <div className={cn("flex items-center gap-2 px-4 h-14 border-b border-sidebar-border", collapsed && "justify-center px-0")}>
         <div className="relative">
-          <div className="size-8 rounded-lg gradient-ai grid place-items-center shadow-elev">
-            <Sparkles className="size-4 text-white" strokeWidth={2.5} />
-          </div>
+          <img src={reconiqMark} alt="ReconIQ" className="size-9 object-contain" />
           <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-success ring-2 ring-sidebar" />
         </div>
         {!collapsed && (

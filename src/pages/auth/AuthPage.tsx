@@ -4,7 +4,7 @@ import { motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { lovable } from "@/integrations/lovable";
-import reconiqMark from "@/assets/reconiq-mark.png";
+import reconiqLogo from "@/assets/reconiq-logo-full.png";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sparkles, Loader2 } from "lucide-react";
@@ -67,9 +67,8 @@ export default function AuthPage() {
         <div className="absolute -top-32 -left-32 size-[480px] rounded-full bg-ai/30 blur-3xl" />
         <div className="absolute bottom-0 right-0 size-[420px] rounded-full bg-primary/30 blur-3xl" />
         <div className="relative z-10 p-12 flex flex-col justify-between w-full">
-          <div className="flex items-center gap-2">
-            <img src={reconiqMark} alt="ReconIQ" className="size-10 object-contain" />
-            <div className="font-display font-bold text-lg">ReconIQ</div>
+          <div className="flex items-center">
+            <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-12 w-auto object-contain" />
           </div>
           <div>
             <div className="font-display text-3xl font-bold leading-tight max-w-md">
@@ -97,9 +96,8 @@ export default function AuthPage() {
       <div className="flex items-center justify-center p-6">
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
           <div className="rounded-2xl border border-border bg-surface-1 shadow-glass p-8">
-            <div className="flex items-center gap-2 mb-1 lg:hidden">
-              <img src={reconiqMark} alt="ReconIQ" className="size-8 object-contain" />
-              <div className="font-display font-bold">ReconIQ</div>
+            <div className="flex items-center mb-3 lg:hidden">
+              <img src={reconiqLogo} alt="ReconIQ" className="h-9 w-auto object-contain" />
             </div>
             <h1 className="font-display text-2xl font-bold">{mode === "signup" ? "Create your workspace" : "Sign in"}</h1>
             <p className="text-[13px] text-muted-foreground mt-1">

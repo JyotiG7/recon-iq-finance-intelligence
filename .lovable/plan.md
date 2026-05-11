@@ -1,57 +1,56 @@
-## Automated Playwright E2E Suite for ReconIQ
+## GitHub Actions: Playwright E2E on every PR
 
-Set up Playwright and write end-to-end specs covering every major surface. Tests assume the user is already signed in (session reused via storage state captured once from the running preview).
+Add a CI workflow that runs the existing Playwright suite on every pull request (and pushes to `main`) against a locally-built preview, uploading the HTML report, traces, videos, and screenshots as downloadable artifacts.
 
-### Setup
+### New file: `.github/workflows/e2e.yml`
 
-- Add dev deps: `@playwright/test`, `playwright`.
-- New files:
-  - `playwright.config.ts` — base URL from `PLAYWRIGHT_BASE_URL` (defaults to `http://localhost:8080`), `trace: "on-first-retry"`, `video: "retain-on-failure"`, single chromium project, 30s timeout, html reporter.
-  - `e2e/fixtures/storageState.json` — captured logged-in session (gitignored). Generated once via `e2e/scripts/capture-auth.ts` (interactive — opens browser, user signs in, hits Enter, file saved).
-  - `e2e/utils/selectors.ts` — shared `data-testid` map and helper queries.
-  - `e2e/utils/seed.ts` — small helpers (e.g. open command palette, dismiss copilot dock).
-- Add npm scripts:
-  - `test:e2e` — `playwright test`
-  - `test:e2e:ui` — `playwright test --ui`
-  - `test:e2e:auth` — runs the capture-auth helper
+- **Triggers**: `pull_request` (all branches), `push` to `main`, and `workflow_dispatch` for manual runs.
+- **Concurrency**: cancel in-progress runs on the same ref to save minutes.
+- **Single job `e2e`** on `ubuntu-latest`, ~20 min timeout.
 
-### Spec files (one per feature area)
+Steps:
+1. `actions/checkout@v4`
+2. `oven-sh/setup-bun@v2` (matches local toolchain)
+3. Cache Bun install + Playwright browsers (`~/.cache/ms-playwright`) keyed on `bun.lockb`.
+4. `bun install --frozen-lockfile`
+5. `bunx playwright install --with-deps chromium` (only Chromium — matches `playwright.config.ts`).
+6. **Build & serve**: `bun run build`, then start `bunx vite preview --port 8080 --host` in background; wait for `http://localhost:8080` with a poll loop (max ~60s).
+7. **Seed auth fixture**: `e2e/fixtures/storageState.json` is gitignored, so CI can't reuse a real session. Two options handled by the workflow:
+   - Write an empty storage-state stub (`{ "cookies": [], "origins": [] }`) so Playwright config loads cleanly.
+   - Skip auth-gated specs in CI via Playwright's `grep-invert` using a new `@auth` tag (see "Spec tagging" below). Public specs (landing, auth page, responsive at public routes) still run. A follow-up can wire a service-account login via repo secrets.
+8. `bunx playwright test --reporter=html,list` with `PLAYWRIGHT_BASE_URL=http://localhost:8080` and `CI=true` (enables retries=2 already configured).
+9. **Always-run upload steps** (`if: always()`):
+   - `actions/upload-artifact@v4` → `playwright-report/` (retain 14 days)
+   - `actions/upload-artifact@v4` → `test-results/` (traces, videos, screenshots; retain 7 days)
+10. Optional PR comment via `daun/playwright-report-summary@v3` to surface pass/fail counts inline.
 
-Each spec uses the saved storage state and navigates from `/app`.
+### Spec tagging (small edit to existing specs)
 
-1. **`e2e/auth.spec.ts`** — verifies storage state lands on `/app` (not `/auth`); profile menu visible; sign-out returns to `/auth`.
-2. **`e2e/dashboard.spec.ts`** — Command Center KPIs render; Close Prediction card present; Live Activity Stream emits items; "What changed this week" + "Risk heatmap" intelligence cards link correctly; Export Board Pack button opens dialog.
-3. **`e2e/reconciliations.spec.ts`** — list renders ≥10 rows; status badges visible; row click opens engine; Playback Theater opens via row action and timeline scrubs.
-4. **`e2e/reconciliation-engine.spec.ts`** — engine page loads with match grid; filter chips toggle; confidence badges visible.
-5. **`e2e/exceptions.spec.ts`** — list/graph view toggle; search filter; selecting row shows detail + Root Cause panel; "Investigate with AI" triggers `chat-copilot` request (intercept via `page.waitForResponse` matching `chat-copilot`); comment submit appends.
-6. **`e2e/exceptions-drilldown.spec.ts`** — visit `/exceptions?source=heatmap&entity=ACME-IN&period=W3`, assert banner chips render, list filtered, "Clear" removes filter, URL params drop.
-7. **`e2e/copilot.spec.ts`** — `/copilot` page loads; suggested prompt sends a message; streaming response appears; voice button visible; global dock toggles open/closed.
-8. **`e2e/ai-learning.spec.ts`** — timeline renders signals; accuracy chart present; category filter changes count.
-9. **`e2e/whats-changed.spec.ts`** — period toggles (WoW / MoM / QoQ) re-render metric grid; AI narrative panel transitions from loading → text (waitForResponse on `delta_narrative`); category bars + drivers list populated.
-10. **`e2e/risk-heatmap.spec.ts`** — grid renders rows × 8 cols; dimension toggle (Entity / RootCause / Priority) changes rows; cell popover shows risk score, top causes, and "View N exceptions" link; clicking link navigates to `/exceptions` with `source=heatmap` params.
-11. **`e2e/board-pack.spec.ts`** — open Export Board Pack dialog from Dashboard; toggle a section off; click Generate; intercept download event and assert PDF saved (`page.waitForEvent("download")`, filename matches `ReconIQ-BoardPack-*.pdf`, size > 5KB).
-12. **`e2e/upload.spec.ts`** — Smart Upload page renders; file input attaches a small fixture CSV (`e2e/fixtures/sample-bank.csv`); column mapping UI appears.
-13. **`e2e/audit.spec.ts`** — Audit Trail page loads with rows; category filter narrows count.
-14. **`e2e/team-settings.spec.ts`** — Team page lists members; Settings page tabs render; theme toggle flips html class.
-15. **`e2e/navigation.spec.ts`** — sidebar groups render (Workspace, Reconciliation, Governance, Intelligence, System); each non-coming-soon link navigates without console errors (asserted via `page.on("pageerror")`).
-16. **`e2e/responsive.spec.ts`** — runs Dashboard + Exceptions + Risk Heatmap at 375px, 768px, 1280px, asserts no horizontal scroll on body and key elements visible.
+Most specs assume a logged-in session. To keep CI green without leaking credentials, add a `@auth` tag to the `test.describe` block of every spec that requires the session fixture:
 
-### Network mocking strategy
+- `dashboard`, `reconciliations`, `reconciliation-engine`, `exceptions`, `exceptions-drilldown`, `copilot`, `ai-learning`, `whats-changed`, `risk-heatmap`, `board-pack`, `upload`, `audit`, `team-settings`, `navigation`, `responsive` (the `/app` parts).
+- Leave untagged: `auth.spec.ts` (covers sign-out → `/auth`), and a small public-route slice of `responsive`.
 
-For deterministic AI assertions, each spec that exercises `chat-copilot` uses `page.route("**/functions/v1/chat-copilot", ...)` to return a canned JSON payload matching the requested `mode` (`chat`, `delta_narrative`, `executive_summary`, `root_cause`, `cluster_summary`, `explain_decision`, `learning_narrative`). Keeps tests fast and offline-safe; one optional `@live` tagged spec hits the real function as a smoke test.
+CI runs: `bunx playwright test --grep-invert @auth`.
+Local devs run the full suite as today (no flag).
 
-### Reporting
+### Optional secrets-driven auth job (documented, off by default)
 
-- HTML report at `playwright-report/`.
-- On failure: trace, screenshot, video retained.
-- A top-level `e2e/README.md` documents the auth-capture step, running locally, and tagged subsets (`--grep @smoke`).
+Add a commented second job `e2e-auth` gated on `secrets.E2E_USER_EMAIL` / `E2E_USER_PASSWORD` being present. When enabled later, it runs `bun run e2e/scripts/capture-auth.ts` headlessly (a tiny tweak to the script to accept env creds) before executing the full suite. Not enabled in this change — just scaffolded with comments so the user can flip it on by adding repo secrets.
+
+### Doc updates
+
+- `e2e/README.md`: add a "Running in CI" section explaining the `@auth` tag, how to view the uploaded HTML report from the PR's Checks tab, and how to enable the auth-gated job via secrets.
 
 ### Out of scope
 
-- CI pipeline wiring (GitHub Actions etc.).
-- Cross-browser matrix (only Chromium initially).
-- Mobile native gestures.
-- Real PDF visual diff (filename + size only).
-- Auth signup/KYC flows (handled via captured session, not exercised end-to-end).
+- Cross-browser matrix (Firefox/WebKit).
+- Visual regression / Percy.
+- Deploying preview environments per PR.
+- Auto-merging or required-status configuration (user can mark the check required in branch protection).
 
-Reply **approve** to scaffold the suite and write the specs.
+### Files touched
+
+- **New**: `.github/workflows/e2e.yml`
+- **Edited**: each `e2e/*.spec.ts` that requires auth — add `{ tag: '@auth' }` to the top-level `test.describe`. No logic changes.
+- **Edited**: `e2e/README.md` — CI section.

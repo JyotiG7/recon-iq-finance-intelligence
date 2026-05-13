@@ -1,0 +1,271 @@
+import { useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
+import { Shield, Building2, Users, Activity, Search, RefreshCw, AlertTriangle } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/app/AuthProvider";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { fmtDateTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import { Navigate } from "react-router-dom";
+
+interface OrgRow {
+  id: string;
+  name: string;
+  slug: string;
+  kyc_status: string;
+  created_at: string;
+  member_count?: number;
+  last_activity?: string | null;
+}
+interface MemberRow {
+  user_id: string;
+  organization_id: string;
+  role: string;
+  joined_at: string;
+  email?: string | null;
+  full_name?: string | null;
+  org_name?: string;
+  last_sign_in_at?: string | null;
+}
+interface AuditRow {
+  id: string;
+  organization_id: string;
+  actor_label: string | null;
+  action: string;
+  target: string | null;
+  created_at: string;
+  org_name?: string;
+}
+
+export default function SuperAdmin() {
+  const { isSuperAdmin, loading: authLoading } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [orgs, setOrgs] = useState<OrgRow[]>([]);
+  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [audit, setAudit] = useState<AuditRow[]>([]);
+  const [q, setQ] = useState("");
+  const [tab, setTab] = useState<"orgs" | "members" | "audit">("orgs");
+
+  const load = async () => {
+    setLoading(true);
+    const [{ data: orgRows }, { data: memRows }, { data: auditRows }, { data: profileRows }] = await Promise.all([
+      supabase.from("organizations").select("id, name, slug, kyc_status, created_at").order("created_at", { ascending: false }),
+      supabase.from("organization_members").select("user_id, organization_id, role, joined_at").order("joined_at", { ascending: false }),
+      supabase.from("audit_events").select("id, organization_id, actor_label, action, target, created_at").order("created_at", { ascending: false }).limit(500),
+      supabase.from("profiles").select("id, full_name, email"),
+    ]);
+
+    const profiles = new Map((profileRows || []).map((p: any) => [p.id, p]));
+    const orgMap = new Map((orgRows || []).map((o: any) => [o.id, o]));
+
+    const enrichedMembers: MemberRow[] = (memRows || []).map((m: any) => ({
+      ...m,
+      email: profiles.get(m.user_id)?.email ?? null,
+      full_name: profiles.get(m.user_id)?.full_name ?? null,
+      org_name: orgMap.get(m.organization_id)?.name ?? "—",
+    }));
+
+    const enrichedAudit: AuditRow[] = (auditRows || []).map((a: any) => ({
+      ...a,
+      org_name: orgMap.get(a.organization_id)?.name ?? "—",
+    }));
+
+    const memberCounts = new Map<string, number>();
+    const lastActivity = new Map<string, string>();
+    enrichedMembers.forEach((m) => memberCounts.set(m.organization_id, (memberCounts.get(m.organization_id) || 0) + 1));
+    enrichedAudit.forEach((a) => {
+      const prev = lastActivity.get(a.organization_id);
+      if (!prev || prev < a.created_at) lastActivity.set(a.organization_id, a.created_at);
+    });
+
+    const enrichedOrgs: OrgRow[] = (orgRows || []).map((o: any) => ({
+      ...o,
+      member_count: memberCounts.get(o.id) || 0,
+      last_activity: lastActivity.get(o.id) || null,
+    }));
+
+    setOrgs(enrichedOrgs);
+    setMembers(enrichedMembers);
+    setAudit(enrichedAudit);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    if (isSuperAdmin) load();
+  }, [isSuperAdmin]);
+
+  const filteredOrgs = useMemo(
+    () => orgs.filter((o) => !q || o.name.toLowerCase().includes(q.toLowerCase()) || o.slug.toLowerCase().includes(q.toLowerCase())),
+    [orgs, q],
+  );
+  const filteredMembers = useMemo(
+    () =>
+      members.filter(
+        (m) =>
+          !q ||
+          (m.email || "").toLowerCase().includes(q.toLowerCase()) ||
+          (m.full_name || "").toLowerCase().includes(q.toLowerCase()) ||
+          (m.org_name || "").toLowerCase().includes(q.toLowerCase()),
+      ),
+    [members, q],
+  );
+  const filteredAudit = useMemo(
+    () =>
+      audit.filter(
+        (a) =>
+          !q ||
+          a.action.toLowerCase().includes(q.toLowerCase()) ||
+          (a.target || "").toLowerCase().includes(q.toLowerCase()) ||
+          (a.actor_label || "").toLowerCase().includes(q.toLowerCase()) ||
+          (a.org_name || "").toLowerCase().includes(q.toLowerCase()),
+      ),
+    [audit, q],
+  );
+
+  if (authLoading) return <div className="px-6 py-10 text-sm text-muted-foreground">Loading…</div>;
+  if (!isSuperAdmin) return <Navigate to="/workspace" replace />;
+
+  const totals = {
+    orgs: orgs.length,
+    members: members.length,
+    audit: audit.length,
+    pendingKyc: orgs.filter((o) => o.kyc_status === "pending").length,
+  };
+
+  return (
+    <div className="px-6 py-6 max-w-[1400px] mx-auto">
+      <PageHeader
+        eyebrow="Platform · super admin"
+        title="Super Admin Console"
+        description="Cross-tenant oversight: organizations, members, sessions, and audit activity."
+        actions={
+          <Button size="sm" variant="outline" className="gap-2" onClick={load} disabled={loading}>
+            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} /> Refresh
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        <Stat icon={Building2} label="Organizations" value={totals.orgs} tone="text-info" />
+        <Stat icon={Users} label="Total members" value={totals.members} tone="text-ai" />
+        <Stat icon={Activity} label="Audit events" value={totals.audit} tone="text-success" />
+        <Stat icon={AlertTriangle} label="KYC pending" value={totals.pendingKyc} tone="text-warning" />
+      </div>
+
+      <div className="rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden">
+        <div className="p-3 border-b border-border flex items-center gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search orgs, members, actions…" className="pl-9 h-9 bg-background" />
+          </div>
+        </div>
+
+        <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
+          <TabsList className="mx-3 mt-3">
+            <TabsTrigger value="orgs">Organizations ({filteredOrgs.length})</TabsTrigger>
+            <TabsTrigger value="members">Members ({filteredMembers.length})</TabsTrigger>
+            <TabsTrigger value="audit">Audit log ({filteredAudit.length})</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="orgs" className="m-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/30 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr>
+                    <Th>Organization</Th><Th>Slug</Th><Th>KYC</Th><Th>Members</Th><Th>Last activity</Th><Th>Created</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredOrgs.map((o) => (
+                    <tr key={o.id} className="border-t border-border hover:bg-muted/20">
+                      <Td className="font-medium">{o.name}</Td>
+                      <Td className="font-mono text-xs text-muted-foreground">{o.slug}</Td>
+                      <Td><KycBadge status={o.kyc_status} /></Td>
+                      <Td>{o.member_count}</Td>
+                      <Td className="text-muted-foreground">{o.last_activity ? fmtDateTime(o.last_activity) : "—"}</Td>
+                      <Td className="text-muted-foreground">{fmtDateTime(o.created_at)}</Td>
+                    </tr>
+                  ))}
+                  {!filteredOrgs.length && <Empty colSpan={6} loading={loading} label="No organizations" />}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="members" className="m-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/30 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr><Th>User</Th><Th>Email</Th><Th>Organization</Th><Th>Role</Th><Th>Joined</Th></tr>
+                </thead>
+                <tbody>
+                  {filteredMembers.map((m) => (
+                    <tr key={`${m.organization_id}-${m.user_id}`} className="border-t border-border hover:bg-muted/20">
+                      <Td className="font-medium">{m.full_name || "—"}</Td>
+                      <Td className="text-muted-foreground">{m.email || "—"}</Td>
+                      <Td>{m.org_name}</Td>
+                      <Td><Badge variant="outline" className="capitalize">{m.role}</Badge></Td>
+                      <Td className="text-muted-foreground">{fmtDateTime(m.joined_at)}</Td>
+                    </tr>
+                  ))}
+                  {!filteredMembers.length && <Empty colSpan={5} loading={loading} label="No members" />}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="audit" className="m-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/30 text-[11px] uppercase tracking-wider text-muted-foreground">
+                  <tr><Th>Time</Th><Th>Org</Th><Th>Actor</Th><Th>Action</Th><Th>Target</Th></tr>
+                </thead>
+                <tbody>
+                  {filteredAudit.map((a) => (
+                    <tr key={a.id} className="border-t border-border hover:bg-muted/20">
+                      <Td className="text-muted-foreground whitespace-nowrap">{fmtDateTime(a.created_at)}</Td>
+                      <Td>{a.org_name}</Td>
+                      <Td>{a.actor_label || "—"}</Td>
+                      <Td className="font-medium">{a.action}</Td>
+                      <Td className="text-muted-foreground">{a.target || "—"}</Td>
+                    </tr>
+                  ))}
+                  {!filteredAudit.length && <Empty colSpan={5} loading={loading} label="No audit events yet" />}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+  );
+}
+
+function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; value: number; tone: string }) {
+  return (
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl border border-border bg-surface-1 p-4 shadow-glass">
+      <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground"><Icon className={cn("size-3.5", tone)} /> {label}</div>
+      <div className="text-2xl font-display font-semibold mt-1.5">{value.toLocaleString()}</div>
+    </motion.div>
+  );
+}
+
+function Th({ children }: { children: React.ReactNode }) {
+  return <th className="text-left font-medium px-4 py-2.5">{children}</th>;
+}
+function Td({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <td className={cn("px-4 py-2.5", className)}>{children}</td>;
+}
+function Empty({ colSpan, loading, label }: { colSpan: number; loading: boolean; label: string }) {
+  return (
+    <tr><td colSpan={colSpan} className="px-4 py-10 text-center text-sm text-muted-foreground">{loading ? "Loading…" : label}</td></tr>
+  );
+}
+function KycBadge({ status }: { status: string }) {
+  const tone = status === "verified" ? "bg-success/10 text-success" : status === "pending" ? "bg-warning/10 text-warning" : status === "rejected" ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground";
+  return <span className={cn("text-[10px] uppercase tracking-wider px-2 py-0.5 rounded font-medium", tone)}>{status}</span>;
+}

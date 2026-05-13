@@ -357,7 +357,7 @@ function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; va
 function Th({ children }: { children: React.ReactNode }) {
   return <th className="text-left font-medium px-4 py-2.5">{children}</th>;
 }
-function Td({ children, className }: { children: React.ReactNode; className?: string }) {
+function Td({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
   return <td className={cn("px-4 py-2.5", className)}>{children}</td>;
 }
 function Empty({ colSpan, loading, label }: { colSpan: number; loading: boolean; label: string }) {

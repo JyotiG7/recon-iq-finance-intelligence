@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { CommandCenterKpis } from "@/components/dashboard/CommandCenterKpis";
 import { ClosePredictionCard } from "@/components/dashboard/ClosePredictionCard";
 import { LiveActivityStream } from "@/components/dashboard/LiveActivityStream";
+import { CfoBoardPanel } from "@/components/dashboard/CfoBoardPanel";
 import { AiPulse } from "@/components/ai/AiPulse";
 import { ExportBoardPackDialog } from "@/components/export/ExportBoardPackDialog";
 
@@ -101,6 +102,11 @@ export default function Dashboard() {
       {/* Command Center KPI strip */}
       <div className="mb-4">
         <CommandCenterKpis />
+      </div>
+
+      {/* CFO board panel */}
+      <div className="mb-3 density-mb">
+        <CfoBoardPanel />
       </div>
 
       {/* Hero: readiness + KPIs */}

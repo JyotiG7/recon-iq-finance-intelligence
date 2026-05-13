@@ -71,3 +71,22 @@ export async function explainMatch(id: string) {
   if (!res.ok) throw new Error(`explain failed: ${res.status}`);
   return res.json();
 }
+
+export async function getDashboard() {
+  const { data, error } = await supabase.functions.invoke("dashboard", { body: {} });
+  if (error) throw error;
+  return data as {
+    transactions: { total: number; matched: number; exception: number; open: number };
+    auto_match_pct: number;
+    completion_pct: number;
+    aging: Record<string, number>;
+    matches: { by_status: Record<string, number>; avg_confidence: number; total: number };
+    exceptions: { total: number; by_category: Record<string, number> };
+    rule_health: Array<{
+      rule_id: string; name: string; active: boolean; priority: number;
+      uses: number; accepts: number; rejects: number; overrides: number;
+      success_rate: number; override_rate: number; avg_confidence: number;
+      score: number; band: string; flags: string[]; last_used_at: string | null;
+    }>;
+  };
+}

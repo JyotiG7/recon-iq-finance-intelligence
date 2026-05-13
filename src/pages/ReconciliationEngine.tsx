@@ -281,6 +281,7 @@ export default function ReconciliationEngine() {
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
                       <MatchFactors match={m} size="xs" className="mt-2" />
+                      <LearnedBadge insight={buildInsight(m, learnPatterns, learnLog)} className="mt-1.5" />
                     </td>
                     <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px] align-top", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
                       {m.variance === 0 ? "—" : fmtCurrency(m.variance)}

@@ -48,7 +48,31 @@ export default function SuperAdmin() {
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"orgs" | "members" | "audit">("orgs");
+  const [tab, setTab] = useState<"orgs" | "members" | "audit" | "e2e">("orgs");
+
+  // E2E test runner state
+  type Step = { name: string; status: "pass" | "fail" | "skip"; durationMs: number; message?: string };
+  type RunResult = { summary: { namespace: string; total: number; passed: number; failed: number; durationMs: number }; steps: Step[] } | null;
+  const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [result, setResult] = useState<RunResult>(null);
+  const [lastRunAt, setLastRunAt] = useState<string | null>(null);
+
+  const runE2E = async () => {
+    setRunning(true);
+    setRunError(null);
+    setResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("e2e-run", { body: {} });
+      if (error) throw error;
+      setResult(data as RunResult);
+      setLastRunAt(new Date().toISOString());
+    } catch (e: any) {
+      setRunError(e?.message ?? String(e));
+    } finally {
+      setRunning(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);

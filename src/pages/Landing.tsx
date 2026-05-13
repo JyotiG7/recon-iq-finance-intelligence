@@ -162,7 +162,7 @@ export default function Landing() {
           <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               { n:"01", icon: Upload, title:"Upload", body:"Drop Excel, CSV, or ERP exports. AI auto-maps columns and validates data quality." },
-              { n:"02", icon: GitMerge, title:"AI Matching", body:"Auto-match transactions using exact, fuzzy, and many-to-many intelligence." },
+              { n:"02", icon: GitMerge, title:"Rules + AI Matching", body:"Deterministic rules fire first; AI assists with fuzzy and many-to-many matches — every link explainable." },
               { n:"03", icon: AlertTriangle, title:"Resolve Exceptions", body:"AI prioritizes exceptions with root-cause analysis and suggested resolutions." },
               { n:"04", icon: LineChart, title:"Close Faster", body:"Track reconciliation health, approvals, and close readiness in real time." },
             ].map((s) => (

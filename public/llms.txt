@@ -1,0 +1,11 @@
+# ReconIQ
+
+> AI-powered financial close intelligence platform — automates transaction reconciliation, surfaces exceptions, and gives finance teams explainable, audit-ready close visibility.
+
+ReconIQ helps modern finance teams replace spreadsheets and end-of-quarter fire drills with a continuous, AI-driven close pipeline. Rules-first matching, AI-assisted exception resolution, and real-time dashboards for CFOs.
+
+## Pages
+
+- [Home](/): Product overview, workflow, and key capabilities.
+- [Features](/features): Full catalog of platform features — match engine, rule engine, exceptions, copilot, risk heatmap, audit trail.
+- [Sign in](/auth): Sign in or create an account.

@@ -63,7 +63,10 @@ export default function SuperAdmin() {
     setRunError(null);
     setResult(null);
     try {
-      const { data, error } = await supabase.functions.invoke("e2e-run", { body: {} });
+      const { data, error } = await supabase.functions.invoke("e2e-run", {
+        body: {},
+        headers: { "x-e2e-confirm": "destructive" },
+      });
       if (error) throw error;
       setResult(data as RunResult);
       setLastRunAt(new Date().toISOString());
@@ -274,7 +277,10 @@ export default function SuperAdmin() {
                   </div>
                   <p className="text-xs text-muted-foreground mt-1 max-w-xl">
                     Runs the full backend pipeline against your active organization with a per-run namespace,
-                    then cleans up. Requires your org to be KYC verified. Safe to re-run.
+                    then cleans up. Blocked unless your org is in <code className="font-mono">E2E_ALLOWED_ORG_IDS</code>
+                    or has a sandbox slug (<code className="font-mono">e2e-…</code>) and is not KYC-verified.
+                    Sends <code className="font-mono">x-e2e-confirm: destructive</code> automatically; deletes are
+                    org- and namespace-scoped and verified by a post-run drift check.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

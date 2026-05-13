@@ -139,6 +139,8 @@ export default function Exceptions() {
           </button>
         </div>
       )}
+      <ImpactSplit items={enriched} view={impactView} onChangeView={setImpactView} />
+
       {view === "graph" ? <ExceptionGraphView /> : (
       <div className="grid grid-cols-12 gap-4 min-h-[640px]">
         {/* List */}
@@ -148,11 +150,16 @@ export default function Exceptions() {
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search exceptions…" className="pl-8 h-8" />
             </div>
-            <div className="flex gap-1">
-              {(["all", "open", "mine"] as const).map((f) => (
-                <button key={f} onClick={() => setFilter(f)}
-                  className={cn("px-2.5 py-1 text-[11px] rounded font-medium uppercase tracking-wider",
-                    filter === f ? "bg-ai/10 text-ai" : "text-muted-foreground hover:bg-surface-2")}>{f}</button>
+            <div className="flex flex-wrap gap-1">
+              <CatPill label="All" count={categoryCounts.all} active={categoryFilter === "all"} onClick={() => setCategoryFilter("all")} />
+              {CATEGORY_ORDER.map((c) => (
+                <CatPill
+                  key={c}
+                  label={CATEGORY_META[c].short}
+                  count={categoryCounts[c] ?? 0}
+                  active={categoryFilter === c}
+                  onClick={() => setCategoryFilter(c)}
+                />
               ))}
             </div>
           </div>

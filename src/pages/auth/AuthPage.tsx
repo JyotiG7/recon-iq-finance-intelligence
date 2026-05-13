@@ -8,6 +8,7 @@ import reconiqLogo from "@/assets/reconiq-logo-full.png";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sparkles, Loader2 } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { toast } from "sonner";
 
 export default function AuthPage() {
@@ -93,7 +94,8 @@ export default function AuthPage() {
         </div>
       </div>
 
-      <div className="flex items-center justify-center p-6">
+      <div className="relative flex items-center justify-center p-6">
+        <div className="absolute top-4 right-4"><ThemeToggle /></div>
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
           <div className="rounded-2xl border border-border bg-surface-1 shadow-glass p-8">
             <div className="flex items-center mb-3 lg:hidden">

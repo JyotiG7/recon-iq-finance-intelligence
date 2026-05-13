@@ -1,45 +1,26 @@
-# Update Landing & Features with newly shipped capabilities
+## Problem
 
-The Rule Engine (with Rule Simulation and Rule Health) and the unified Workspace tab shell shipped recently but aren't represented on either marketing surface. We'll add them and refresh copy where existing entries now under-sell what's live.
+`src/pages/Landing.tsx` has a `useEffect` that automatically navigates any signed-in user to their workspace/onboarding destination as soon as `/` loads. This is why visiting `/` flashes the landing page and bounces straight to `/workspace`.
 
-## What's missing today
+```tsx
+useEffect(() => {
+  if (!loading && session) nav(resolveOnboardingDest(profile, org), { replace: true });
+}, [loading, session, profile, org, nav]);
+```
 
-Not surfaced on `/` or `/features`:
-- **Rule Engine** (`/rules`) — deterministic rules-first matching, versioning, telemetry
-- **Rule Simulation** — dry-run a rule on historical data, see matches/accuracy/impact before deploying
-- **Rule Health** — per-rule scores, bands (excellent → at_risk), accuracy/override flags
-- **Unified Workspace** (`/workspace`) — Upload + Matching + Exceptions in one tabbed surface with KPI bar
-- Copy refresh for AI Match Engine to reference the new explainable signals/weights pipeline
+This matches the behaviour the user reports and is inconsistent with HireFlow / LumenMind, where `/` always shows the landing page.
 
-## Changes
+## Fix
 
-### `src/pages/Features.tsx`
-1. Add a new group **"Rules & Governance Logic"** (insert before the existing "Governance" group) with three feature cards:
-   - **Rule Engine** (`/rules`, live) — icon `Settings2` or `Workflow`. Highlights: Versioned rules, Telemetry, Priority order.
-   - **Rule Simulation** (`/rules`, live) — icon `FlaskConical`. Highlights: Historical dry-run, Accuracy preview, Impact diff.
-   - **Rule Health** (`/rules`, live) — icon `HeartPulse` or `Activity`. Highlights: Per-rule score, Override flags, At-risk detection.
-   Each gets the standard `detail` (tagline, screenshot, 3-step workflow, routes).
-2. Add a **Workspace** card to the existing "Workspace" group:
-   - **Unified Workspace** (`/workspace`, live) — icon `LayoutGrid`. Tabs for Upload / Matching / Exceptions, live KPI bar, quick filters.
-3. Tighten the AI Match Engine card copy to mention rule-driven matching + explainable signals (no structural change).
+1. **Remove the auto-redirect `useEffect`** in `src/pages/Landing.tsx` (and the now-unused `useNavigate` / `resolveOnboardingDest` / `useEffect` imports if no longer referenced).
+2. **Keep the existing CTAs** (`Sign in` → `/auth`, `Book demo` modal) untouched so anonymous visitors still flow to auth on click.
+3. **Add a contextual "Go to app" button** in the top-right nav that only renders when `session` is truthy, linking to `resolveOnboardingDest(profile, org)` (defaults to `/workspace`). This preserves a one-click path back into the product for signed-in visitors without forcing the redirect.
 
-### `src/pages/Landing.tsx`
-1. **Intelligence section** (`#intelligence`) — add three cards alongside the existing six:
-   - Rule Engine → `/rules`
-   - Rule Simulation → `/rules`
-   - Rule Health → `/rules`
-   Grid stays `lg:grid-cols-3` (will become 9 cards in 3 rows).
-2. **Nav** — add a `Rules` anchor link (or keep the existing nav and rely on the Intelligence section). Decision: keep nav unchanged to avoid crowding.
-3. **Workflow section** — add a 5th step "Govern with Rules" or update step 02 to mention rule engine. Decision: update step 02 copy to "AI + Rules Matching" so the 4-column grid stays clean.
-4. **Hero pill / sub-headline** — minor copy nudge to mention "rules-first, AI-assisted" to reflect the deterministic-first principle from the backend brief.
+No backend, routing config, or auth changes required — `/` is already a public route outside `RequireAuth`.
 
-### Out of scope
-- No backend, route, or component logic changes.
-- No new images — reuse `imgEngine` for the Rule cards' screenshots (placeholder until dedicated assets are commissioned).
-- No changes to `FeatureDetailDrawer.tsx` (existing schema already supports the new entries).
+## Verification
 
-## Technical notes
-- New icons imported from `lucide-react`: `Settings2`, `FlaskConical`, `HeartPulse`, `LayoutGrid`.
-- Status uses existing `"live"` enum.
-- All new card `to` targets resolve to existing routes (`/rules`, `/workspace`).
-- All copy uses semantic tokens already in use (`text-accent-ai`, `bg-surface-1`, etc.) — no new design tokens.
+- Visit `/` while signed in → landing page stays rendered; "Go to app" button appears next to "Sign in".
+- Visit `/` while signed out → landing renders as today; "Sign in" / "Book demo" CTAs unchanged.
+- Click "Sign in" while signed out → goes to `/auth`.
+- Click "Go to app" while signed in → goes to `/workspace` (or onboarding step if applicable).

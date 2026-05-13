@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { useAuth, resolveOnboardingDest } from "@/app/AuthProvider";
 import reconiqLogo from "@/assets/reconiq-logo-full.png";
 import {
@@ -48,6 +49,7 @@ export default function Landing() {
             <a href="#enterprise" className="hover:text-foreground">Enterprise</a>
           </nav>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             {session ? (
               <Button asChild size="sm" className="gradient-ai text-white border-0"><Link to={appDest}>Go to app</Link></Button>
             ) : (

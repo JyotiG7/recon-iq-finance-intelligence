@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, Home, Sparkles, LogIn, CalendarDays, FileCode2, Bot, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import reconiqLogo from "@/assets/reconiq-logo-full.png";
 
 type Item = {
@@ -55,6 +56,7 @@ export default function Sitemap() {
             <img src={reconiqLogo} alt="ReconIQ" className="h-10 w-auto object-contain" />
           </Link>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Button asChild variant="ghost" size="sm"><Link to="/">Home</Link></Button>
             <Button asChild size="sm" className="gradient-ai text-white border-0"><Link to="/auth">Sign in</Link></Button>
           </div>

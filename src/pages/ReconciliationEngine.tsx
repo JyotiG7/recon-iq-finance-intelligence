@@ -21,7 +21,11 @@ import type { Dataset, ParsedTxn } from "@/lib/recon/types";
 import { trustFromConfidence } from "@/lib/recon/trust";
 import { MatchFactors } from "@/components/recon/MatchFactors";
 import { WhyThisMatch } from "@/components/recon/WhyThisMatch";
+import { LearnedBadge } from "@/components/recon/LearnedBadge";
+import { LearningDialog } from "@/components/recon/LearningDialog";
 import { useMatchingFilters } from "@/lib/stores/matchingFilters";
+import { useLearning } from "@/lib/stores/learning";
+import { buildInsight } from "@/lib/recon/learning";
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {

@@ -169,6 +169,94 @@ export interface RunOptions {
   entityOf?: (tx: Transaction) => string | undefined;
 }
 
+function buildTrace(
+  rule: MatchRule,
+  a: Transaction,
+  b: Transaction,
+  scores: { reference: number; amount: number; date: number; entity: number; composite: number },
+  candidatesEvaluated: number,
+  competing: { bId: string; bRef: string; composite: number }[],
+): MatchTrace {
+  const w = WEIGHTS[rule.type];
+  const transformations: MatchTrace["transformations"] = [];
+  const logic = rule.conditions.referenceLogic;
+  if (logic) {
+    const aRaw = a.reference || a.normalizedRef || "";
+    const bRaw = b.reference || b.normalizedRef || "";
+    transformations.push({
+      op: logic,
+      aRaw,
+      aOut: transformRef(aRaw, logic),
+      bRaw,
+      bOut: transformRef(bRaw, logic),
+    });
+  }
+  const tol = rule.conditions.amountTolerance ?? 0;
+  const win = rule.conditions.dateWindowDays ?? 0;
+  const dayDiff = Math.abs(Date.parse(a.date) - Date.parse(b.date)) / 86400000;
+  const amtDiff = Math.abs(a.amount - b.amount);
+  const gates: MatchTrace["gates"] = [
+    {
+      label: "Amount tolerance",
+      passed: rule.type === "exact" ? amtDiff === 0 : amtDiff <= Math.max(tol, 0.01),
+      detail: `Δ $${amtDiff.toFixed(2)} ≤ $${tol.toFixed(2)}`,
+    },
+    {
+      label: "Date window",
+      passed: win === 0 || dayDiff <= win,
+      detail: win > 0 ? `${dayDiff.toFixed(1)}d ≤ ${win}d` : "no constraint",
+    },
+    {
+      label: "Scope",
+      passed: true,
+      detail: rule.scope === "global" ? "global" : `${rule.scope}: ${rule.scopeTarget ?? "—"}`,
+    },
+  ];
+  const signals: TraceSignal[] = [
+    {
+      label: "Reference similarity",
+      detail: logic ? `transformed via ${logic}` : "raw compare",
+      score: Math.round(scores.reference * 100),
+      weight: w.ref,
+      contribution: Math.round(scores.reference * w.ref * 100),
+    },
+    {
+      label: "Amount closeness",
+      detail: `Δ $${amtDiff.toFixed(2)}`,
+      score: Math.round(scores.amount * 100),
+      weight: w.amt,
+      contribution: Math.round(scores.amount * w.amt * 100),
+    },
+    {
+      label: "Date proximity",
+      detail: `${dayDiff.toFixed(1)}d apart`,
+      score: Math.round(scores.date * 100),
+      weight: w.date,
+      contribution: Math.round(scores.date * w.date * 100),
+    },
+    {
+      label: "Entity match",
+      detail: scores.entity === 1 ? "same entity" : "different entity",
+      score: Math.round(scores.entity * 100),
+      weight: w.ent,
+      contribution: Math.round(scores.entity * w.ent * 100),
+    },
+  ];
+  return {
+    rulePriority: rule.priority,
+    ruleScope: rule.scope,
+    ruleScopeTarget: rule.scopeTarget,
+    threshold: Math.round(ACCEPT_THRESHOLD[rule.type] * 100),
+    weights: w,
+    transformations,
+    signals,
+    gates,
+    candidatesEvaluated,
+    competingCandidates: competing.sort((x, y) => y.composite - x.composite).slice(0, 5),
+  };
+}
+
+
 export function runRuleEngine(
   rules: MatchRule[],
   sourceA: Transaction[],

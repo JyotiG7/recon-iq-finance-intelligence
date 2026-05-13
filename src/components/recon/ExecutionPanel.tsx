@@ -90,6 +90,7 @@ export function ExecutionPanel() {
               <table className="w-full text-xs">
                 <thead className="bg-muted/40 text-muted-foreground">
                   <tr>
+                    <th className="w-6 p-2"></th>
                     <th className="text-left p-2 font-medium">A side</th>
                     <th className="text-left p-2 font-medium">B side</th>
                     <th className="text-left p-2 font-medium">Rule used</th>
@@ -99,51 +100,65 @@ export function ExecutionPanel() {
                 <tbody>
                   {summary.results.map((r) => {
                     const band = confidenceBand(r.confidence);
+                    const isOpen = expanded.has(r.a.id);
                     return (
-                      <tr key={r.a.id} className="border-t hover:bg-muted/20">
-                        <td className="p-2">
-                          <div className="font-mono">{r.a.reference}</div>
-                          <div className="text-muted-foreground">{r.a.party} · ${r.a.amount.toLocaleString()}</div>
-                        </td>
-                        <td className="p-2">
-                          {r.b ? (
-                            <>
-                              <div className="font-mono">{r.b.reference}</div>
-                              <div className="text-muted-foreground">{r.b.party} · ${r.b.amount.toLocaleString()}</div>
-                            </>
-                          ) : (
-                            <span className="text-muted-foreground italic">— no candidate</span>
-                          )}
-                        </td>
-                        <td className="p-2">
-                          {r.ruleName ? (
-                            <div className="flex items-center gap-1.5">
-                              {r.ruleType === "transformation" || r.ruleType === "aggregation" ? (
-                                <Sparkles className="size-3 text-ai" />
-                              ) : (
-                                <CheckCircle2 className="size-3 text-success" />
-                              )}
-                              <span className="truncate max-w-[180px]">{r.ruleName}</span>
-                              <Badge variant="outline" className="text-[9px]">{r.ruleType}</Badge>
+                      <Fragment key={r.a.id}>
+                        <tr className="border-t hover:bg-muted/20 cursor-pointer" onClick={() => toggleRow(r.a.id)}>
+                          <td className="p-2 text-muted-foreground">
+                            {isOpen ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+                          </td>
+                          <td className="p-2">
+                            <div className="font-mono">{r.a.reference}</div>
+                            <div className="text-muted-foreground">{r.a.party} · ${r.a.amount.toLocaleString()}</div>
+                          </td>
+                          <td className="p-2">
+                            {r.b ? (
+                              <>
+                                <div className="font-mono">{r.b.reference}</div>
+                                <div className="text-muted-foreground">{r.b.party} · ${r.b.amount.toLocaleString()}</div>
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground italic">— no candidate</span>
+                            )}
+                          </td>
+                          <td className="p-2">
+                            {r.ruleName ? (
+                              <div className="flex items-center gap-1.5">
+                                {r.ruleType === "transformation" || r.ruleType === "aggregation" ? (
+                                  <Sparkles className="size-3 text-ai" />
+                                ) : (
+                                  <CheckCircle2 className="size-3 text-success" />
+                                )}
+                                <span className="truncate max-w-[180px]">{r.ruleName}</span>
+                                <Badge variant="outline" className="text-[9px]">{r.ruleType}</Badge>
+                              </div>
+                            ) : (
+                              <span className="flex items-center gap-1 text-muted-foreground">
+                                <XCircle className="size-3" /> none
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-2">
+                            <div className="flex items-center gap-2">
+                              <Progress value={r.confidence} className="h-1.5 flex-1" />
+                              <span className={cn("text-[10px] font-bold uppercase px-1.5 rounded border", BAND_TONE[band])}>
+                                {r.confidence}%
+                              </span>
                             </div>
-                          ) : (
-                            <span className="flex items-center gap-1 text-muted-foreground">
-                              <XCircle className="size-3" /> none
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-2">
-                          <div className="flex items-center gap-2">
-                            <Progress value={r.confidence} className="h-1.5 flex-1" />
-                            <span className={cn("text-[10px] font-bold uppercase px-1.5 rounded border", BAND_TONE[band])}>
-                              {r.confidence}%
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-muted-foreground mt-0.5">
-                            ref {r.scores.reference} · amt {r.scores.amount} · date {r.scores.date}
-                          </div>
-                        </td>
-                      </tr>
+                            <div className="text-[10px] text-muted-foreground mt-0.5">
+                              ref {r.scores.reference} · amt {r.scores.amount} · date {r.scores.date}
+                            </div>
+                          </td>
+                        </tr>
+                        {isOpen && (
+                          <tr className="border-t bg-muted/10">
+                            <td></td>
+                            <td colSpan={4} className="p-3">
+                              <TraceDetail result={r} />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
                     );
                   })}
                 </tbody>

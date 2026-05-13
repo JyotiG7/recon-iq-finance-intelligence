@@ -116,7 +116,9 @@ export default function Exceptions() {
                 <Network className="size-3" />Graph
               </button>
             </div>
-            <Button variant="outline" size="sm" className="gap-2"><Filter className="size-3.5" />Filter</Button>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setRulesOpen(true)}>
+              <ShieldCheck className="size-3.5" />Suppression rules
+            </Button>
             <Button size="sm" className="gap-2 gradient-ai text-white border-0 hover:opacity-90"><Sparkles className="size-3.5" />Auto-resolve eligible</Button>
           </>
         }

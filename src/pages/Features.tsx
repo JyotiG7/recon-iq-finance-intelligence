@@ -8,6 +8,7 @@ import {
   ShieldCheck, Users, Bot, ShieldAlert, Plug, FileBarChart2, LayoutDashboard,
   Brain, CheckCircle2, Zap, Eye, Lock, Network, Activity,
   Flame, GitCompare, GraduationCap, PlayCircle, FileDown,
+  Settings2, FlaskConical, HeartPulse, LayoutGrid,
 } from "lucide-react";
 import { FeatureDetailDrawer } from "@/components/features/FeatureDetailDrawer";
 

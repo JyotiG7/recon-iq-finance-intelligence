@@ -24,6 +24,14 @@ export function ExecutionPanel() {
   const recordBatch = useRuleTelemetry((s) => s.recordBatch);
   const [summary, setSummary] = useState<ExecSummary | null>(null);
   const [running, setRunning] = useState(false);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const toggleRow = (id: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
 
   const enabledCount = useMemo(() => rules.filter((r) => r.enabled).length, [rules]);
 

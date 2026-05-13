@@ -21,7 +21,6 @@ const ITEMS: Item[] = [
   { to: "/workspace?tab=matching", label: "Matching Dashboard", icon: GitMerge, group: "Workspace", badge: "AI" },
   { to: "/workspace?tab=exceptions", label: "Exceptions & Review", icon: AlertTriangle, group: "Workspace" },
   { to: "/dashboard", label: "Close Overview", icon: LayoutDashboard, group: "More" },
-  { to: "/reconciliations", label: "Reconciliations", icon: ListChecks, group: "More" },
   { to: "/audit", label: "Audit Trail", icon: ShieldCheck, group: "More", requires: "view_audit" },
   { to: "/team", label: "Team", icon: Users, group: "More" },
   { to: "/copilot", label: "AI Copilot", icon: Bot, group: "More", badge: "AI" },

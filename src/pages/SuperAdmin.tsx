@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { Shield, Building2, Users, Activity, Search, RefreshCw, AlertTriangle } from "lucide-react";
+import { Shield, Building2, Users, Activity, Search, RefreshCw, AlertTriangle, FlaskConical, Play, CheckCircle2, XCircle, Clock } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/app/AuthProvider";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -48,7 +48,31 @@ export default function SuperAdmin() {
   const [members, setMembers] = useState<MemberRow[]>([]);
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [q, setQ] = useState("");
-  const [tab, setTab] = useState<"orgs" | "members" | "audit">("orgs");
+  const [tab, setTab] = useState<"orgs" | "members" | "audit" | "e2e">("orgs");
+
+  // E2E test runner state
+  type Step = { name: string; status: "pass" | "fail" | "skip"; durationMs: number; message?: string };
+  type RunResult = { summary: { namespace: string; total: number; passed: number; failed: number; durationMs: number }; steps: Step[] } | null;
+  const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [result, setResult] = useState<RunResult>(null);
+  const [lastRunAt, setLastRunAt] = useState<string | null>(null);
+
+  const runE2E = async () => {
+    setRunning(true);
+    setRunError(null);
+    setResult(null);
+    try {
+      const { data, error } = await supabase.functions.invoke("e2e-run", { body: {} });
+      if (error) throw error;
+      setResult(data as RunResult);
+      setLastRunAt(new Date().toISOString());
+    } catch (e: any) {
+      setRunError(e?.message ?? String(e));
+    } finally {
+      setRunning(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -169,6 +193,7 @@ export default function SuperAdmin() {
             <TabsTrigger value="orgs">Organizations ({filteredOrgs.length})</TabsTrigger>
             <TabsTrigger value="members">Members ({filteredMembers.length})</TabsTrigger>
             <TabsTrigger value="audit">Audit log ({filteredAudit.length})</TabsTrigger>
+            <TabsTrigger value="e2e" className="gap-1.5"><FlaskConical className="size-3.5" />E2E tests</TabsTrigger>
           </TabsList>
 
           <TabsContent value="orgs" className="m-0">
@@ -239,6 +264,81 @@ export default function SuperAdmin() {
               </table>
             </div>
           </TabsContent>
+
+          <TabsContent value="e2e" className="m-0 p-4 space-y-4">
+            <div className="rounded-lg border border-border bg-surface-2/40 p-4">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <div className="font-medium flex items-center gap-2">
+                    <FlaskConical className="size-4 text-ai" /> Edge function E2E pipeline
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xl">
+                    Runs the full backend pipeline against your active organization with a per-run namespace,
+                    then cleans up. Requires your org to be KYC verified. Safe to re-run.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {lastRunAt && <span className="text-[11px] text-muted-foreground">Last run · {fmtDateTime(lastRunAt)}</span>}
+                  <Button size="sm" onClick={runE2E} disabled={running} className="gap-2 gradient-ai text-white border-0">
+                    {running ? <RefreshCw className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+                    {running ? "Running…" : "Run tests"}
+                  </Button>
+                </div>
+              </div>
+
+              {runError && (
+                <div className="mt-3 text-xs rounded-md border border-destructive/30 bg-destructive/10 text-destructive px-3 py-2">
+                  {runError}
+                </div>
+              )}
+
+              {result && (
+                <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <SummaryCell label="Total" value={String(result.summary.total)} />
+                  <SummaryCell label="Passed" value={String(result.summary.passed)} tone="text-success" />
+                  <SummaryCell label="Failed" value={String(result.summary.failed)} tone={result.summary.failed > 0 ? "text-destructive" : undefined} />
+                  <SummaryCell label="Duration" value={`${(result.summary.durationMs / 1000).toFixed(1)}s`} />
+                </div>
+              )}
+              {result && (
+                <div className="mt-2 text-[11px] text-muted-foreground font-mono">namespace · {result.summary.namespace}</div>
+              )}
+            </div>
+
+            {result && (
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/30 text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <tr><Th>Step</Th><Th>Status</Th><Th>Duration</Th><Th>Detail</Th></tr>
+                  </thead>
+                  <tbody>
+                    {result.steps.map((s, i) => (
+                      <tr key={i} className="border-t border-border hover:bg-muted/20">
+                        <Td className="font-medium">{s.name}</Td>
+                        <Td>
+                          {s.status === "pass" ? (
+                            <span className="inline-flex items-center gap-1.5 text-success text-xs font-medium"><CheckCircle2 className="size-3.5" /> Pass</span>
+                          ) : s.status === "fail" ? (
+                            <span className="inline-flex items-center gap-1.5 text-destructive text-xs font-medium"><XCircle className="size-3.5" /> Fail</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs font-medium"><Clock className="size-3.5" /> Skip</span>
+                          )}
+                        </Td>
+                        <Td className="text-muted-foreground tabular-nums">{s.durationMs} ms</Td>
+                        <Td className="text-muted-foreground text-xs max-w-[480px] truncate" title={s.message}>{s.message ?? "—"}</Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {!result && !running && !runError && (
+              <div className="text-xs text-muted-foreground px-1">
+                No runs yet. Click <span className="font-medium text-foreground">Run tests</span> to execute the full ingest → reconcile → explain → approve → dashboard pipeline.
+              </div>
+            )}
+          </TabsContent>
         </Tabs>
       </div>
     </div>
@@ -257,8 +357,16 @@ function Stat({ icon: Icon, label, value, tone }: { icon: any; label: string; va
 function Th({ children }: { children: React.ReactNode }) {
   return <th className="text-left font-medium px-4 py-2.5">{children}</th>;
 }
-function Td({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <td className={cn("px-4 py-2.5", className)}>{children}</td>;
+function Td({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
+  return <td className={cn("px-4 py-2.5", className)} title={title}>{children}</td>;
+}
+function SummaryCell({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-md border border-border bg-background px-3 py-2">
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className={cn("text-lg font-display font-semibold tabular-nums mt-0.5", tone)}>{value}</div>
+    </div>
+  );
 }
 function Empty({ colSpan, loading, label }: { colSpan: number; loading: boolean; label: string }) {
   return (

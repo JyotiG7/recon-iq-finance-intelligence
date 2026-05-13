@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { exceptions as seedExc, auditEvents as seedAudit } from "../mock/data";
 import type { ExceptionItem, ExceptionStatus, AuditEvent, Role } from "../types";
+import type { ExceptionCategory } from "@/lib/exceptions/classify";
 
 export interface RootCauseAnalysis {
   rootCause: string;
@@ -17,17 +18,40 @@ interface ExceptionState {
   items: ExceptionItem[];
   audit: AuditEvent[];
   analyses: Record<string, RootCauseAnalysis>;
+  manualCategoryOverrides: Record<string, ExceptionCategory>;
   setStatus: (id: string, status: ExceptionStatus, actor: { name: string; role: Role }) => void;
   addComment: (id: string, comment: ExceptionItem["comments"][number]) => void;
   approveLevel: (id: string, level: number, actor: { name: string; role: Role }) => void;
   setAnalysis: (id: string, a: RootCauseAnalysis) => void;
+  setCategoryOverride: (id: string, category: ExceptionCategory | null, actor: { name: string; role: Role }) => void;
 }
 
 export const useExceptions = create<ExceptionState>((set) => ({
   items: seedExc,
   audit: seedAudit,
   analyses: {},
+  manualCategoryOverrides: {},
   setAnalysis: (id, a) => set((s) => ({ analyses: { ...s.analyses, [id]: a } })),
+  setCategoryOverride: (id, category, actor) =>
+    set((s) => {
+      const next = { ...s.manualCategoryOverrides };
+      if (category) next[id] = category;
+      else delete next[id];
+      return {
+        manualCategoryOverrides: next,
+        audit: [
+          {
+            id: `A-${Date.now()}`,
+            at: new Date().toISOString(),
+            actor,
+            action: category ? `Re-classified → ${category}` : "Cleared category override",
+            target: id,
+            category: "exception",
+          },
+          ...s.audit,
+        ],
+      };
+    }),
   setStatus: (id, status, actor) =>
     set((s) => ({
       items: s.items.map((e) => (e.id === id ? { ...e, status } : e)),

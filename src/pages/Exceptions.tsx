@@ -167,9 +167,15 @@ export default function Exceptions() {
             {filtered.map((e) => (
               <li key={e.id}>
                 <button onClick={() => setActiveId(e.id)}
-                  className={cn("w-full text-left p-3 hover:bg-surface-2 transition-colors", active?.id === e.id && "bg-surface-2 border-l-2 border-ai")}>
-                  <div className="flex items-center gap-2 mb-1">
+                  className={cn(
+                    "w-full text-left p-3 hover:bg-surface-2 transition-colors",
+                    active?.id === e.id && "bg-surface-2 border-l-2 border-ai",
+                    e.classification.isSuppressed && "opacity-60",
+                  )}
+                  title={e.classification.isSuppressed ? e.classification.reason : undefined}>
+                  <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                     <PriorityBadge priority={e.priority} />
+                    <CategoryBadge category={e.classification.category} size="xs" />
                     <span className="text-[10px] font-mono text-muted-foreground">{e.id}</span>
                     <span className="ml-auto text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="size-3" />{e.ageDays}d</span>
                   </div>
@@ -181,6 +187,11 @@ export default function Exceptions() {
                 </button>
               </li>
             ))}
+            {filtered.length === 0 && (
+              <li className="p-6 text-center text-[12px] text-muted-foreground">
+                No exceptions in this view. Try widening the filter or toggle "Non-impact".
+              </li>
+            )}
           </ul>
         </div>
 

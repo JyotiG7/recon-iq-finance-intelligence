@@ -27,11 +27,8 @@ const Pill = ({ children }: { children: React.ReactNode }) => (
 export default function Landing() {
   const [demoOpen, setDemoOpen] = useState(false);
   const openDemo = () => setDemoOpen(true);
-  const { session, profile, org, loading } = useAuth();
-  const nav = useNavigate();
-  useEffect(() => {
-    if (!loading && session) nav(resolveOnboardingDest(profile, org), { replace: true });
-  }, [loading, session, profile, org, nav]);
+  const { session, profile, org } = useAuth();
+  const appDest = session ? resolveOnboardingDest(profile, org) : "/auth";
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <BookDemoModal open={demoOpen} onOpenChange={setDemoOpen} />

@@ -301,36 +301,14 @@ export default function ReconciliationEngine() {
                 <SheetDescription>{selected.id} · <MatchTypeBadge type={selected.type} /></SheetDescription>
               </SheetHeader>
               <div className="mt-6 space-y-5">
-                <div className="rounded-lg border border-ai/30 bg-ai/5 p-4">
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Confidence</div>
-                  <div className="flex items-end gap-2">
-                    <div className="font-display text-3xl font-bold tabular text-ai">{selected.confidence}%</div>
-                    <div className="text-[12px] text-muted-foreground pb-1">model: <span className="font-mono">recon-fuzzy-v3.2</span></div>
-                  </div>
-                </div>
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Reasoning</div>
-                  <ul className="space-y-1.5">
-                    {selected.reasoning.map((r, i) => (
-                      <li key={i} className="text-[13px] flex gap-2"><Check className="size-3.5 text-success mt-0.5 shrink-0" />{r}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Feature contributions</div>
-                  <div className="space-y-2">
-                    {selected.features.map((f, i) => (
-                      <div key={i}>
-                        <div className="flex items-center justify-between text-[12px]">
-                          <span>{f.label}</span>
-                          <span className="font-mono text-muted-foreground">{f.value}</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-surface-3 mt-1 overflow-hidden">
-                          <div className="h-full gradient-ai rounded-full" style={{ width: `${f.weight * 100}%` }} />
-                        </div>
-                      </div>
-                    ))}
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <Sparkles className="size-3 text-ai" />Why this match?
                   </div>
+                  <WhyThisMatch match={selected} />
+                </div>
+                <div className="text-[10px] font-mono text-muted-foreground">
+                  model: recon-fuzzy-v3.2
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-border bg-surface-2 p-3">

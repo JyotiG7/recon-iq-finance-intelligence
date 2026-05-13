@@ -17,20 +17,14 @@ interface Item {
 }
 
 const ITEMS: Item[] = [
-  { to: "/", label: "Close Dashboard", icon: LayoutDashboard, group: "Workspace" },
-  { to: "/features", label: "Features", icon: Sparkles, group: "Workspace" },
-  { to: "/reconciliations", label: "Reconciliations", icon: ListChecks, group: "Reconciliation" },
-  { to: "/engine", label: "AI Match Engine", icon: GitMerge, group: "Reconciliation", badge: "AI" },
-  { to: "/exceptions", label: "Exceptions", icon: AlertTriangle, group: "Reconciliation" },
-  { to: "/upload", label: "Smart Upload", icon: Upload, group: "Reconciliation" },
-  { to: "/audit", label: "Audit Trail", icon: ShieldCheck, group: "Governance", requires: "view_audit" },
-  { to: "/team", label: "Team", icon: Users, group: "Governance" },
-  { to: "/copilot", label: "AI Copilot", icon: Bot, group: "Intelligence", badge: "AI" },
-  { to: "/ai-learning", label: "AI Learning", icon: Brain, group: "Intelligence", badge: "AI" },
-  { to: "/whats-changed", label: "What Changed?", icon: GitCompare, group: "Intelligence", badge: "AI" },
-  { to: "/risk-heatmap", label: "Risk Heatmap", icon: Flame, group: "Intelligence", badge: "AI" },
-  { to: "/erp", label: "ERP Integrations", icon: Plug, group: "Intelligence", comingSoon: true },
-  { to: "/reports", label: "Reports", icon: FileBarChart2, group: "Intelligence", comingSoon: true },
+  { to: "/workspace?tab=upload", label: "Data Upload", icon: Upload, group: "Workspace" },
+  { to: "/workspace?tab=matching", label: "Matching Dashboard", icon: GitMerge, group: "Workspace", badge: "AI" },
+  { to: "/workspace?tab=exceptions", label: "Exceptions & Review", icon: AlertTriangle, group: "Workspace" },
+  { to: "/dashboard", label: "Close Overview", icon: LayoutDashboard, group: "More" },
+  { to: "/reconciliations", label: "Reconciliations", icon: ListChecks, group: "More" },
+  { to: "/audit", label: "Audit Trail", icon: ShieldCheck, group: "More", requires: "view_audit" },
+  { to: "/team", label: "Team", icon: Users, group: "More" },
+  { to: "/copilot", label: "AI Copilot", icon: Bot, group: "More", badge: "AI" },
   { to: "/settings", label: "Settings", icon: Settings, group: "System" },
 ];
 

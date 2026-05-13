@@ -185,24 +185,32 @@ export function runRuleEngine(
 
   for (const a of sourceA) {
     let chosen: ExecResult | null = null;
+    let lastTrace: MatchTrace | null = null;
+    let totalEvaluated = 0;
+    const allCompeting: { bId: string; bRef: string; composite: number }[] = [];
 
     for (const rule of ordered) {
       if (!inScope(rule, a, opts.entityOf?.(a))) continue;
 
       let bestB: { b: Transaction; scores: ReturnType<typeof scorePair> } | null = null;
+      const competing: { bId: string; bRef: string; composite: number }[] = [];
 
       for (const b of sourceB) {
         if (usedB.has(b.id)) continue;
         if (!inScope(rule, b, opts.entityOf?.(b))) continue;
         if (!passesGates(rule, a, b)) continue;
 
+        totalEvaluated += 1;
         const s = scorePair(rule, a, b, opts.entityOf?.(a), opts.entityOf?.(b));
+        competing.push({ bId: b.id, bRef: b.reference, composite: Math.round(s.composite * 100) });
         if (s.composite < ACCEPT_THRESHOLD[rule.type]) continue;
         if (!bestB || s.composite > bestB.scores.composite) bestB = { b, scores: s };
       }
+      allCompeting.push(...competing);
 
       if (bestB) {
         const conf = Math.round(bestB.scores.composite * 100);
+        const trace = buildTrace(rule, a, bestB.b, bestB.scores, totalEvaluated, competing);
         chosen = {
           a,
           b: bestB.b,
@@ -221,9 +229,23 @@ export function runRuleEngine(
             `ref ${(bestB.scores.reference * 100).toFixed(0)}% · ` +
             `amt ${(bestB.scores.amount * 100).toFixed(0)}% · ` +
             `date ${(bestB.scores.date * 100).toFixed(0)}%`,
+          trace,
         };
         usedB.add(bestB.b.id);
         break; // higher-priority rule wins; stop scanning
+      } else {
+        lastTrace = {
+          rulePriority: rule.priority,
+          ruleScope: rule.scope,
+          ruleScopeTarget: rule.scopeTarget,
+          threshold: Math.round(ACCEPT_THRESHOLD[rule.type] * 100),
+          weights: WEIGHTS[rule.type],
+          transformations: [],
+          signals: [],
+          gates: [],
+          candidatesEvaluated: totalEvaluated,
+          competingCandidates: competing.sort((x, y) => y.composite - x.composite).slice(0, 5),
+        };
       }
     }
 
@@ -237,6 +259,17 @@ export function runRuleEngine(
         confidence: 0,
         scores: { reference: 0, amount: 0, date: 0, entity: 0 },
         reason: "No rule produced a candidate above acceptance threshold.",
+        trace: lastTrace ?? {
+          rulePriority: null,
+          ruleScope: null,
+          threshold: 0,
+          weights: { ref: 0, amt: 0, date: 0, ent: 0 },
+          transformations: [],
+          signals: [],
+          gates: [],
+          candidatesEvaluated: totalEvaluated,
+          competingCandidates: allCompeting.sort((x, y) => y.composite - x.composite).slice(0, 5),
+        },
       };
     }
     results.push(chosen);

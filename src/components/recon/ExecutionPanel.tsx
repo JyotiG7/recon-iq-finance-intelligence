@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Play, Sparkles, CheckCircle2, XCircle } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { Play, Sparkles, CheckCircle2, XCircle, ChevronDown, ChevronRight, Wand2, Shield, Activity } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

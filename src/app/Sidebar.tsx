@@ -30,10 +30,14 @@ const ITEMS: Item[] = [
 
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const role = useRole((s) => s.role);
+  const { isSuperAdmin } = useAuth();
   const { pathname, search } = useLocation();
   const currentHref = pathname + (search || "");
 
-  const visible = ITEMS.filter((i) => !i.requires || can(role, i.requires));
+  const baseVisible = ITEMS.filter((i) => !i.requires || can(role, i.requires));
+  const visible: Item[] = isSuperAdmin
+    ? [...baseVisible, { to: "/admin", label: "Super Admin", icon: Crown, group: "Platform", badge: "ADMIN" }]
+    : baseVisible;
   const groups = Array.from(new Set(visible.map((i) => i.group)));
 
   return (

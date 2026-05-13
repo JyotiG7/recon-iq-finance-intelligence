@@ -11,6 +11,11 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://reconiq.lovable.app/sitemap</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.4</priority>
+  </url>
+  <url>
     <loc>https://reconiq.lovable.app/auth</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>

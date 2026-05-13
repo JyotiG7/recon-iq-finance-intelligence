@@ -24,6 +24,7 @@ import TeamPage from "./pages/Team";
 import AcceptInvite from "./pages/AcceptInvite";
 import Landing from "./pages/Landing";
 import Features from "./pages/Features";
+import Sitemap from "./pages/Sitemap";
 import Copilot from "./pages/Copilot";
 import AiLearning from "./pages/AiLearning";
 import WhatsChanged from "./pages/WhatsChanged";
@@ -44,6 +45,7 @@ const App = () => (
           <AuthProvider>
             <Routes>
               <Route path="/" element={<Landing />} />
+              <Route path="/sitemap" element={<Sitemap />} />
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/invite/:token" element={<AcceptInvite />} />

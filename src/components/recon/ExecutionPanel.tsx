@@ -208,3 +208,121 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "su
     </Card>
   );
 }
+
+function TraceDetail({ result }: { result: ExecResult }) {
+  const { trace, ruleName, ruleType, confidence, b } = result;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2 flex-wrap">
+        <Badge variant="secondary" className="gap-1">
+          <Wand2 className="size-3" /> Why this match?
+        </Badge>
+        {ruleName ? (
+          <span className="text-xs">
+            <span className="text-muted-foreground">Rule:</span>{" "}
+            <span className="font-medium">{ruleName}</span>{" "}
+            <Badge variant="outline" className="text-[9px] ml-1">{ruleType}</Badge>
+            {trace.rulePriority && (
+              <Badge variant="outline" className="text-[9px] ml-1 capitalize">{trace.rulePriority} priority</Badge>
+            )}
+            {trace.ruleScope && (
+              <Badge variant="outline" className="text-[9px] ml-1">
+                {trace.ruleScope}{trace.ruleScopeTarget ? `: ${trace.ruleScopeTarget}` : ""}
+              </Badge>
+            )}
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">No rule produced an acceptable candidate.</span>
+        )}
+        <span className="ml-auto text-[11px] text-muted-foreground">
+          Threshold ≥ {trace.threshold}% · scored {confidence}% · {trace.candidatesEvaluated} candidate{trace.candidatesEvaluated === 1 ? "" : "s"} evaluated
+        </span>
+      </div>
+
+      {trace.transformations.length > 0 && (
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1">
+            <Sparkles className="size-3" /> Transformations applied
+          </div>
+          <div className="space-y-1">
+            {trace.transformations.map((t, i) => (
+              <div key={i} className="text-[11px] font-mono bg-background border rounded px-2 py-1">
+                <div className="text-muted-foreground text-[10px]">op: {t.op}</div>
+                <div>A: <span className="text-muted-foreground">{t.aRaw}</span> → <span className="text-foreground">{t.aOut}</span></div>
+                <div>B: <span className="text-muted-foreground">{t.bRaw}</span> → <span className="text-foreground">{t.bOut}</span></div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {trace.signals.length > 0 && (
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1">
+            <Activity className="size-3" /> Matching signals
+          </div>
+          <div className="grid gap-1">
+            {trace.signals.map((s) => (
+              <div key={s.label} className="grid grid-cols-[1fr_auto_120px_auto] items-center gap-2 text-[11px]">
+                <div>
+                  <span className="font-medium">{s.label}</span>
+                  <span className="text-muted-foreground ml-1">· {s.detail}</span>
+                </div>
+                <span className="text-muted-foreground tabular-nums">w {(s.weight * 100).toFixed(0)}%</span>
+                <Progress value={s.score} className="h-1.5" />
+                <span className="tabular-nums font-semibold w-14 text-right">
+                  {s.score}% <span className="text-muted-foreground font-normal">→ +{s.contribution}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {trace.gates.length > 0 && (
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1 flex items-center gap-1">
+            <Shield className="size-3" /> Hard gates
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {trace.gates.map((g) => (
+              <Badge
+                key={g.label}
+                variant="outline"
+                className={cn(
+                  "text-[10px] gap-1",
+                  g.passed ? "border-success/40 text-success" : "border-destructive/40 text-destructive",
+                )}
+              >
+                {g.passed ? <CheckCircle2 className="size-2.5" /> : <XCircle className="size-2.5" />}
+                {g.label}: {g.detail}
+              </Badge>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {trace.competingCandidates.length > 1 && (
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">
+            Competing candidates
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {trace.competingCandidates.map((c) => (
+              <Badge
+                key={c.bId}
+                variant="outline"
+                className={cn(
+                  "text-[10px] font-mono",
+                  b && c.bId === b.id && "border-success/50 bg-success/10 text-success",
+                )}
+              >
+                {c.bRef} · {c.composite}%
+              </Badge>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

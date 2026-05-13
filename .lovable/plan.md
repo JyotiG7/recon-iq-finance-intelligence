@@ -1,56 +1,45 @@
+# Update Landing & Features with newly shipped capabilities
 
-# ReconIQ End-to-End Test Plan
+The Rule Engine (with Rule Simulation and Rule Health) and the unified Workspace tab shell shipped recently but aren't represented on either marketing surface. We'll add them and refresh copy where existing entries now under-sell what's live.
 
-Goal: prove the full pipeline works — ingest → normalize → rules → reconcile → explain → approve → dashboard — across the 7 new edge functions and the existing UI.
+## What's missing today
 
-## Layer 1 — Edge function integration tests (Deno)
+Not surfaced on `/` or `/features`:
+- **Rule Engine** (`/rules`) — deterministic rules-first matching, versioning, telemetry
+- **Rule Simulation** — dry-run a rule on historical data, see matches/accuracy/impact before deploying
+- **Rule Health** — per-rule scores, bands (excellent → at_risk), accuracy/override flags
+- **Unified Workspace** (`/workspace`) — Upload + Matching + Exceptions in one tabbed surface with KPI bar
+- Copy refresh for AI Match Engine to reference the new explainable signals/weights pipeline
 
-One test file per function under `supabase/functions/<name>/index.test.ts`, using `https://deno.land/std/dotenv/load.ts` to read `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY`. A shared `_shared/test-helpers.ts` will:
+## Changes
 
-- sign in a fixture user (or create one via `supabase.auth.signUp` + email-confirm bypass if available; otherwise the test asks for `TEST_USER_EMAIL` / `TEST_USER_PASSWORD` env vars),
-- expose `authedFetch(path, init)` that invokes the function with the bearer token,
-- always `await res.text()` to avoid Deno resource leaks.
+### `src/pages/Features.tsx`
+1. Add a new group **"Rules & Governance Logic"** (insert before the existing "Governance" group) with three feature cards:
+   - **Rule Engine** (`/rules`, live) — icon `Settings2` or `Workflow`. Highlights: Versioned rules, Telemetry, Priority order.
+   - **Rule Simulation** (`/rules`, live) — icon `FlaskConical`. Highlights: Historical dry-run, Accuracy preview, Impact diff.
+   - **Rule Health** (`/rules`, live) — icon `HeartPulse` or `Activity`. Highlights: Per-rule score, Override flags, At-risk detection.
+   Each gets the standard `detail` (tagline, screenshot, 3-step workflow, routes).
+2. Add a **Workspace** card to the existing "Workspace" group:
+   - **Unified Workspace** (`/workspace`, live) — icon `LayoutGrid`. Tabs for Upload / Matching / Exceptions, live KPI bar, quick filters.
+3. Tighten the AI Match Engine card copy to mention rule-driven matching + explainable signals (no structural change).
 
-Cases per function:
+### `src/pages/Landing.tsx`
+1. **Intelligence section** (`#intelligence`) — add three cards alongside the existing six:
+   - Rule Engine → `/rules`
+   - Rule Simulation → `/rules`
+   - Rule Health → `/rules`
+   Grid stays `lg:grid-cols-3` (will become 9 cards in 3 rows).
+2. **Nav** — add a `Rules` anchor link (or keep the existing nav and rely on the Intelligence section). Decision: keep nav unchanged to avoid crowding.
+3. **Workflow section** — add a 5th step "Govern with Rules" or update step 02 to mention rule engine. Decision: update step 02 copy to "AI + Rules Matching" so the 4-column grid stays clean.
+4. **Hero pill / sub-headline** — minor copy nudge to mention "rules-first, AI-assisted" to reflect the deterministic-first principle from the backend brief.
 
-1. **ingest-transactions** — happy path inserts N rows; duplicates detected on second call; missing-reference and bad-date rows reported under `invalid`; 401 without auth; 400 on missing `side`.
-2. **normalize-transactions** — re-runs against an `upload_version_id`; `normalized_ref` updated; row count matches.
-3. **rules-crud** — `create` → `list` shows it ordered by priority desc → `toggle` flips `active` → `update` bumps `version` → `delete` removes it; each writes a `rule_logs` row.
-4. **reconcile-run** — seed 5 A-side and 5 B-side txns where 3 should match cleanly; assert returned `matches`, `avg_confidence`, that `match_logs.signals` includes `scores` + `weights`, transactions move to `matched`, leftovers become `exceptions_v2`.
-5. **matches-explain** — GET `?id=<match>` returns `match`, `rule`, `transactions`, `signals`, `explanation`, `actions`; 404 on bad id; 401 without auth.
-6. **match-actions** — `approve` flips status to `accepted` and increments `rule_telemetry.accepts`; `reject` increments `rejects`; `comment` appends to `match_actions` only.
-7. **dashboard** — after the seeded run: `transactions.total`, `auto_match_pct`, `aging` buckets, `matches.by_status`, `exceptions.by_category`, and `rule_health[]` with `score`/`band`/`flags` are all populated and internally consistent (`matched + exception + open === total`).
+### Out of scope
+- No backend, route, or component logic changes.
+- No new images — reuse `imgEngine` for the Rule cards' screenshots (placeholder until dedicated assets are commissioned).
+- No changes to `FeatureDetailDrawer.tsx` (existing schema already supports the new entries).
 
-Test data is namespaced (random `source_file = "e2e-<uuid>"`) so reruns don't collide; teardown deletes by that namespace.
-
-## Layer 2 — Full pipeline scenario test
-
-A single Deno test (`supabase/functions/_shared/e2e_pipeline.test.ts`) that runs the realistic flow in order:
-
-```text
-ingest A → ingest B → rules-crud(create exact_match) → reconcile-run
-  → matches-explain(first match) → match-actions(approve) → dashboard
-```
-
-Asserts the per-step outputs chain correctly (e.g. `dashboard.matches.by_status.accepted >= 1`).
-
-## Layer 3 — UI smoke via existing Playwright
-
-Add `e2e/recon-pipeline.spec.ts` that:
-
-1. Loads `/auth`, logs in with the storage-state fixture in `e2e/fixtures/storageState.json`.
-2. Visits `/upload`, uploads `e2e/fixtures/sample-bank.csv` for sides A and B.
-3. Navigates to `/rule-engine`, creates an exact-match rule, clicks "Run".
-4. Asserts at least one row appears in the matches table and "Why this match?" expands with signal bars.
-5. Approves a match; verifies the row's status badge updates.
-6. Visits `/dashboard`; asserts auto-match % > 0.
-
-Reuses existing `playwright.config.ts`; runs through the CI workflow already in `.github/workflows/e2e.yml`.
-
-## What I need from you before running
-
-- Confirm a **fixture test user** that has KYC `verified` on its active org (the write RLS gate requires `is_kyc_verified`). If none exists, I'll add a tiny seeding migration that flips a known dev user's org to `verified` (gated to an explicit email).
-- Permission to **insert namespaced test rows** into your live Cloud DB (they'll be cleaned up after each run, but they hit the real backend — there's no separate test project).
-- Whether to wire these into CI (`.github/workflows/e2e.yml`) now or just as on-demand `supabase--test_edge_functions` runs first.
-
-Once you confirm, I'll create the test files and run them via `supabase--test_edge_functions` + Playwright, then report pass/fail per case.
+## Technical notes
+- New icons imported from `lucide-react`: `Settings2`, `FlaskConical`, `HeartPulse`, `LayoutGrid`.
+- Status uses existing `"live"` enum.
+- All new card `to` targets resolve to existing routes (`/rules`, `/workspace`).
+- All copy uses semantic tokens already in use (`text-accent-ai`, `bg-surface-1`, etc.) — no new design tokens.

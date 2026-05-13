@@ -8,7 +8,7 @@ import {
   ArrowRight, Sparkles, Upload, GitMerge, AlertTriangle, LineChart,
   ShieldCheck, Workflow, Brain, Layers, Lock, Database, CheckCircle2,
   Zap, Eye, Network, FileSpreadsheet, Activity, Bot, Flame, GitCompare,
-  GraduationCap, FileDown, PlayCircle,
+  GraduationCap, FileDown, PlayCircle, Settings2, FlaskConical, HeartPulse,
 } from "lucide-react";
 
 const Stat = ({ k, v }: { k: string; v: string }) => (
@@ -162,7 +162,7 @@ export default function Landing() {
           <div className="mt-14 grid md:grid-cols-2 lg:grid-cols-4 gap-5">
             {[
               { n:"01", icon: Upload, title:"Upload", body:"Drop Excel, CSV, or ERP exports. AI auto-maps columns and validates data quality." },
-              { n:"02", icon: GitMerge, title:"AI Matching", body:"Auto-match transactions using exact, fuzzy, and many-to-many intelligence." },
+              { n:"02", icon: GitMerge, title:"Rules + AI Matching", body:"Deterministic rules fire first; AI assists with fuzzy and many-to-many matches — every link explainable." },
               { n:"03", icon: AlertTriangle, title:"Resolve Exceptions", body:"AI prioritizes exceptions with root-cause analysis and suggested resolutions." },
               { n:"04", icon: LineChart, title:"Close Faster", body:"Track reconciliation health, approvals, and close readiness in real time." },
             ].map((s) => (
@@ -262,6 +262,9 @@ export default function Landing() {
               { icon: GraduationCap, tag: "Live", title: "AI Learning", body: "Watch the engine improve with every override and confirm — accuracy chart, signals timeline, category mix.", to: "/ai-learning" },
               { icon: FileDown, tag: "Live", title: "Board Pack Export", body: "One-click branded PDF — KPIs, heatmap, what-changed, and an AI executive summary. CFO-ready.", to: "/app" },
               { icon: PlayCircle, tag: "Live", title: "Playback Theater", body: "Cinematic recon timeline — scrub matches, exceptions, and approvals exactly as they happened.", to: "/reconciliations" },
+              { icon: Settings2, tag: "Live", title: "Rule Engine", body: "Author exact, fuzzy, and transformation rules with priority order, versioning, and per-rule telemetry.", to: "/rules" },
+              { icon: FlaskConical, tag: "Live", title: "Rule Simulation", body: "Dry-run any rule on historical data — preview matches, accuracy, and reconciliation impact before deploying.", to: "/rules" },
+              { icon: HeartPulse, tag: "Live", title: "Rule Health", body: "Per-rule scores from success rate, overrides, confidence, and usage — flags inefficient or at-risk rules automatically.", to: "/rules" },
             ].map((c) => (
               <Link
                 key={c.title}

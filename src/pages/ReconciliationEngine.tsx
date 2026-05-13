@@ -21,7 +21,11 @@ import type { Dataset, ParsedTxn } from "@/lib/recon/types";
 import { trustFromConfidence } from "@/lib/recon/trust";
 import { MatchFactors } from "@/components/recon/MatchFactors";
 import { WhyThisMatch } from "@/components/recon/WhyThisMatch";
+import { LearnedBadge } from "@/components/recon/LearnedBadge";
+import { LearningDialog } from "@/components/recon/LearningDialog";
 import { useMatchingFilters } from "@/lib/stores/matchingFilters";
+import { useLearning } from "@/lib/stores/learning";
+import { buildInsight } from "@/lib/recon/learning";
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {
@@ -128,8 +132,20 @@ export default function ReconciliationEngine() {
 
   const recon = reconciliations[0];
 
-  const accept = (m: MatchRow) => { setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "accepted" } : x)); toast.success(`Accepted ${m.id}`); };
-  const reject = (m: MatchRow) => { setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "rejected" } : x)); toast(`Rejected ${m.id} · sent to exceptions`); };
+  const recordLearning = useLearning((s) => s.record);
+  const learnPatterns = useLearning((s) => s.patterns);
+  const learnLog = useLearning((s) => s.log);
+
+  const accept = (m: MatchRow) => {
+    recordLearning(m, "accept");
+    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "accepted" } : x));
+    toast.success(`Accepted ${m.id}`, { description: "Learned for future matches" });
+  };
+  const reject = (m: MatchRow) => {
+    recordLearning(m, "reject");
+    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "rejected" } : x));
+    toast(`Rejected ${m.id} · sent to exceptions`);
+  };
 
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
@@ -140,6 +156,7 @@ export default function ReconciliationEngine() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>
+            <LearningDialog />
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -264,6 +281,7 @@ export default function ReconciliationEngine() {
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
                       <MatchFactors match={m} size="xs" className="mt-2" />
+                      <LearnedBadge insight={buildInsight(m, learnPatterns, learnLog)} className="mt-1.5" />
                     </td>
                     <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px] align-top", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
                       {m.variance === 0 ? "—" : fmtCurrency(m.variance)}

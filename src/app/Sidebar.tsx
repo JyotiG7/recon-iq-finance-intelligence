@@ -30,7 +30,8 @@ const ITEMS: Item[] = [
 
 export function Sidebar({ collapsed }: { collapsed: boolean }) {
   const role = useRole((s) => s.role);
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const currentHref = pathname + (search || "");
 
   const visible = ITEMS.filter((i) => !i.requires || can(role, i.requires));
   const groups = Array.from(new Set(visible.map((i) => i.group)));

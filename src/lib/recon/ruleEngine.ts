@@ -22,6 +22,33 @@ export interface ExecInput {
   entitySim: number;
 }
 
+export interface TraceSignal {
+  label: string;
+  detail: string;
+  score: number; // 0-100
+  weight: number; // 0-1
+  contribution: number; // 0-100
+}
+
+export interface MatchTrace {
+  rulePriority: RulePriority | null;
+  ruleScope: MatchRule["scope"] | null;
+  ruleScopeTarget?: string;
+  threshold: number; // 0-100 acceptance threshold for this rule type
+  weights: { ref: number; amt: number; date: number; ent: number };
+  transformations: {
+    op: string;
+    aRaw: string;
+    aOut: string;
+    bRaw: string;
+    bOut: string;
+  }[];
+  signals: TraceSignal[];
+  gates: { label: string; passed: boolean; detail: string }[];
+  candidatesEvaluated: number;
+  competingCandidates: { bId: string; bRef: string; composite: number }[];
+}
+
 export interface ExecResult {
   a: Transaction;
   b: Transaction | null;
@@ -36,6 +63,7 @@ export interface ExecResult {
     entity: number;
   };
   reason: string;
+  trace: MatchTrace;
 }
 
 export interface ExecSummary {

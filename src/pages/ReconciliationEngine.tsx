@@ -139,9 +139,9 @@ export default function ReconciliationEngine() {
 
       {/* Summary chips */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
-        <Chip label="Exact" value={summary.exact} tone="success" />
-        <Chip label="Fuzzy AI" value={summary.fuzzy} tone="ai" />
-        <Chip label="M:M / 1:M / M:1" value={summary.mm} tone="info" />
+        <Chip label="1:1 Exact" value={summary.exact} tone="success" />
+        <Chip label="1:1 Fuzzy" value={summary.fuzzy} tone="ai" />
+        <Chip label="Multi-leg" value={summary.mm} tone="info" />
         <Chip label="Suggested" value={summary.suggested} tone="warning" />
         <Chip label="Unmatched" value={summary.unmatched} tone="danger" />
       </div>

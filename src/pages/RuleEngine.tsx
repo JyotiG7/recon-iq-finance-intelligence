@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { ExecutionPanel } from "@/components/recon/ExecutionPanel";
 import { AiAssistPanel } from "@/components/recon/AiAssistPanel";
+import { RuleHealthPanel } from "@/components/recon/RuleHealthPanel";
 
 const TYPE_LABEL: Record<RuleType, string> = {
   exact: "Exact Match",
@@ -321,6 +322,7 @@ export default function RuleEngine() {
 
       <AiAssistPanel />
       <ExecutionPanel />
+      <RuleHealthPanel />
 
       <RuleDialog
         open={open}

@@ -29,6 +29,7 @@ import AiLearning from "./pages/AiLearning";
 import WhatsChanged from "./pages/WhatsChanged";
 import RiskHeatmap from "./pages/RiskHeatmap";
 import Workspace from "./pages/Workspace";
+import SuperAdmin from "./pages/SuperAdmin";
 
 const queryClient = new QueryClient();
 

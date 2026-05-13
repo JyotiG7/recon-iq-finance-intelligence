@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
 import { useAuth, resolveOnboardingDest } from "@/app/AuthProvider";
@@ -27,11 +27,8 @@ const Pill = ({ children }: { children: React.ReactNode }) => (
 export default function Landing() {
   const [demoOpen, setDemoOpen] = useState(false);
   const openDemo = () => setDemoOpen(true);
-  const { session, profile, org, loading } = useAuth();
-  const nav = useNavigate();
-  useEffect(() => {
-    if (!loading && session) nav(resolveOnboardingDest(profile, org), { replace: true });
-  }, [loading, session, profile, org, nav]);
+  const { session, profile, org } = useAuth();
+  const appDest = session ? resolveOnboardingDest(profile, org) : "/auth";
   return (
     <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
       <BookDemoModal open={demoOpen} onOpenChange={setDemoOpen} />
@@ -51,8 +48,14 @@ export default function Landing() {
             <a href="#enterprise" className="hover:text-foreground">Enterprise</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm"><Link to="/auth">Sign in</Link></Button>
-            <Button size="sm" onClick={openDemo} className="gradient-ai text-white border-0">Book demo</Button>
+            {session ? (
+              <Button asChild size="sm" className="gradient-ai text-white border-0"><Link to={appDest}>Go to app</Link></Button>
+            ) : (
+              <>
+                <Button asChild variant="ghost" size="sm"><Link to="/auth">Sign in</Link></Button>
+                <Button size="sm" onClick={openDemo} className="gradient-ai text-white border-0">Book demo</Button>
+              </>
+            )}
           </div>
         </div>
       </header>

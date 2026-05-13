@@ -26,6 +26,7 @@ import type { EntityCode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { ExecutionPanel } from "@/components/recon/ExecutionPanel";
+import { AiAssistPanel } from "@/components/recon/AiAssistPanel";
 
 const TYPE_LABEL: Record<RuleType, string> = {
   exact: "Exact Match",
@@ -318,6 +319,7 @@ export default function RuleEngine() {
         )}
       </div>
 
+      <AiAssistPanel />
       <ExecutionPanel />
 
       <RuleDialog

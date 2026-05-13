@@ -225,6 +225,71 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    eyebrow: "Rules & Logic",
+    title: "Deterministic rules, AI on top",
+    blurb: "Author rules first, let AI assist — every decision versioned, simulated, and scored before it ships.",
+    items: [
+      {
+        slug: "rule-engine",
+        icon: Settings2, title: "Rule Engine", to: "/rules", status: "live",
+        desc: "Author exact, fuzzy, and transformation match rules with priority order, versioning, and live telemetry per rule.",
+        highlights: ["Versioned rules", "Priority order", "Telemetry"],
+        detail: {
+          tagline: "Rules are first-class — versioned, prioritized, and observable, so the engine never makes a decision you can't trace.",
+          screenshots: [{ src: imgEngine, caption: "Rule Engine canvas with priority, version history, and per-rule telemetry." }],
+          workflow: [
+            { title: "Author a rule", body: "Pick a strategy — exact, fuzzy, or transformation — and define keys, tolerances, and weights." },
+            { title: "Order by priority", body: "Drag rules into the order they should fire. Each run logs which rule won which match." },
+            { title: "Watch telemetry", body: "Per-rule usage, accuracy, and override rate stream in as the engine runs." },
+          ],
+          routes: [
+            { path: "/rules", label: "Rule Engine" },
+            { path: "/engine", label: "Run matching" },
+            { path: "/audit", label: "Audit trail" },
+          ],
+        },
+      },
+      {
+        slug: "rule-simulation",
+        icon: FlaskConical, title: "Rule Simulation", to: "/rules", status: "live",
+        desc: "Dry-run a rule against historical data — preview matches generated, accuracy, and the impact on reconciliation before deploying.",
+        highlights: ["Historical dry-run", "Accuracy preview", "Impact diff"],
+        detail: {
+          tagline: "Ship rules with confidence — simulate first, see what changes, then promote to production.",
+          screenshots: [{ src: imgEngine, caption: "Simulation panel showing matches generated, accuracy, and reconciliation impact." }],
+          workflow: [
+            { title: "Pick a rule", body: "Select any draft or live rule from the Rule Engine list." },
+            { title: "Run on history", body: "Simulate against your historical dataset — no production state is touched." },
+            { title: "Read the impact", body: "See match count, accuracy, override risk, and the delta versus the current rule set." },
+          ],
+          routes: [
+            { path: "/rules", label: "Rule Engine" },
+            { path: "/engine", label: "Match engine" },
+          ],
+        },
+      },
+      {
+        slug: "rule-health",
+        icon: HeartPulse, title: "Rule Health", to: "/rules", status: "live",
+        desc: "Per-rule health score blends success rate, override rate, confidence, and usage — flags inefficient or at-risk rules automatically.",
+        highlights: ["Per-rule score", "At-risk detection", "Override flags"],
+        detail: {
+          tagline: "Know which rules are pulling their weight — and which ones need a rewrite — at a glance.",
+          screenshots: [{ src: imgEngine, caption: "Rule Health panel with score bands: excellent, healthy, watch, at-risk." }],
+          workflow: [
+            { title: "Open Rule Health", body: "Each rule gets a 0–100 score from success rate, overrides, confidence, and usage." },
+            { title: "Spot the bands", body: "Excellent · Healthy · Watch · At-risk · Unused — color-coded for triage." },
+            { title: "Act on flags", body: "Low accuracy, high override, and inefficient flags surface candidates for revision or retirement." },
+          ],
+          routes: [
+            { path: "/rules", label: "Rule Engine" },
+            { path: "/ai-learning", label: "AI Learning" },
+          ],
+        },
+      },
+    ],
+  },
+  {
     eyebrow: "Governance",
     title: "Audit-ready by default",
     blurb: "Every action logged. Every decision explainable. Every role enforced.",

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ChevronDown, Sparkles, Wrench, History, Gauge, ListChecks } from "lucide-react";
+import { ChevronDown, Sparkles, Wrench, History, Gauge, ListChecks, Brain } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { MatchFactors, deriveFactors } from "@/components/recon/MatchFactors";
 import { trustFromConfidence } from "@/lib/recon/trust";
 import { sampleMatches } from "@/lib/mock/data";
+import { useInsightFor } from "@/lib/stores/learning";
 import type { MatchRow, Transaction } from "@/lib/types";
 
 function transformationsFor(t: Transaction): string[] {
@@ -86,6 +87,7 @@ export function WhyThisMatch({ match }: { match: MatchRow }) {
   const rules = rulesTriggered(match);
   const transforms = [...match.aSide.flatMap(transformationsFor), ...match.bSide.flatMap(transformationsFor)];
   const history = historicalPattern(match);
+  const insight = useInsightFor(match);
 
   return (
     <div className="space-y-3">

@@ -193,6 +193,7 @@ export default function SuperAdmin() {
             <TabsTrigger value="orgs">Organizations ({filteredOrgs.length})</TabsTrigger>
             <TabsTrigger value="members">Members ({filteredMembers.length})</TabsTrigger>
             <TabsTrigger value="audit">Audit log ({filteredAudit.length})</TabsTrigger>
+            <TabsTrigger value="e2e" className="gap-1.5"><FlaskConical className="size-3.5" />E2E tests</TabsTrigger>
           </TabsList>
 
           <TabsContent value="orgs" className="m-0">

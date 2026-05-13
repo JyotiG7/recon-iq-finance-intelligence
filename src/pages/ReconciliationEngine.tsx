@@ -21,6 +21,7 @@ import type { Dataset, ParsedTxn } from "@/lib/recon/types";
 import { trustFromConfidence } from "@/lib/recon/trust";
 import { MatchFactors } from "@/components/recon/MatchFactors";
 import { WhyThisMatch } from "@/components/recon/WhyThisMatch";
+import { useMatchingFilters } from "@/lib/stores/matchingFilters";
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {

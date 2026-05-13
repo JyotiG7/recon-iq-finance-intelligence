@@ -358,7 +358,15 @@ function Th({ children }: { children: React.ReactNode }) {
   return <th className="text-left font-medium px-4 py-2.5">{children}</th>;
 }
 function Td({ children, className, title }: { children: React.ReactNode; className?: string; title?: string }) {
-  return <td className={cn("px-4 py-2.5", className)}>{children}</td>;
+  return <td className={cn("px-4 py-2.5", className)} title={title}>{children}</td>;
+}
+function SummaryCell({ label, value, tone }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="rounded-md border border-border bg-background px-3 py-2">
+      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className={cn("text-lg font-display font-semibold tabular-nums mt-0.5", tone)}>{value}</div>
+    </div>
+  );
 }
 function Empty({ colSpan, loading, label }: { colSpan: number; loading: boolean; label: string }) {
   return (

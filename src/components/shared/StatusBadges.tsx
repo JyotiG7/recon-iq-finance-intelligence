@@ -47,8 +47,8 @@ const MATCH_TYPE: Record<MatchType, string> = {
   suggested: "bg-warning/10 text-warning border-warning/20",
 };
 const MATCH_LABEL: Record<MatchType, string> = {
-  exact: "Exact",
-  fuzzy: "Fuzzy AI",
+  exact: "1:1 Exact",
+  fuzzy: "1:1 Fuzzy",
   many_to_one: "M : 1",
   one_to_many: "1 : M",
   many_to_many: "M : M",

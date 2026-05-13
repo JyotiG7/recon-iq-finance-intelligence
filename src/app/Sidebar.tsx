@@ -62,7 +62,9 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
             )}
             <ul className="space-y-0.5">
               {visible.filter((i) => i.group === g).map((item) => {
-                const active = pathname === item.to;
+                const active = item.to.includes("?")
+                  ? currentHref === item.to
+                  : pathname === item.to;
                 return (
                   <li key={item.to}>
                     <NavLink

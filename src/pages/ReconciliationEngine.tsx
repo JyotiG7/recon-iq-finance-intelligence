@@ -132,8 +132,20 @@ export default function ReconciliationEngine() {
 
   const recon = reconciliations[0];
 
-  const accept = (m: MatchRow) => { setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "accepted" } : x)); toast.success(`Accepted ${m.id}`); };
-  const reject = (m: MatchRow) => { setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "rejected" } : x)); toast(`Rejected ${m.id} · sent to exceptions`); };
+  const recordLearning = useLearning((s) => s.record);
+  const learnPatterns = useLearning((s) => s.patterns);
+  const learnLog = useLearning((s) => s.log);
+
+  const accept = (m: MatchRow) => {
+    recordLearning(m, "accept");
+    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "accepted" } : x));
+    toast.success(`Accepted ${m.id}`, { description: "Learned for future matches" });
+  };
+  const reject = (m: MatchRow) => {
+    recordLearning(m, "reject");
+    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "rejected" } : x));
+    toast(`Rejected ${m.id} · sent to exceptions`);
+  };
 
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
@@ -144,6 +156,7 @@ export default function ReconciliationEngine() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>
+            <LearningDialog />
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
             <Tooltip>
               <TooltipTrigger asChild>

@@ -18,6 +18,9 @@ import { useUploadStore } from "@/lib/stores/upload";
 import { useNavigate } from "react-router-dom";
 import { runMatch, PHASES } from "@/lib/recon/match";
 import type { Dataset, ParsedTxn } from "@/lib/recon/types";
+import { trustFromConfidence } from "@/lib/recon/trust";
+import { MatchFactors } from "@/components/recon/MatchFactors";
+import { WhyThisMatch } from "@/components/recon/WhyThisMatch";
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {
@@ -136,9 +139,9 @@ export default function ReconciliationEngine() {
 
       {/* Summary chips */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
-        <Chip label="Exact" value={summary.exact} tone="success" />
-        <Chip label="Fuzzy AI" value={summary.fuzzy} tone="ai" />
-        <Chip label="M:M / 1:M / M:1" value={summary.mm} tone="info" />
+        <Chip label="1:1 Exact" value={summary.exact} tone="success" />
+        <Chip label="1:1 Fuzzy" value={summary.fuzzy} tone="ai" />
+        <Chip label="Multi-leg" value={summary.mm} tone="info" />
         <Chip label="Suggested" value={summary.suggested} tone="warning" />
         <Chip label="Unmatched" value={summary.unmatched} tone="danger" />
       </div>
@@ -213,33 +216,37 @@ export default function ReconciliationEngine() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((m, i) => (
+                {filtered.map((m, i) => {
+                  const trust = trustFromConfidence(m.confidence);
+                  return (
                   <motion.tr key={m.id}
                     initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.4) }}
                     className={cn("border-b border-border last:border-0 hover:bg-surface-2/60 transition-colors",
+                      trust.stripCls,
                       m.status === "accepted" && "bg-success/5",
                       m.status === "rejected" && "bg-danger/5 opacity-60")}>
-                    <td className="px-4 py-3"><MatchTypeBadge type={m.type} /></td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top"><MatchTypeBadge type={m.type} /></td>
+                    <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap gap-1">
                         {m.aSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.aSide.reduce((a, t) => a + t.amount, 0))}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap gap-1">
                         {m.bSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
+                      <MatchFactors match={m} size="xs" className="mt-2" />
                     </td>
-                    <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px]", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
+                    <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px] align-top", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
                       {m.variance === 0 ? "—" : fmtCurrency(m.variance)}
                     </td>
-                    <td className="px-4 py-3"><ConfidenceBar value={m.confidence} /></td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top"><ConfidenceBar value={m.confidence} /></td>
+                    <td className="px-4 py-3 align-top">
                       <div className="flex items-center justify-end gap-1">
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => setSelected(m)}>
-                          <Sparkles className="size-3 text-ai" />Explain
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1" onClick={() => setSelected(m)}>
+                          <Sparkles className="size-3 text-ai" />Why?
                         </Button>
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-success hover:text-success" disabled={!allowed} onClick={() => accept(m)}>
                           <Check className="size-3.5" />
@@ -250,7 +257,8 @@ export default function ReconciliationEngine() {
                       </div>
                     </td>
                   </motion.tr>
-                ))}
+                  );
+                })}
                 {filtered.length === 0 && (
                   <tr><td colSpan={6} className="px-4 py-10 text-center text-[13px] text-muted-foreground">No matches found.</td></tr>
                 )}
@@ -293,36 +301,14 @@ export default function ReconciliationEngine() {
                 <SheetDescription>{selected.id} · <MatchTypeBadge type={selected.type} /></SheetDescription>
               </SheetHeader>
               <div className="mt-6 space-y-5">
-                <div className="rounded-lg border border-ai/30 bg-ai/5 p-4">
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Confidence</div>
-                  <div className="flex items-end gap-2">
-                    <div className="font-display text-3xl font-bold tabular text-ai">{selected.confidence}%</div>
-                    <div className="text-[12px] text-muted-foreground pb-1">model: <span className="font-mono">recon-fuzzy-v3.2</span></div>
-                  </div>
-                </div>
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Reasoning</div>
-                  <ul className="space-y-1.5">
-                    {selected.reasoning.map((r, i) => (
-                      <li key={i} className="text-[13px] flex gap-2"><Check className="size-3.5 text-success mt-0.5 shrink-0" />{r}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Feature contributions</div>
-                  <div className="space-y-2">
-                    {selected.features.map((f, i) => (
-                      <div key={i}>
-                        <div className="flex items-center justify-between text-[12px]">
-                          <span>{f.label}</span>
-                          <span className="font-mono text-muted-foreground">{f.value}</span>
-                        </div>
-                        <div className="h-1.5 rounded-full bg-surface-3 mt-1 overflow-hidden">
-                          <div className="h-full gradient-ai rounded-full" style={{ width: `${f.weight * 100}%` }} />
-                        </div>
-                      </div>
-                    ))}
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                    <Sparkles className="size-3 text-ai" />Why this match?
                   </div>
+                  <WhyThisMatch match={selected} />
+                </div>
+                <div className="text-[10px] font-mono text-muted-foreground">
+                  model: recon-fuzzy-v3.2
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-lg border border-border bg-surface-2 p-3">

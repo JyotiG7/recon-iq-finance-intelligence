@@ -1,65 +1,74 @@
-# Make sanjay@ficxit.com a Platform Super Admin
+## Goal
 
-Adds a platform-wide (cross-organization) super admin capability and grants it to Sanjay. Org-scoped roles (`owner/admin/member/viewer`) stay unchanged.
+Make every AI match decision auditable and explainable in the Reconciliation Engine table and drawer, with consistent confidence color-coding (green/yellow/red), clear cardinality (1:1, 1:many, many:many), inline matching factors, and a richer "Why this match?" panel.
 
-## 1. Database (migration)
+## Scope
 
-Create a dedicated table for platform-level roles — kept separate from `organization_members` to avoid privilege-escalation patterns and follow the user_roles best practice.
-
-```sql
-CREATE TYPE public.platform_role AS ENUM ('super_admin');
-
-CREATE TABLE public.platform_roles (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL,
-  role public.platform_role NOT NULL,
-  granted_at timestamptz NOT NULL DEFAULT now(),
-  granted_by uuid,
-  UNIQUE(user_id, role)
-);
-
-ALTER TABLE public.platform_roles ENABLE ROW LEVEL SECURITY;
-
--- SECURITY DEFINER helper (avoids recursive RLS)
-CREATE OR REPLACE FUNCTION public.is_super_admin(_uid uuid)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-  SELECT EXISTS (SELECT 1 FROM public.platform_roles WHERE user_id = _uid AND role = 'super_admin');
-$$;
-
--- Self-read; only super admins can manage
-CREATE POLICY pr_self_read ON public.platform_roles
-  FOR SELECT USING (user_id = auth.uid() OR public.is_super_admin(auth.uid()));
-CREATE POLICY pr_admin_write ON public.platform_roles
-  FOR ALL USING (public.is_super_admin(auth.uid()))
-  WITH CHECK (public.is_super_admin(auth.uid()));
-
--- Extend existing org-scoped policies so super admins can read/write across all orgs
--- Tables: organizations, organization_members, audit_events, tenant_exceptions,
---         reconciliation_runs, uploaded_dataset_summaries, org_invitations, org_kyc_submissions
--- Pattern: add OR public.is_super_admin(auth.uid()) to USING/WITH CHECK
-```
-
-A separate **insert** step (not a migration) seeds Sanjay:
-```sql
-INSERT INTO public.platform_roles(user_id, role)
-VALUES ('a3f3aed5-2d79-4d6a-99d8-3ad7ae858d04', 'super_admin');
-```
-
-## 2. Frontend
-
-- `src/app/AuthProvider.tsx`: load `is_super_admin` flag once per session via the helper RPC; expose `isSuperAdmin: boolean` on the auth context.
-- `src/app/RequireAuth.tsx` / route gating: super admins bypass KYC / org checks.
-- `src/app/TopBar.tsx`: small "Super Admin" badge next to the avatar when flag is true (visual only).
-
-No new admin UI pages in this pass — that can be a follow-up. The role simply unlocks cross-org reads/writes everywhere RLS is enforced.
-
-## 3. Out of scope (call out, don't build)
-
-- A dedicated `/admin` back-office (org list, KYC review, impersonation).
-- Audit logging of super-admin actions (recommended next step).
+Frontend-only changes to the existing match UI. No data model or backend changes.
 
 ## Files to change
 
-- new migration (schema + policy updates)
-- `src/app/AuthProvider.tsx`
-- `src/app/TopBar.tsx`
+1. `src/components/shared/StatusBadges.tsx`
+   - Update `MatchTypeBadge` to expose user-friendly cardinality labels: `exact` → `1:1 Exact`, `fuzzy` → `1:1 Fuzzy`, `many_to_one` → `M:1`, `one_to_many` → `1:M`, `many_to_many` → `M:M`, `suggested` → `Suggested`.
+   - Add an optional `confidence` prop variant for "trust tone" (auto / review / manual).
+
+2. `src/components/shared/ConfidenceBar.tsx`
+   - Switch thresholds to traffic-light bands so it matches the new rules (≥85 green / auto, 60–84 yellow / review, <60 red / manual).
+   - Add a small text label ("Auto", "Review", "Manual") next to the % so the trust tier is readable without color alone (a11y).
+
+3. New `src/components/recon/MatchFactors.tsx`
+   - Compact inline strip of factor chips for a `MatchRow`: Reference, Amount, Date, Party.
+   - Each chip shows a tone (success / warning / danger / muted) derived from `MatchRow.features` (reference similarity, amount delta/tolerance, date proximity in days, party/vendor match).
+   - Helper to compute factor signals from `m.aSide` / `m.bSide` using existing utilities in `src/lib/recon/similarity.ts` (`refSimilarity`, `amountCloseness`, `dateProximity`, `tokenJaccard`) — pure derivation, no new state.
+   - Each chip has a tooltip with the underlying value (e.g. "INV-2101 ↔ 2101 · 92% similar", "Δ $0 · within $1 tolerance", "Same day", "Globex Corp ↔ Globex").
+
+4. New `src/components/recon/WhyThisMatch.tsx`
+   - Expandable "Why this match?" panel used inside the explain drawer (replaces the current free-form Reasoning + Features blocks, kept as content).
+   - Sections:
+     - **Confidence verdict** — large %, tier label (Auto / Review / Manual), recommended action.
+     - **Matching factors** — same chip strip as inline, but expanded with progress bars and numeric values.
+     - **Rules triggered** — derived from `m.reasoning` plus rule labels (exact-ref, fuzzy-ref, amount-tolerance, date-window, party-token, sum-grouping).
+     - **Transformations applied** — derived from `t.reference` vs `t.normalizedRef` for each side ("Removed prefix INV-", "Stripped non-numeric chars"), plus regex/normalization summary when present.
+     - **Historical pattern** — only when `m.type === "fuzzy"` or `"suggested"`: a short "Seen N times before for {party}" line backed by mock data (read from `sampleMatches` count by party) so it renders without backend work.
+   - Each section uses shadcn `Collapsible` so power users can drill in without overwhelming the default view.
+
+5. `src/pages/ReconciliationEngine.tsx`
+   - Match table:
+     - Add a left tone strip on each `<tr>` (border-l-4) colored by confidence tier (green / yellow / red) so rows are scannable.
+     - Render the new `<MatchFactors />` strip under the Source A / Source B refs (one row, four chips, wraps on small screens).
+     - Replace the current `<MatchTypeBadge />` label with the new cardinality wording.
+     - Keep Accept / Reject / Explain actions; add a tier label next to the confidence bar.
+   - Explain drawer:
+     - Swap the current Reasoning + Feature contributions blocks for the new `<WhyThisMatch />` panel.
+     - Keep the existing Source A / Source B detail cards and Accept / Send to exceptions buttons.
+   - Summary chips stay; relabel "Exact" → "1:1 Exact" and "M:M / 1:M / M:1" → "Multi-leg" for consistency with the new badge wording.
+
+6. `src/index.css`
+   - Add three small utility classes for the row tone strip (`.confidence-strip-auto`, `.confidence-strip-review`, `.confidence-strip-manual`) using existing semantic tokens (`success`, `warning`, `danger`) so colors stay theme-aware in light/dark.
+
+## Trust tier rules (single source of truth)
+
+Add a tiny helper in `src/lib/recon/trust.ts`:
+
+```text
+confidence >= 85  →  tier "auto"    label "Auto-match"   tone success
+confidence >= 60  →  tier "review"  label "Needs review" tone warning
+confidence <  60  →  tier "manual"  label "Manual"       tone danger
+```
+
+`ConfidenceBar`, `WhyThisMatch`, the row tone strip, and the summary chips all consume this helper so thresholds never drift.
+
+## Out of scope
+
+- No changes to `runMatch` scoring, RLS, edge functions, or persisted data.
+- No new database columns; "historical pattern" is derived from existing mock data only.
+- No changes to the Exceptions or Audit pages.
+
+## QA checklist
+
+- Table rows show a green / yellow / red left strip matching the confidence tier.
+- Each row shows four factor chips with tooltips that reflect the underlying values.
+- Match type column reads `1:1 Exact`, `1:1 Fuzzy`, `1:M`, `M:1`, `M:M`, or `Suggested`.
+- Explain drawer opens a collapsible "Why this match?" panel with Confidence verdict, Matching factors, Rules triggered, Transformations applied, and (for fuzzy/suggested) Historical pattern.
+- Existing Accept / Reject / Send-to-exceptions flows still work and toast as before.
+- Layout remains usable at the current 939-px preview width and on mobile.

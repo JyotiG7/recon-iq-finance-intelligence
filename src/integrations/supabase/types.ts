@@ -124,6 +124,177 @@ export type Database = {
         }
         Relationships: []
       }
+      exceptions_v2: {
+        Row: {
+          ai_suggestion: Json | null
+          assigned_to: string | null
+          category: Database["public"]["Enums"]["exception_category"]
+          created_at: string
+          id: string
+          match_id: string | null
+          organization_id: string
+          reason: string | null
+          status: string
+          transaction_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          ai_suggestion?: Json | null
+          assigned_to?: string | null
+          category?: Database["public"]["Enums"]["exception_category"]
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          organization_id: string
+          reason?: string | null
+          status?: string
+          transaction_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          ai_suggestion?: Json | null
+          assigned_to?: string | null
+          category?: Database["public"]["Enums"]["exception_category"]
+          created_at?: string
+          id?: string
+          match_id?: string | null
+          organization_id?: string
+          reason?: string | null
+          status?: string
+          transaction_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exceptions_v2_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exceptions_v2_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_actions: {
+        Row: {
+          action: string
+          actor: string | null
+          comment: string | null
+          created_at: string
+          id: string
+          match_id: string
+          organization_id: string
+        }
+        Insert: {
+          action: string
+          actor?: string | null
+          comment?: string | null
+          created_at?: string
+          id?: string
+          match_id: string
+          organization_id: string
+        }
+        Update: {
+          action?: string
+          actor?: string | null
+          comment?: string | null
+          created_at?: string
+          id?: string
+          match_id?: string
+          organization_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_actions_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      match_logs: {
+        Row: {
+          created_at: string
+          explanation: string | null
+          id: string
+          match_id: string | null
+          organization_id: string
+          signals: Json | null
+        }
+        Insert: {
+          created_at?: string
+          explanation?: string | null
+          id?: string
+          match_id?: string | null
+          organization_id: string
+          signals?: Json | null
+        }
+        Update: {
+          created_at?: string
+          explanation?: string | null
+          id?: string
+          match_id?: string | null
+          organization_id?: string
+          signals?: Json | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "match_logs_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      matches: {
+        Row: {
+          confidence_score: number
+          created_at: string
+          id: string
+          match_type: Database["public"]["Enums"]["match_type"]
+          organization_id: string
+          rule_id: string | null
+          status: Database["public"]["Enums"]["match_status"]
+          transaction_ids: string[]
+        }
+        Insert: {
+          confidence_score?: number
+          created_at?: string
+          id?: string
+          match_type: Database["public"]["Enums"]["match_type"]
+          organization_id: string
+          rule_id?: string | null
+          status?: Database["public"]["Enums"]["match_status"]
+          transaction_ids: string[]
+        }
+        Update: {
+          confidence_score?: number
+          created_at?: string
+          id?: string
+          match_type?: Database["public"]["Enums"]["match_type"]
+          organization_id?: string
+          rule_id?: string | null
+          status?: Database["public"]["Enums"]["match_status"]
+          transaction_ids?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "matches_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       org_invitations: {
         Row: {
           accepted_at: string | null
@@ -433,6 +604,125 @@ export type Database = {
           },
         ]
       }
+      rule_logs: {
+        Row: {
+          actor: string | null
+          changes: Json | null
+          created_at: string
+          id: string
+          organization_id: string
+          rule_id: string | null
+        }
+        Insert: {
+          actor?: string | null
+          changes?: Json | null
+          created_at?: string
+          id?: string
+          organization_id: string
+          rule_id?: string | null
+        }
+        Update: {
+          actor?: string | null
+          changes?: Json | null
+          created_at?: string
+          id?: string
+          organization_id?: string
+          rule_id?: string | null
+        }
+        Relationships: []
+      }
+      rule_telemetry: {
+        Row: {
+          accepts: number
+          id: string
+          last_used_at: string | null
+          organization_id: string
+          overrides: number
+          rejects: number
+          rule_id: string
+          sum_confidence: number
+          uses: number
+        }
+        Insert: {
+          accepts?: number
+          id?: string
+          last_used_at?: string | null
+          organization_id: string
+          overrides?: number
+          rejects?: number
+          rule_id: string
+          sum_confidence?: number
+          uses?: number
+        }
+        Update: {
+          accepts?: number
+          id?: string
+          last_used_at?: string | null
+          organization_id?: string
+          overrides?: number
+          rejects?: number
+          rule_id?: string
+          sum_confidence?: number
+          uses?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rule_telemetry_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rules: {
+        Row: {
+          active: boolean
+          approved_by: string | null
+          conditions: Json
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          organization_id: string
+          priority: number
+          scope: Json
+          type: Database["public"]["Enums"]["rule_type"]
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          active?: boolean
+          approved_by?: string | null
+          conditions?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          priority?: number
+          scope?: Json
+          type: Database["public"]["Enums"]["rule_type"]
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          active?: boolean
+          approved_by?: string | null
+          conditions?: Json
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          priority?: number
+          scope?: Json
+          type?: Database["public"]["Enums"]["rule_type"]
+          updated_at?: string
+          version?: number
+        }
+        Relationships: []
+      }
       tenant_exceptions: {
         Row: {
           amount: number | null
@@ -482,6 +772,110 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      transactions: {
+        Row: {
+          amount: number | null
+          created_at: string
+          currency: string | null
+          dedupe_hash: string
+          description: string | null
+          entity: string | null
+          id: string
+          normalized_data: Json | null
+          normalized_ref: string | null
+          organization_id: string
+          party: string | null
+          raw_data: Json | null
+          reference: string | null
+          side: Database["public"]["Enums"]["recon_side"]
+          status: Database["public"]["Enums"]["txn_status"]
+          txn_date: string | null
+          upload_version_id: string | null
+        }
+        Insert: {
+          amount?: number | null
+          created_at?: string
+          currency?: string | null
+          dedupe_hash: string
+          description?: string | null
+          entity?: string | null
+          id?: string
+          normalized_data?: Json | null
+          normalized_ref?: string | null
+          organization_id: string
+          party?: string | null
+          raw_data?: Json | null
+          reference?: string | null
+          side: Database["public"]["Enums"]["recon_side"]
+          status?: Database["public"]["Enums"]["txn_status"]
+          txn_date?: string | null
+          upload_version_id?: string | null
+        }
+        Update: {
+          amount?: number | null
+          created_at?: string
+          currency?: string | null
+          dedupe_hash?: string
+          description?: string | null
+          entity?: string | null
+          id?: string
+          normalized_data?: Json | null
+          normalized_ref?: string | null
+          organization_id?: string
+          party?: string | null
+          raw_data?: Json | null
+          reference?: string | null
+          side?: Database["public"]["Enums"]["recon_side"]
+          status?: Database["public"]["Enums"]["txn_status"]
+          txn_date?: string | null
+          upload_version_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "transactions_upload_version_id_fkey"
+            columns: ["upload_version_id"]
+            isOneToOne: false
+            referencedRelation: "upload_versions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      upload_versions: {
+        Row: {
+          created_at: string
+          id: string
+          mapping: Json | null
+          organization_id: string
+          row_count: number
+          sheet_name: string | null
+          side: Database["public"]["Enums"]["recon_side"]
+          source_file: string
+          uploaded_by: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mapping?: Json | null
+          organization_id: string
+          row_count?: number
+          sheet_name?: string | null
+          side: Database["public"]["Enums"]["recon_side"]
+          source_file: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mapping?: Json | null
+          organization_id?: string
+          row_count?: number
+          sheet_name?: string | null
+          side?: Database["public"]["Enums"]["recon_side"]
+          source_file?: string
+          uploaded_by?: string | null
+        }
+        Relationships: []
       }
       uploaded_dataset_summaries: {
         Row: {
@@ -562,8 +956,22 @@ export type Database = {
     }
     Enums: {
       app_role: "owner" | "admin" | "member" | "viewer"
+      exception_category:
+        | "timing_difference"
+        | "permanent_difference"
+        | "acceptable_variance"
+        | "investigation_required"
       kyc_status: "unsubmitted" | "pending" | "verified" | "rejected"
+      match_status: "auto" | "review" | "accepted" | "rejected"
+      match_type: "one_to_one" | "one_to_many" | "many_to_one" | "many_to_many"
       platform_role: "super_admin"
+      recon_side: "A" | "B"
+      rule_type:
+        | "exact_match"
+        | "transformation_match"
+        | "tolerance_match"
+        | "aggregation_match"
+      txn_status: "open" | "matched" | "exception"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -692,8 +1100,24 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["owner", "admin", "member", "viewer"],
+      exception_category: [
+        "timing_difference",
+        "permanent_difference",
+        "acceptable_variance",
+        "investigation_required",
+      ],
       kyc_status: ["unsubmitted", "pending", "verified", "rejected"],
+      match_status: ["auto", "review", "accepted", "rejected"],
+      match_type: ["one_to_one", "one_to_many", "many_to_one", "many_to_many"],
       platform_role: ["super_admin"],
+      recon_side: ["A", "B"],
+      rule_type: [
+        "exact_match",
+        "transformation_match",
+        "tolerance_match",
+        "aggregation_match",
+      ],
+      txn_status: ["open", "matched", "exception"],
     },
   },
 } as const

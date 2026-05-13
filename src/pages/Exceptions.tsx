@@ -379,7 +379,23 @@ export default function Exceptions() {
         </div>
       </div>
       )}
+      <SuppressionRulesDialog open={rulesOpen} onOpenChange={setRulesOpen} />
     </div>
+  );
+}
+
+function CatPill({ label, count, active, onClick }: { label: string; count: number; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "px-2 py-1 text-[10.5px] rounded font-medium uppercase tracking-wider inline-flex items-center gap-1.5",
+        active ? "bg-ai/10 text-ai" : "text-muted-foreground hover:bg-surface-2",
+      )}
+    >
+      {label}
+      <span className={cn("font-mono tabular text-[10px]", active ? "text-ai" : "text-muted-foreground/70")}>{count}</span>
+    </button>
   );
 }
 

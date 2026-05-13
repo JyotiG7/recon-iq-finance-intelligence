@@ -10,7 +10,7 @@ interface ThemeState {
 export const useTheme = create<ThemeState>()(
   persist(
     (set) => ({
-      theme: "dark",
+      theme: "light",
       toggle: () => set((s) => ({ theme: s.theme === "dark" ? "light" : "dark" })),
       set: (theme) => set({ theme }),
     }),

@@ -465,7 +465,7 @@ export default function Landing() {
             <Link to="/features" className="hover:text-foreground">Features</Link>
             <Link to="/auth" className="hover:text-foreground">Sign in</Link>
             <button type="button" onClick={openDemo} className="hover:text-foreground">Book demo</button>
-            <a href="/sitemap.xml" className="hover:text-foreground">Sitemap</a>
+            <Link to="/sitemap" className="hover:text-foreground">Sitemap</Link>
           </div>
         </div>
       </footer>

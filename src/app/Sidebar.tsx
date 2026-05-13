@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown } from "lucide-react";
+import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
 import { useAuth } from "@/app/AuthProvider";
@@ -22,6 +22,7 @@ const ITEMS: Item[] = [
   { to: "/workspace?tab=matching", label: "Matching Dashboard", icon: GitMerge, group: "Workspace", badge: "AI" },
   { to: "/workspace?tab=exceptions", label: "Exceptions & Review", icon: AlertTriangle, group: "Workspace" },
   { to: "/dashboard", label: "Close Overview", icon: LayoutDashboard, group: "More" },
+  { to: "/rules", label: "Rule Engine", icon: SlidersHorizontal, group: "More", badge: "AI" },
   { to: "/audit", label: "Audit Trail", icon: ShieldCheck, group: "More", requires: "view_audit" },
   { to: "/team", label: "Team", icon: Users, group: "More" },
   { to: "/copilot", label: "AI Copilot", icon: Bot, group: "More", badge: "AI" },

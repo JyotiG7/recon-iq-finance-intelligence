@@ -30,6 +30,7 @@ import WhatsChanged from "./pages/WhatsChanged";
 import RiskHeatmap from "./pages/RiskHeatmap";
 import Workspace from "./pages/Workspace";
 import SuperAdmin from "./pages/SuperAdmin";
+import RuleEngine from "./pages/RuleEngine";
 
 const queryClient = new QueryClient();
 
@@ -62,6 +63,7 @@ const App = () => (
                 <Route path="/engine/:id" element={<ReconciliationEngine />} />
                 <Route path="/exceptions" element={<Exceptions />} />
                 <Route path="/upload" element={<UploadCenter />} />
+                <Route path="/rules" element={<RuleEngine />} />
                 <Route path="/audit" element={<AuditTrail />} />
                 <Route path="/team" element={<TeamPage />} />
                 <Route path="/settings" element={<SettingsPage />} />

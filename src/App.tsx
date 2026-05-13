@@ -28,6 +28,7 @@ import Copilot from "./pages/Copilot";
 import AiLearning from "./pages/AiLearning";
 import WhatsChanged from "./pages/WhatsChanged";
 import RiskHeatmap from "./pages/RiskHeatmap";
+import Workspace from "./pages/Workspace";
 
 const queryClient = new QueryClient();
 
@@ -47,7 +48,9 @@ const App = () => (
               <Route path="/onboarding/verify-email" element={<RequireAuth><VerifyEmail /></RequireAuth>} />
               <Route path="/onboarding/kyc" element={<RequireAuth><KycForm /></RequireAuth>} />
               <Route element={<RequireAuth><AppShell /></RequireAuth>}>
-                <Route path="/app" element={<Dashboard />} />
+                <Route path="/app" element={<Navigate to="/workspace" replace />} />
+                <Route path="/workspace" element={<Workspace />} />
+                <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/features" element={<Features />} />
                 <Route path="/copilot" element={<Copilot />} />
                 <Route path="/ai-learning" element={<AiLearning />} />

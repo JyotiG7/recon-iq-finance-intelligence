@@ -116,6 +116,8 @@ const GROUPS: Group[] = [
       },
     ],
   },
+  {
+    eyebrow: "Reconciliation",
     title: "From raw ledgers to a verified close",
     blurb: "An AI pipeline that ingests, matches, and resolves — with auditable reasoning behind every decision.",
     items: [

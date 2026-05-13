@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { AlertTriangle, Sparkles, Check, X, MessageSquare, Paperclip, Filter, Search, ChevronRight, Clock, Bot, Send, FileText } from "lucide-react";
+import { AlertTriangle, Sparkles, Check, X, MessageSquare, Paperclip, Filter, Search, ChevronRight, Clock, Bot, Send, FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ExceptionStatusBadge, PriorityBadge } from "@/components/shared/StatusBadges";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useExceptionRules } from "@/lib/stores/exceptionRules";
 import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,11 @@ import { RootCausePanel } from "@/components/ai/RootCausePanel";
 import { ExceptionGraphView } from "@/components/exceptions/ExceptionGraphView";
 import { Network, List as ListIcon, X as XIcon } from "lucide-react";
 import { useSearchParams, Link } from "react-router-dom";
+import { applyClassification, CATEGORY_META, CATEGORY_ORDER, type ExceptionCategory, type EnrichedException } from "@/lib/exceptions/classify";
+import { CategoryBadge } from "@/components/exceptions/CategoryBadge";
+import { ImpactSplit } from "@/components/exceptions/ImpactSplit";
+import { SuppressionRulesDialog } from "@/components/exceptions/SuppressionRulesDialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
   timing: "Timing difference",

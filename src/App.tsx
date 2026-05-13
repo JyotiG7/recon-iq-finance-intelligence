@@ -29,6 +29,7 @@ import AiLearning from "./pages/AiLearning";
 import WhatsChanged from "./pages/WhatsChanged";
 import RiskHeatmap from "./pages/RiskHeatmap";
 import Workspace from "./pages/Workspace";
+import SuperAdmin from "./pages/SuperAdmin";
 
 const queryClient = new QueryClient();
 
@@ -65,7 +66,7 @@ const App = () => (
                 <Route path="/team" element={<TeamPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/coming-soon" element={<ComingSoon />} />
-                <Route path="/admin" element={<Navigate to="/app" replace />} />
+                <Route path="/admin" element={<SuperAdmin />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

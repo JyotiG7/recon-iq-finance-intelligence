@@ -22,6 +22,33 @@ export interface ExecInput {
   entitySim: number;
 }
 
+export interface TraceSignal {
+  label: string;
+  detail: string;
+  score: number; // 0-100
+  weight: number; // 0-1
+  contribution: number; // 0-100
+}
+
+export interface MatchTrace {
+  rulePriority: RulePriority | null;
+  ruleScope: MatchRule["scope"] | null;
+  ruleScopeTarget?: string;
+  threshold: number; // 0-100 acceptance threshold for this rule type
+  weights: { ref: number; amt: number; date: number; ent: number };
+  transformations: {
+    op: string;
+    aRaw: string;
+    aOut: string;
+    bRaw: string;
+    bOut: string;
+  }[];
+  signals: TraceSignal[];
+  gates: { label: string; passed: boolean; detail: string }[];
+  candidatesEvaluated: number;
+  competingCandidates: { bId: string; bRef: string; composite: number }[];
+}
+
 export interface ExecResult {
   a: Transaction;
   b: Transaction | null;
@@ -36,6 +63,7 @@ export interface ExecResult {
     entity: number;
   };
   reason: string;
+  trace: MatchTrace;
 }
 
 export interface ExecSummary {
@@ -141,6 +169,94 @@ export interface RunOptions {
   entityOf?: (tx: Transaction) => string | undefined;
 }
 
+function buildTrace(
+  rule: MatchRule,
+  a: Transaction,
+  b: Transaction,
+  scores: { reference: number; amount: number; date: number; entity: number; composite: number },
+  candidatesEvaluated: number,
+  competing: { bId: string; bRef: string; composite: number }[],
+): MatchTrace {
+  const w = WEIGHTS[rule.type];
+  const transformations: MatchTrace["transformations"] = [];
+  const logic = rule.conditions.referenceLogic;
+  if (logic) {
+    const aRaw = a.reference || a.normalizedRef || "";
+    const bRaw = b.reference || b.normalizedRef || "";
+    transformations.push({
+      op: logic,
+      aRaw,
+      aOut: transformRef(aRaw, logic),
+      bRaw,
+      bOut: transformRef(bRaw, logic),
+    });
+  }
+  const tol = rule.conditions.amountTolerance ?? 0;
+  const win = rule.conditions.dateWindowDays ?? 0;
+  const dayDiff = Math.abs(Date.parse(a.date) - Date.parse(b.date)) / 86400000;
+  const amtDiff = Math.abs(a.amount - b.amount);
+  const gates: MatchTrace["gates"] = [
+    {
+      label: "Amount tolerance",
+      passed: rule.type === "exact" ? amtDiff === 0 : amtDiff <= Math.max(tol, 0.01),
+      detail: `Δ $${amtDiff.toFixed(2)} ≤ $${tol.toFixed(2)}`,
+    },
+    {
+      label: "Date window",
+      passed: win === 0 || dayDiff <= win,
+      detail: win > 0 ? `${dayDiff.toFixed(1)}d ≤ ${win}d` : "no constraint",
+    },
+    {
+      label: "Scope",
+      passed: true,
+      detail: rule.scope === "global" ? "global" : `${rule.scope}: ${rule.scopeTarget ?? "—"}`,
+    },
+  ];
+  const signals: TraceSignal[] = [
+    {
+      label: "Reference similarity",
+      detail: logic ? `transformed via ${logic}` : "raw compare",
+      score: Math.round(scores.reference * 100),
+      weight: w.ref,
+      contribution: Math.round(scores.reference * w.ref * 100),
+    },
+    {
+      label: "Amount closeness",
+      detail: `Δ $${amtDiff.toFixed(2)}`,
+      score: Math.round(scores.amount * 100),
+      weight: w.amt,
+      contribution: Math.round(scores.amount * w.amt * 100),
+    },
+    {
+      label: "Date proximity",
+      detail: `${dayDiff.toFixed(1)}d apart`,
+      score: Math.round(scores.date * 100),
+      weight: w.date,
+      contribution: Math.round(scores.date * w.date * 100),
+    },
+    {
+      label: "Entity match",
+      detail: scores.entity === 1 ? "same entity" : "different entity",
+      score: Math.round(scores.entity * 100),
+      weight: w.ent,
+      contribution: Math.round(scores.entity * w.ent * 100),
+    },
+  ];
+  return {
+    rulePriority: rule.priority,
+    ruleScope: rule.scope,
+    ruleScopeTarget: rule.scopeTarget,
+    threshold: Math.round(ACCEPT_THRESHOLD[rule.type] * 100),
+    weights: w,
+    transformations,
+    signals,
+    gates,
+    candidatesEvaluated,
+    competingCandidates: competing.sort((x, y) => y.composite - x.composite).slice(0, 5),
+  };
+}
+
+
 export function runRuleEngine(
   rules: MatchRule[],
   sourceA: Transaction[],
@@ -157,24 +273,32 @@ export function runRuleEngine(
 
   for (const a of sourceA) {
     let chosen: ExecResult | null = null;
+    let lastTrace: MatchTrace | null = null;
+    let totalEvaluated = 0;
+    const allCompeting: { bId: string; bRef: string; composite: number }[] = [];
 
     for (const rule of ordered) {
       if (!inScope(rule, a, opts.entityOf?.(a))) continue;
 
       let bestB: { b: Transaction; scores: ReturnType<typeof scorePair> } | null = null;
+      const competing: { bId: string; bRef: string; composite: number }[] = [];
 
       for (const b of sourceB) {
         if (usedB.has(b.id)) continue;
         if (!inScope(rule, b, opts.entityOf?.(b))) continue;
         if (!passesGates(rule, a, b)) continue;
 
+        totalEvaluated += 1;
         const s = scorePair(rule, a, b, opts.entityOf?.(a), opts.entityOf?.(b));
+        competing.push({ bId: b.id, bRef: b.reference, composite: Math.round(s.composite * 100) });
         if (s.composite < ACCEPT_THRESHOLD[rule.type]) continue;
         if (!bestB || s.composite > bestB.scores.composite) bestB = { b, scores: s };
       }
+      allCompeting.push(...competing);
 
       if (bestB) {
         const conf = Math.round(bestB.scores.composite * 100);
+        const trace = buildTrace(rule, a, bestB.b, bestB.scores, totalEvaluated, competing);
         chosen = {
           a,
           b: bestB.b,
@@ -193,9 +317,23 @@ export function runRuleEngine(
             `ref ${(bestB.scores.reference * 100).toFixed(0)}% · ` +
             `amt ${(bestB.scores.amount * 100).toFixed(0)}% · ` +
             `date ${(bestB.scores.date * 100).toFixed(0)}%`,
+          trace,
         };
         usedB.add(bestB.b.id);
         break; // higher-priority rule wins; stop scanning
+      } else {
+        lastTrace = {
+          rulePriority: rule.priority,
+          ruleScope: rule.scope,
+          ruleScopeTarget: rule.scopeTarget,
+          threshold: Math.round(ACCEPT_THRESHOLD[rule.type] * 100),
+          weights: WEIGHTS[rule.type],
+          transformations: [],
+          signals: [],
+          gates: [],
+          candidatesEvaluated: totalEvaluated,
+          competingCandidates: competing.sort((x, y) => y.composite - x.composite).slice(0, 5),
+        };
       }
     }
 
@@ -209,6 +347,17 @@ export function runRuleEngine(
         confidence: 0,
         scores: { reference: 0, amount: 0, date: 0, entity: 0 },
         reason: "No rule produced a candidate above acceptance threshold.",
+        trace: lastTrace ?? {
+          rulePriority: null,
+          ruleScope: null,
+          threshold: 0,
+          weights: { ref: 0, amt: 0, date: 0, ent: 0 },
+          transformations: [],
+          signals: [],
+          gates: [],
+          candidatesEvaluated: totalEvaluated,
+          competingCandidates: allCompeting.sort((x, y) => y.composite - x.composite).slice(0, 5),
+        },
       };
     }
     results.push(chosen);

@@ -26,6 +26,9 @@ import { LearningDialog } from "@/components/recon/LearningDialog";
 import { useMatchingFilters } from "@/lib/stores/matchingFilters";
 import { useLearning } from "@/lib/stores/learning";
 import { buildInsight } from "@/lib/recon/learning";
+import { ApprovalChip } from "@/components/recon/ApprovalChip";
+import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
+import { useApprovals } from "@/lib/stores/approvals";
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {
@@ -281,7 +284,10 @@ export default function ReconciliationEngine() {
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
                       <MatchFactors match={m} size="xs" className="mt-2" />
-                      <LearnedBadge insight={buildInsight(m, learnPatterns, learnLog)} className="mt-1.5" />
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        <LearnedBadge insight={buildInsight(m, learnPatterns, learnLog)} />
+                        <RowApprovalChip matchId={m.id} />
+                      </div>
                     </td>
                     <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px] align-top", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
                       {m.variance === 0 ? "—" : fmtCurrency(m.variance)}

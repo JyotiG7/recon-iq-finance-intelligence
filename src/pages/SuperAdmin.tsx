@@ -264,6 +264,81 @@ export default function SuperAdmin() {
               </table>
             </div>
           </TabsContent>
+
+          <TabsContent value="e2e" className="m-0 p-4 space-y-4">
+            <div className="rounded-lg border border-border bg-surface-2/40 p-4">
+              <div className="flex items-start justify-between gap-3 flex-wrap">
+                <div className="min-w-0">
+                  <div className="font-medium flex items-center gap-2">
+                    <FlaskConical className="size-4 text-ai" /> Edge function E2E pipeline
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-xl">
+                    Runs the full backend pipeline against your active organization with a per-run namespace,
+                    then cleans up. Requires your org to be KYC verified. Safe to re-run.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {lastRunAt && <span className="text-[11px] text-muted-foreground">Last run · {fmtDateTime(lastRunAt)}</span>}
+                  <Button size="sm" onClick={runE2E} disabled={running} className="gap-2 gradient-ai text-white border-0">
+                    {running ? <RefreshCw className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
+                    {running ? "Running…" : "Run tests"}
+                  </Button>
+                </div>
+              </div>
+
+              {runError && (
+                <div className="mt-3 text-xs rounded-md border border-destructive/30 bg-destructive/10 text-destructive px-3 py-2">
+                  {runError}
+                </div>
+              )}
+
+              {result && (
+                <div className="mt-4 grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <SummaryCell label="Total" value={String(result.summary.total)} />
+                  <SummaryCell label="Passed" value={String(result.summary.passed)} tone="text-success" />
+                  <SummaryCell label="Failed" value={String(result.summary.failed)} tone={result.summary.failed > 0 ? "text-destructive" : undefined} />
+                  <SummaryCell label="Duration" value={`${(result.summary.durationMs / 1000).toFixed(1)}s`} />
+                </div>
+              )}
+              {result && (
+                <div className="mt-2 text-[11px] text-muted-foreground font-mono">namespace · {result.summary.namespace}</div>
+              )}
+            </div>
+
+            {result && (
+              <div className="overflow-x-auto rounded-lg border border-border">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/30 text-[11px] uppercase tracking-wider text-muted-foreground">
+                    <tr><Th>Step</Th><Th>Status</Th><Th>Duration</Th><Th>Detail</Th></tr>
+                  </thead>
+                  <tbody>
+                    {result.steps.map((s, i) => (
+                      <tr key={i} className="border-t border-border hover:bg-muted/20">
+                        <Td className="font-medium">{s.name}</Td>
+                        <Td>
+                          {s.status === "pass" ? (
+                            <span className="inline-flex items-center gap-1.5 text-success text-xs font-medium"><CheckCircle2 className="size-3.5" /> Pass</span>
+                          ) : s.status === "fail" ? (
+                            <span className="inline-flex items-center gap-1.5 text-destructive text-xs font-medium"><XCircle className="size-3.5" /> Fail</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-muted-foreground text-xs font-medium"><Clock className="size-3.5" /> Skip</span>
+                          )}
+                        </Td>
+                        <Td className="text-muted-foreground tabular-nums">{s.durationMs} ms</Td>
+                        <Td className="text-muted-foreground text-xs max-w-[480px] truncate" title={s.message}>{s.message ?? "—"}</Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {!result && !running && !runError && (
+              <div className="text-xs text-muted-foreground px-1">
+                No runs yet. Click <span className="font-medium text-foreground">Run tests</span> to execute the full ingest → reconcile → explain → approve → dashboard pipeline.
+              </div>
+            )}
+          </TabsContent>
         </Tabs>
       </div>
     </div>

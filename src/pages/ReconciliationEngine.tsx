@@ -26,6 +26,9 @@ import { LearningDialog } from "@/components/recon/LearningDialog";
 import { useMatchingFilters } from "@/lib/stores/matchingFilters";
 import { useLearning } from "@/lib/stores/learning";
 import { buildInsight } from "@/lib/recon/learning";
+import { ApprovalChip } from "@/components/recon/ApprovalChip";
+import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
+import { useApprovals } from "@/lib/stores/approvals";
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {
@@ -281,7 +284,10 @@ export default function ReconciliationEngine() {
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
                       <MatchFactors match={m} size="xs" className="mt-2" />
-                      <LearnedBadge insight={buildInsight(m, learnPatterns, learnLog)} className="mt-1.5" />
+                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                        <LearnedBadge insight={buildInsight(m, learnPatterns, learnLog)} />
+                        <RowApprovalChip matchId={m.id} />
+                      </div>
                     </td>
                     <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px] align-top", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
                       {m.variance === 0 ? "—" : fmtCurrency(m.variance)}
@@ -376,13 +382,13 @@ export default function ReconciliationEngine() {
                     ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 pt-2">
-                  <Button className="flex-1 gap-2" disabled={!allowed} onClick={() => { accept(selected); setSelected(null); }}>
-                    <Check className="size-3.5" />Accept match
-                  </Button>
-                  <Button variant="outline" className="flex-1 gap-2" disabled={!allowed} onClick={() => { reject(selected); setSelected(null); }}>
-                    Send to exceptions <ChevronRight className="size-3.5" />
-                  </Button>
+
+                {/* Approval workflow */}
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                    Approval workflow
+                  </div>
+                  <ApprovalPanel match={selected} />
                 </div>
               </div>
             </>
@@ -391,6 +397,12 @@ export default function ReconciliationEngine() {
       </Sheet>
     </div>
   );
+}
+
+function RowApprovalChip({ matchId }: { matchId: string }) {
+  const status = useApprovals((s) => s.records[matchId]?.status);
+  if (!status || status === "pending") return null;
+  return <ApprovalChip status={status} />;
 }
 
 function RefChip({ t }: { t: Transaction }) {

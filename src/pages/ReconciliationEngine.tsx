@@ -94,11 +94,36 @@ export default function ReconciliationEngine() {
     }
   };
 
-  const filtered = matches.filter((m) =>
-    !search ||
-    m.aSide.some((t) => t.reference.toLowerCase().includes(search.toLowerCase())) ||
-    m.bSide.some((t) => t.reference.toLowerCase().includes(search.toLowerCase())),
-  );
+  const { confidence: confFilter, minAmount, maxAmount, vendor } = useMatchingFilters();
+  const filtered = matches.filter((m) => {
+    if (search) {
+      const s = search.toLowerCase();
+      const hit =
+        m.aSide.some((t) => t.reference.toLowerCase().includes(s)) ||
+        m.bSide.some((t) => t.reference.toLowerCase().includes(s));
+      if (!hit) return false;
+    }
+    if (confFilter !== "all") {
+      const tier = m.confidence >= 85 ? "auto" : m.confidence >= 60 ? "review" : "manual";
+      if (tier !== confFilter) return false;
+    }
+    if (minAmount != null || maxAmount != null) {
+      const amt = Math.max(
+        m.aSide.reduce((s, t) => s + t.amount, 0),
+        m.bSide.reduce((s, t) => s + t.amount, 0),
+      );
+      if (minAmount != null && amt < minAmount) return false;
+      if (maxAmount != null && amt > maxAmount) return false;
+    }
+    if (vendor) {
+      const v = vendor.toLowerCase();
+      const hit =
+        m.aSide.some((t) => t.party.toLowerCase().includes(v)) ||
+        m.bSide.some((t) => t.party.toLowerCase().includes(v));
+      if (!hit) return false;
+    }
+    return true;
+  });
 
   const recon = reconciliations[0];
 

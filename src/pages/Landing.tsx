@@ -262,6 +262,9 @@ export default function Landing() {
               { icon: GraduationCap, tag: "Live", title: "AI Learning", body: "Watch the engine improve with every override and confirm — accuracy chart, signals timeline, category mix.", to: "/ai-learning" },
               { icon: FileDown, tag: "Live", title: "Board Pack Export", body: "One-click branded PDF — KPIs, heatmap, what-changed, and an AI executive summary. CFO-ready.", to: "/app" },
               { icon: PlayCircle, tag: "Live", title: "Playback Theater", body: "Cinematic recon timeline — scrub matches, exceptions, and approvals exactly as they happened.", to: "/reconciliations" },
+              { icon: Settings2, tag: "Live", title: "Rule Engine", body: "Author exact, fuzzy, and transformation rules with priority order, versioning, and per-rule telemetry.", to: "/rules" },
+              { icon: FlaskConical, tag: "Live", title: "Rule Simulation", body: "Dry-run any rule on historical data — preview matches, accuracy, and reconciliation impact before deploying.", to: "/rules" },
+              { icon: HeartPulse, tag: "Live", title: "Rule Health", body: "Per-rule scores from success rate, overrides, confidence, and usage — flags inefficient or at-risk rules automatically.", to: "/rules" },
             ].map((c) => (
               <Link
                 key={c.title}

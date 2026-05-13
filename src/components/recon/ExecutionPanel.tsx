@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useMatchRules } from "@/lib/stores/matchRules";
 import { useRuleTelemetry } from "@/lib/stores/ruleTelemetry";
 import { sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
-import { runRuleEngine, confidenceBand, type ExecSummary } from "@/lib/recon/ruleEngine";
+import { runRuleEngine, confidenceBand, type ExecResult, type ExecSummary } from "@/lib/recon/ruleEngine";
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 

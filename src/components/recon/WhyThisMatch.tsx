@@ -153,7 +153,20 @@ export function WhyThisMatch({ match }: { match: MatchRow }) {
         )}
       </Section>
 
-      {history && (
+      {insight.message && (
+        <Section icon={Brain} title="Learned from past matches" defaultOpen>
+          <div className="text-[12px] text-foreground/80 mt-1">{insight.message}</div>
+          {(insight.accepted > 0 || insight.repeatCount > 0) && (
+            <div className="text-[11px] text-muted-foreground mt-1.5 flex gap-3">
+              {insight.accepted > 0 && <span>Vendor accepts: <span className="font-mono text-success">{insight.accepted}</span></span>}
+              {insight.repeatCount > 0 && <span>Pattern repeats: <span className="font-mono text-ai">{insight.repeatCount}</span></span>}
+              {insight.transformLearned && <span className="text-ai">✓ Transformation learned</span>}
+            </div>
+          )}
+        </Section>
+      )}
+
+      {history && !insight.message && (
         <Section icon={History} title="Historical pattern" defaultOpen>
           <div className="text-[12px] text-foreground/80 mt-1">{history}</div>
         </Section>

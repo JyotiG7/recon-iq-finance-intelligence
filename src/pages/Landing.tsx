@@ -48,8 +48,14 @@ export default function Landing() {
             <a href="#enterprise" className="hover:text-foreground">Enterprise</a>
           </nav>
           <div className="flex items-center gap-2">
-            <Button asChild variant="ghost" size="sm"><Link to="/auth">Sign in</Link></Button>
-            <Button size="sm" onClick={openDemo} className="gradient-ai text-white border-0">Book demo</Button>
+            {session ? (
+              <Button asChild size="sm" className="gradient-ai text-white border-0"><Link to={appDest}>Go to app</Link></Button>
+            ) : (
+              <>
+                <Button asChild variant="ghost" size="sm"><Link to="/auth">Sign in</Link></Button>
+                <Button size="sm" onClick={openDemo} className="gradient-ai text-white border-0">Book demo</Button>
+              </>
+            )}
           </div>
         </div>
       </header>

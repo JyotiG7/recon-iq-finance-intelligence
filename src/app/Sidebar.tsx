@@ -1,8 +1,9 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame } from "lucide-react";
+import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
+import { useAuth } from "@/app/AuthProvider";
 import reconiqMark from "@/assets/reconiq-mark.png";
 import reconiqLogo from "@/assets/reconiq-logo-full.png";
 

@@ -94,10 +94,28 @@ const GROUPS: Group[] = [
           ],
         },
       },
+      {
+        slug: "unified-workspace",
+        icon: LayoutGrid, title: "Unified Workspace", to: "/workspace", status: "live",
+        desc: "Upload, matching, and exceptions in a single tabbed surface — with a live KPI bar and quick filters that follow you across tabs.",
+        highlights: ["Tabbed flow", "Live KPI bar", "Quick filters"],
+        detail: {
+          tagline: "One screen for the entire close loop — upload, match, and resolve without context-switching.",
+          screenshots: [{ src: imgDashboard, caption: "Workspace tabs unify Upload, Matching, and Exceptions with a shared KPI bar." }],
+          workflow: [
+            { title: "Open Workspace", body: "Land on /workspace — Matching is the default tab with live KPIs at the top." },
+            { title: "Switch surfaces", body: "Hop between Upload, Matching, and Exceptions without losing filter state." },
+            { title: "Act on the KPI", body: "Click the Exceptions KPI to jump straight into the prioritized inbox." },
+          ],
+          routes: [
+            { path: "/workspace", label: "Open Workspace" },
+            { path: "/workspace?tab=upload", label: "Upload tab" },
+            { path: "/workspace?tab=exceptions", label: "Exceptions tab" },
+          ],
+        },
+      },
     ],
   },
-  {
-    eyebrow: "Reconciliation",
     title: "From raw ledgers to a verified close",
     blurb: "An AI pipeline that ingests, matches, and resolves — with auditable reasoning behind every decision.",
     items: [

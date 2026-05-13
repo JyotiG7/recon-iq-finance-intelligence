@@ -34,15 +34,20 @@ const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
 
 export default function Exceptions() {
   const items = useExceptions((s) => s.items);
+  const overrides = useExceptions((s) => s.manualCategoryOverrides);
+  const setCategoryOverride = useExceptions((s) => s.setCategoryOverride);
   const approveLevel = useExceptions((s) => s.approveLevel);
   const addComment = useExceptions((s) => s.addComment);
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
   const canApprove = can(role, "approve_exception");
+  const { policyTolerance, rules } = useExceptionRules();
 
   const [view, setView] = useState<"list" | "graph">("list");
-  const [filter, setFilter] = useState<"all" | "open" | "mine">("all");
+  const [impactView, setImpactView] = useState<"impact" | "non_impact" | "both">("impact");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | ExceptionCategory>("all");
   const [q, setQ] = useState("");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const drillEntity = searchParams.get("entity") || "";
   const drillRootCause = searchParams.get("rootCause") || "";
@@ -57,8 +62,14 @@ export default function Exceptions() {
     setSearchParams(next, { replace: true });
   };
 
-  const filtered = useMemo(() => items
-    .filter((e) => filter === "all" ? true : filter === "open" ? e.status !== "resolved" : e.assignee.includes(meta.initials.charAt(0)))
+  const enriched: EnrichedException[] = useMemo(
+    () => applyClassification(items, rules, policyTolerance, overrides),
+    [items, rules, policyTolerance, overrides],
+  );
+
+  const filtered = useMemo(() => enriched
+    .filter((e) => impactView === "both" ? true : impactView === "impact" ? e.classification.isImpact : !e.classification.isImpact)
+    .filter((e) => categoryFilter === "all" ? true : e.classification.category === categoryFilter)
     .filter((e) => !drillEntity || e.entity === drillEntity)
     .filter((e) => !drillRootCause || e.rootCause === drillRootCause)
     .filter((e) => !drillPriority || e.priority === drillPriority)
@@ -66,10 +77,16 @@ export default function Exceptions() {
     .sort((a, b) => {
       const score = (e: ExceptionItem) => (e.priority === "critical" ? 4 : e.priority === "high" ? 3 : e.priority === "medium" ? 2 : 1) * 100 + e.ageDays;
       return score(b) - score(a);
-    }), [items, filter, q, meta, drillEntity, drillRootCause, drillPriority]);
+    }), [enriched, impactView, categoryFilter, q, drillEntity, drillRootCause, drillPriority]);
 
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0];
+
+  const categoryCounts = useMemo(() => {
+    const m: Record<string, number> = { all: enriched.length };
+    for (const c of CATEGORY_ORDER) m[c] = enriched.filter((e) => e.classification.category === c).length;
+    return m;
+  }, [enriched]);
 
   const [draft, setDraft] = useState("");
   const submitComment = () => {

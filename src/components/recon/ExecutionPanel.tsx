@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useMatchRules } from "@/lib/stores/matchRules";
+import { useRuleTelemetry } from "@/lib/stores/ruleTelemetry";
 import { sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
 import { runRuleEngine, confidenceBand, type ExecSummary } from "@/lib/recon/ruleEngine";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ const BAND_TONE: Record<string, string> = {
 
 export function ExecutionPanel() {
   const rules = useMatchRules((s) => s.rules);
+  const recordBatch = useRuleTelemetry((s) => s.recordBatch);
   const [summary, setSummary] = useState<ExecSummary | null>(null);
   const [running, setRunning] = useState(false);
 
@@ -30,6 +32,11 @@ export function ExecutionPanel() {
     // Small async hop so UI can show running state
     await new Promise((r) => setTimeout(r, 250));
     const out = runRuleEngine(rules, sampleTransactionsA, sampleTransactionsB);
+    recordBatch(
+      out.results
+        .filter((r) => r.ruleId)
+        .map((r) => ({ ruleId: r.ruleId!, confidence: r.confidence })),
+    );
     setSummary(out);
     setRunning(false);
     toast({

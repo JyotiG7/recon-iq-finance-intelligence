@@ -216,33 +216,37 @@ export default function ReconciliationEngine() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((m, i) => (
+                {filtered.map((m, i) => {
+                  const trust = trustFromConfidence(m.confidence);
+                  return (
                   <motion.tr key={m.id}
                     initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i * 0.02, 0.4) }}
                     className={cn("border-b border-border last:border-0 hover:bg-surface-2/60 transition-colors",
+                      trust.stripCls,
                       m.status === "accepted" && "bg-success/5",
                       m.status === "rejected" && "bg-danger/5 opacity-60")}>
-                    <td className="px-4 py-3"><MatchTypeBadge type={m.type} /></td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top"><MatchTypeBadge type={m.type} /></td>
+                    <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap gap-1">
                         {m.aSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.aSide.reduce((a, t) => a + t.amount, 0))}</div>
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap gap-1">
                         {m.bSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
                       <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
+                      <MatchFactors match={m} size="xs" className="mt-2" />
                     </td>
-                    <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px]", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
+                    <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px] align-top", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
                       {m.variance === 0 ? "—" : fmtCurrency(m.variance)}
                     </td>
-                    <td className="px-4 py-3"><ConfidenceBar value={m.confidence} /></td>
-                    <td className="px-4 py-3">
+                    <td className="px-4 py-3 align-top"><ConfidenceBar value={m.confidence} /></td>
+                    <td className="px-4 py-3 align-top">
                       <div className="flex items-center justify-end gap-1">
-                        <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px]" onClick={() => setSelected(m)}>
-                          <Sparkles className="size-3 text-ai" />Explain
+                        <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] gap-1" onClick={() => setSelected(m)}>
+                          <Sparkles className="size-3 text-ai" />Why?
                         </Button>
                         <Button size="sm" variant="ghost" className="h-7 px-2 text-[11px] text-success hover:text-success" disabled={!allowed} onClick={() => accept(m)}>
                           <Check className="size-3.5" />
@@ -253,7 +257,8 @@ export default function ReconciliationEngine() {
                       </div>
                     </td>
                   </motion.tr>
-                ))}
+                  );
+                })}
                 {filtered.length === 0 && (
                   <tr><td colSpan={6} className="px-4 py-10 text-center text-[13px] text-muted-foreground">No matches found.</td></tr>
                 )}

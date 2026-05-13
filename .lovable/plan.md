@@ -1,74 +1,104 @@
 ## Goal
 
-Make every AI match decision auditable and explainable in the Reconciliation Engine table and drawer, with consistent confidence color-coding (green/yellow/red), clear cardinality (1:1, 1:many, many:many), inline matching factors, and a richer "Why this match?" panel.
+Cut exception noise. Auto-classify each exception into one of four categories, let users define suppression rules (e.g. bank charges below a threshold), and split the workspace into "Impact on reconciliation" vs "Non-impact items" so reviewers can focus on what matters.
 
 ## Scope
 
-Frontend-only changes to the existing match UI. No data model or backend changes.
+Frontend-only. Classification + suppression are deterministic rules over existing mock `ExceptionItem` data, persisted client-side via Zustand (existing pattern). No DB / edge-function changes.
+
+## New concepts
+
+**Categories** — added as a derived field on each exception:
+
+```text
+timing            Timing difference        non-impact (auto-clears next period)
+permanent         Permanent difference     impact (must be booked)
+policy_accepted   Policy-accepted variance non-impact (within tolerance)
+investigation     Investigation required   impact (default)
+```
+
+**Auto-classification rules** (run pure-function over each `ExceptionItem`):
+
+```text
+rootCause === "timing"             → timing
+rootCause === "fx_revaluation"     → permanent
+abs(impact) <= policyTolerance and rootCause in
+  {amount_variance, reference_mismatch}  → policy_accepted
+matches a user suppression rule    → policy_accepted (and suppressed)
+otherwise                          → investigation
+```
+
+`policyTolerance` default = $50; user-editable in the new Rules dialog.
+
+**Suppression rules** (user-managed list, persisted via Zustand `persist`):
+
+```text
+{
+  id, name, enabled,
+  field:    "title" | "rootCause" | "impact" | "category",
+  op:       "contains" | "equals" | "lt" | "gt" | "lte" | "gte",
+  value:    string | number,
+  action:   "suppress" | "policy_accepted",
+}
+```
+
+Seed examples (off by default so users see them and can flip on):
+- "Bank charges < $50" → `title contains "bank charge" AND impact lt 50` → suppress
+- "FX rounding < $25" → `rootCause equals fx_revaluation AND impact lte 25` → policy_accepted
+
+## Files to add
+
+1. `src/lib/exceptions/classify.ts`
+   - `ExceptionCategory` union and `CATEGORY_META` (label, tone, isImpact, description).
+   - `classify(exception, rules, policyTolerance) → { category, isImpact, isSuppressed, matchedRule? }`.
+   - `applyClassification(items, rules, tolerance)` returns enriched array.
+
+2. `src/lib/stores/exceptionRules.ts`
+   - Zustand store with `persist`: `policyTolerance`, `rules[]`, `add/update/remove/toggle` actions, plus a `defaultRules` seed.
+
+3. `src/components/exceptions/CategoryBadge.tsx`
+   - Small pill with icon + tone matching `CATEGORY_META`. Used in list rows and detail header.
+
+4. `src/components/exceptions/ImpactSplit.tsx`
+   - Two-column summary at the top of the workspace: "Impact on reconciliation" (count + Σ impact) vs "Non-impact items" (count + Σ impact suppressed). Each side clickable to filter the list.
+
+5. `src/components/exceptions/SuppressionRulesDialog.tsx`
+   - Dialog (shadcn `Dialog`) listing existing rules with enable/disable switches, edit/delete, and an inline form to add a new rule (field/op/value/action). Shows live preview count: "N exceptions would be suppressed".
+   - Tolerance input ("Policy variance tolerance: $___") at the top.
 
 ## Files to change
 
-1. `src/components/shared/StatusBadges.tsx`
-   - Update `MatchTypeBadge` to expose user-friendly cardinality labels: `exact` → `1:1 Exact`, `fuzzy` → `1:1 Fuzzy`, `many_to_one` → `M:1`, `one_to_many` → `1:M`, `many_to_many` → `M:M`, `suggested` → `Suggested`.
-   - Add an optional `confidence` prop variant for "trust tone" (auto / review / manual).
+6. `src/pages/Exceptions.tsx`
+   - Read rules + tolerance from `useExceptionRules`; derive `enriched = applyClassification(items, rules, tolerance)` once with `useMemo`.
+   - Replace the existing 3-state filter (`all / open / mine`) with a category tab strip: `All · Investigation · Timing · Permanent · Policy-accepted` plus a `View: Impact only / Non-impact / Both` toggle (defaults to Impact only — that is the noise-reduction win).
+   - Render `<ImpactSplit />` above the list/detail grid.
+   - Add a new header action: `Suppression rules` button that opens `<SuppressionRulesDialog />`.
+   - In the list rows, show `<CategoryBadge />` next to `<PriorityBadge />`. Suppressed items render at 60% opacity with a "Suppressed by rule X" tooltip.
+   - In the detail header, show category + (if suppressed) a banner "Suppressed by rule '…' — Re-classify".
+   - Add a "Reclassify" inline action that lets the user override category for a single exception (stored in the store as `manualCategoryOverrides: Record<id, category>`).
 
-2. `src/components/shared/ConfidenceBar.tsx`
-   - Switch thresholds to traffic-light bands so it matches the new rules (≥85 green / auto, 60–84 yellow / review, <60 red / manual).
-   - Add a small text label ("Auto", "Review", "Manual") next to the % so the trust tier is readable without color alone (a11y).
+7. `src/lib/stores/exceptions.ts`
+   - Add `manualCategoryOverrides: Record<string, ExceptionCategory>` and `setCategoryOverride(id, category | null)`.
+   - Audit-log overrides (`category` action) so the existing audit trail captures noise decisions.
 
-3. New `src/components/recon/MatchFactors.tsx`
-   - Compact inline strip of factor chips for a `MatchRow`: Reference, Amount, Date, Party.
-   - Each chip shows a tone (success / warning / danger / muted) derived from `MatchRow.features` (reference similarity, amount delta/tolerance, date proximity in days, party/vendor match).
-   - Helper to compute factor signals from `m.aSide` / `m.bSide` using existing utilities in `src/lib/recon/similarity.ts` (`refSimilarity`, `amountCloseness`, `dateProximity`, `tokenJaccard`) — pure derivation, no new state.
-   - Each chip has a tooltip with the underlying value (e.g. "INV-2101 ↔ 2101 · 92% similar", "Δ $0 · within $1 tolerance", "Same day", "Globex Corp ↔ Globex").
+## Default behavior (out of the box)
 
-4. New `src/components/recon/WhyThisMatch.tsx`
-   - Expandable "Why this match?" panel used inside the explain drawer (replaces the current free-form Reasoning + Features blocks, kept as content).
-   - Sections:
-     - **Confidence verdict** — large %, tier label (Auto / Review / Manual), recommended action.
-     - **Matching factors** — same chip strip as inline, but expanded with progress bars and numeric values.
-     - **Rules triggered** — derived from `m.reasoning` plus rule labels (exact-ref, fuzzy-ref, amount-tolerance, date-window, party-token, sum-grouping).
-     - **Transformations applied** — derived from `t.reference` vs `t.normalizedRef` for each side ("Removed prefix INV-", "Stripped non-numeric chars"), plus regex/normalization summary when present.
-     - **Historical pattern** — only when `m.type === "fuzzy"` or `"suggested"`: a short "Seen N times before for {party}" line backed by mock data (read from `sampleMatches` count by party) so it renders without backend work.
-   - Each section uses shadcn `Collapsible` so power users can drill in without overwhelming the default view.
-
-5. `src/pages/ReconciliationEngine.tsx`
-   - Match table:
-     - Add a left tone strip on each `<tr>` (border-l-4) colored by confidence tier (green / yellow / red) so rows are scannable.
-     - Render the new `<MatchFactors />` strip under the Source A / Source B refs (one row, four chips, wraps on small screens).
-     - Replace the current `<MatchTypeBadge />` label with the new cardinality wording.
-     - Keep Accept / Reject / Explain actions; add a tier label next to the confidence bar.
-   - Explain drawer:
-     - Swap the current Reasoning + Feature contributions blocks for the new `<WhyThisMatch />` panel.
-     - Keep the existing Source A / Source B detail cards and Accept / Send to exceptions buttons.
-   - Summary chips stay; relabel "Exact" → "1:1 Exact" and "M:M / 1:M / M:1" → "Multi-leg" for consistency with the new badge wording.
-
-6. `src/index.css`
-   - Add three small utility classes for the row tone strip (`.confidence-strip-auto`, `.confidence-strip-review`, `.confidence-strip-manual`) using existing semantic tokens (`success`, `warning`, `danger`) so colors stay theme-aware in light/dark.
-
-## Trust tier rules (single source of truth)
-
-Add a tiny helper in `src/lib/recon/trust.ts`:
-
-```text
-confidence >= 85  →  tier "auto"    label "Auto-match"   tone success
-confidence >= 60  →  tier "review"  label "Needs review" tone warning
-confidence <  60  →  tier "manual"  label "Manual"       tone danger
-```
-
-`ConfidenceBar`, `WhyThisMatch`, the row tone strip, and the summary chips all consume this helper so thresholds never drift.
+- Tolerance: $50.
+- Rules seed: two sample rules, both **enabled** so the demo immediately shows the impact-vs-non-impact split working.
+- Default view: "Impact only" tab. A counter chip on "Non-impact" reveals what was hidden.
 
 ## Out of scope
 
-- No changes to `runMatch` scoring, RLS, edge functions, or persisted data.
-- No new database columns; "historical pattern" is derived from existing mock data only.
-- No changes to the Exceptions or Audit pages.
+- No backend / edge changes; rules live in client storage only for now.
+- No changes to the reconciliation engine or matching tabs.
+- No new exception severity levels — priority stays as-is.
+- No bulk-resolve flow (existing approve/resolve actions remain).
 
 ## QA checklist
 
-- Table rows show a green / yellow / red left strip matching the confidence tier.
-- Each row shows four factor chips with tooltips that reflect the underlying values.
-- Match type column reads `1:1 Exact`, `1:1 Fuzzy`, `1:M`, `M:1`, `M:M`, or `Suggested`.
-- Explain drawer opens a collapsible "Why this match?" panel with Confidence verdict, Matching factors, Rules triggered, Transformations applied, and (for fuzzy/suggested) Historical pattern.
-- Existing Accept / Reject / Send-to-exceptions flows still work and toast as before.
-- Layout remains usable at the current 939-px preview width and on mobile.
+- Each exception shows a category badge; counts in `<ImpactSplit />` add up to total exceptions.
+- Toggling a seed suppression rule moves items between Impact and Non-impact in real time.
+- Adding a custom rule (e.g. `title contains "rounding" AND impact lt 10`) updates counts and grays out matching rows.
+- Switching the view toggle to "Both" reveals suppressed rows; "Non-impact" shows only those.
+- Manually re-classifying an exception persists across reloads and is visible in audit.
+- Existing list/graph view, drill-down chips, comments, and approval flow continue to work.

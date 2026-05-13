@@ -1,11 +1,12 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
-import { AlertTriangle, Sparkles, Check, X, MessageSquare, Paperclip, Filter, Search, ChevronRight, Clock, Bot, Send, FileText } from "lucide-react";
+import { AlertTriangle, Sparkles, Check, X, MessageSquare, Paperclip, Filter, Search, ChevronRight, Clock, Bot, Send, FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ExceptionStatusBadge, PriorityBadge } from "@/components/shared/StatusBadges";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useExceptionRules } from "@/lib/stores/exceptionRules";
 import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -16,6 +17,11 @@ import { RootCausePanel } from "@/components/ai/RootCausePanel";
 import { ExceptionGraphView } from "@/components/exceptions/ExceptionGraphView";
 import { Network, List as ListIcon, X as XIcon } from "lucide-react";
 import { useSearchParams, Link } from "react-router-dom";
+import { applyClassification, CATEGORY_META, CATEGORY_ORDER, type ExceptionCategory, type EnrichedException } from "@/lib/exceptions/classify";
+import { CategoryBadge } from "@/components/exceptions/CategoryBadge";
+import { ImpactSplit } from "@/components/exceptions/ImpactSplit";
+import { SuppressionRulesDialog } from "@/components/exceptions/SuppressionRulesDialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
   timing: "Timing difference",
@@ -28,15 +34,20 @@ const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
 
 export default function Exceptions() {
   const items = useExceptions((s) => s.items);
+  const overrides = useExceptions((s) => s.manualCategoryOverrides);
+  const setCategoryOverride = useExceptions((s) => s.setCategoryOverride);
   const approveLevel = useExceptions((s) => s.approveLevel);
   const addComment = useExceptions((s) => s.addComment);
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
   const canApprove = can(role, "approve_exception");
+  const { policyTolerance, rules } = useExceptionRules();
 
   const [view, setView] = useState<"list" | "graph">("list");
-  const [filter, setFilter] = useState<"all" | "open" | "mine">("all");
+  const [impactView, setImpactView] = useState<"impact" | "non_impact" | "both">("impact");
+  const [categoryFilter, setCategoryFilter] = useState<"all" | ExceptionCategory>("all");
   const [q, setQ] = useState("");
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const drillEntity = searchParams.get("entity") || "";
   const drillRootCause = searchParams.get("rootCause") || "";
@@ -51,8 +62,14 @@ export default function Exceptions() {
     setSearchParams(next, { replace: true });
   };
 
-  const filtered = useMemo(() => items
-    .filter((e) => filter === "all" ? true : filter === "open" ? e.status !== "resolved" : e.assignee.includes(meta.initials.charAt(0)))
+  const enriched: EnrichedException[] = useMemo(
+    () => applyClassification(items, rules, policyTolerance, overrides),
+    [items, rules, policyTolerance, overrides],
+  );
+
+  const filtered = useMemo(() => enriched
+    .filter((e) => impactView === "both" ? true : impactView === "impact" ? e.classification.isImpact : !e.classification.isImpact)
+    .filter((e) => categoryFilter === "all" ? true : e.classification.category === categoryFilter)
     .filter((e) => !drillEntity || e.entity === drillEntity)
     .filter((e) => !drillRootCause || e.rootCause === drillRootCause)
     .filter((e) => !drillPriority || e.priority === drillPriority)
@@ -60,10 +77,16 @@ export default function Exceptions() {
     .sort((a, b) => {
       const score = (e: ExceptionItem) => (e.priority === "critical" ? 4 : e.priority === "high" ? 3 : e.priority === "medium" ? 2 : 1) * 100 + e.ageDays;
       return score(b) - score(a);
-    }), [items, filter, q, meta, drillEntity, drillRootCause, drillPriority]);
+    }), [enriched, impactView, categoryFilter, q, drillEntity, drillRootCause, drillPriority]);
 
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0];
+
+  const categoryCounts = useMemo(() => {
+    const m: Record<string, number> = { all: enriched.length };
+    for (const c of CATEGORY_ORDER) m[c] = enriched.filter((e) => e.classification.category === c).length;
+    return m;
+  }, [enriched]);
 
   const [draft, setDraft] = useState("");
   const submitComment = () => {
@@ -93,7 +116,9 @@ export default function Exceptions() {
                 <Network className="size-3" />Graph
               </button>
             </div>
-            <Button variant="outline" size="sm" className="gap-2"><Filter className="size-3.5" />Filter</Button>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setRulesOpen(true)}>
+              <ShieldCheck className="size-3.5" />Suppression rules
+            </Button>
             <Button size="sm" className="gap-2 gradient-ai text-white border-0 hover:opacity-90"><Sparkles className="size-3.5" />Auto-resolve eligible</Button>
           </>
         }
@@ -114,6 +139,8 @@ export default function Exceptions() {
           </button>
         </div>
       )}
+      <ImpactSplit items={enriched} view={impactView} onChangeView={setImpactView} />
+
       {view === "graph" ? <ExceptionGraphView /> : (
       <div className="grid grid-cols-12 gap-4 min-h-[640px]">
         {/* List */}
@@ -123,11 +150,16 @@ export default function Exceptions() {
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search exceptions…" className="pl-8 h-8" />
             </div>
-            <div className="flex gap-1">
-              {(["all", "open", "mine"] as const).map((f) => (
-                <button key={f} onClick={() => setFilter(f)}
-                  className={cn("px-2.5 py-1 text-[11px] rounded font-medium uppercase tracking-wider",
-                    filter === f ? "bg-ai/10 text-ai" : "text-muted-foreground hover:bg-surface-2")}>{f}</button>
+            <div className="flex flex-wrap gap-1">
+              <CatPill label="All" count={categoryCounts.all} active={categoryFilter === "all"} onClick={() => setCategoryFilter("all")} />
+              {CATEGORY_ORDER.map((c) => (
+                <CatPill
+                  key={c}
+                  label={CATEGORY_META[c].short}
+                  count={categoryCounts[c] ?? 0}
+                  active={categoryFilter === c}
+                  onClick={() => setCategoryFilter(c)}
+                />
               ))}
             </div>
           </div>
@@ -135,9 +167,15 @@ export default function Exceptions() {
             {filtered.map((e) => (
               <li key={e.id}>
                 <button onClick={() => setActiveId(e.id)}
-                  className={cn("w-full text-left p-3 hover:bg-surface-2 transition-colors", active?.id === e.id && "bg-surface-2 border-l-2 border-ai")}>
-                  <div className="flex items-center gap-2 mb-1">
+                  className={cn(
+                    "w-full text-left p-3 hover:bg-surface-2 transition-colors",
+                    active?.id === e.id && "bg-surface-2 border-l-2 border-ai",
+                    e.classification.isSuppressed && "opacity-60",
+                  )}
+                  title={e.classification.isSuppressed ? e.classification.reason : undefined}>
+                  <div className="flex items-center gap-1.5 mb-1 flex-wrap">
                     <PriorityBadge priority={e.priority} />
+                    <CategoryBadge category={e.classification.category} size="xs" />
                     <span className="text-[10px] font-mono text-muted-foreground">{e.id}</span>
                     <span className="ml-auto text-[10px] text-muted-foreground flex items-center gap-1"><Clock className="size-3" />{e.ageDays}d</span>
                   </div>
@@ -149,6 +187,11 @@ export default function Exceptions() {
                 </button>
               </li>
             ))}
+            {filtered.length === 0 && (
+              <li className="p-6 text-center text-[12px] text-muted-foreground">
+                No exceptions in this view. Try widening the filter or toggle "Non-impact".
+              </li>
+            )}
           </ul>
         </div>
 
@@ -159,15 +202,50 @@ export default function Exceptions() {
           ) : (
             <motion.div key={active.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col h-full">
               <div className="p-5 border-b border-border">
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <PriorityBadge priority={active.priority} />
                   <ExceptionStatusBadge status={active.status} />
+                  <CategoryBadge category={active.classification.category} />
                   <span className="text-[11px] font-mono text-muted-foreground">{active.id}</span>
                   <span className="text-[11px] text-muted-foreground">· {active.entity}</span>
                   <span className="ml-auto text-[11px] text-muted-foreground flex items-center gap-1"><AlertTriangle className="size-3" />{ROOT_CAUSE_LABEL[active.rootCause]}</span>
                 </div>
                 <h2 className="font-display text-xl font-semibold leading-tight">{active.title}</h2>
-                <div className="mt-2 grid grid-cols-3 gap-3 text-[12px]">
+                {active.classification.isSuppressed && (
+                  <div className="mt-2 rounded-md border border-success/30 bg-success/5 px-3 py-2 text-[12px] flex items-center gap-2">
+                    <ShieldCheck className="size-3.5 text-success" />
+                    <span className="text-success">{active.classification.reason}</span>
+                    <button
+                      onClick={() => setCategoryOverride(active.id, "investigation", { name: meta.label, role })}
+                      className="ml-auto text-[11px] underline text-foreground/80 hover:text-foreground"
+                    >
+                      Re-classify
+                    </button>
+                  </div>
+                )}
+                <div className="mt-3 flex items-center gap-2 text-[11px]">
+                  <span className="text-muted-foreground uppercase tracking-wider">Category</span>
+                  <Select
+                    value={overrides[active.id] ?? active.classification.category}
+                    onValueChange={(v) => setCategoryOverride(active.id, v as ExceptionCategory, { name: meta.label, role })}
+                  >
+                    <SelectTrigger className="h-7 w-[180px] text-[12px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_ORDER.map((c) => (
+                        <SelectItem key={c} value={c}>{CATEGORY_META[c].label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {overrides[active.id] && (
+                    <button
+                      onClick={() => setCategoryOverride(active.id, null, { name: meta.label, role })}
+                      className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                    >
+                      Clear override
+                    </button>
+                  )}
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-3 text-[12px]">
                   <Stat label="Financial impact" value={fmtCurrency(active.impact, active.currency)} />
                   <Stat label="Age" value={`${active.ageDays} days`} />
                   <Stat label="Reconciliation" value={active.reconName} />
@@ -336,7 +414,23 @@ export default function Exceptions() {
         </div>
       </div>
       )}
+      <SuppressionRulesDialog open={rulesOpen} onOpenChange={setRulesOpen} />
     </div>
+  );
+}
+
+function CatPill({ label, count, active, onClick }: { label: string; count: number; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "px-2 py-1 text-[10.5px] rounded font-medium uppercase tracking-wider inline-flex items-center gap-1.5",
+        active ? "bg-ai/10 text-ai" : "text-muted-foreground hover:bg-surface-2",
+      )}
+    >
+      {label}
+      <span className={cn("font-mono tabular text-[10px]", active ? "text-ai" : "text-muted-foreground/70")}>{count}</span>
+    </button>
   );
 }
 

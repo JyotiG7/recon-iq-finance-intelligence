@@ -164,7 +164,7 @@ const GROUPS: Group[] = [
       {
         slug: "match-engine",
         icon: GitMerge, title: "AI Match Engine", to: "/engine", status: "live",
-        desc: "Auto-match transactions with exact, fuzzy, and many-to-many intelligence. Confidence-scored, fully explainable.",
+        desc: "Rules-first, AI-assisted matching — exact, fuzzy, and many-to-many. Every link comes with weighted signals and an auditable explanation.",
         highlights: ["Many-to-many", "Confidence scoring", "FX-aware"],
         detail: {
           tagline: "Exact, fuzzy, and many-to-many matching — every link confidence-scored and explainable.",

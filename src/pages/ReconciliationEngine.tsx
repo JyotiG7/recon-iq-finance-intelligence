@@ -382,13 +382,13 @@ export default function ReconciliationEngine() {
                     ))}
                   </div>
                 </div>
-                <div className="flex items-center gap-2 pt-2">
-                  <Button className="flex-1 gap-2" disabled={!allowed} onClick={() => { accept(selected); setSelected(null); }}>
-                    <Check className="size-3.5" />Accept match
-                  </Button>
-                  <Button variant="outline" className="flex-1 gap-2" disabled={!allowed} onClick={() => { reject(selected); setSelected(null); }}>
-                    Send to exceptions <ChevronRight className="size-3.5" />
-                  </Button>
+
+                {/* Approval workflow */}
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                    Approval workflow
+                  </div>
+                  <ApprovalPanel match={selected} />
                 </div>
               </div>
             </>
@@ -397,6 +397,12 @@ export default function ReconciliationEngine() {
       </Sheet>
     </div>
   );
+}
+
+function RowApprovalChip({ matchId }: { matchId: string }) {
+  const status = useApprovals((s) => s.records[matchId]?.status);
+  if (!status || status === "pending") return null;
+  return <ApprovalChip status={status} />;
 }
 
 function RefChip({ t }: { t: Transaction }) {

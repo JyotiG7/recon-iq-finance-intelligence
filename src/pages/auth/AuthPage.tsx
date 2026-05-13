@@ -8,6 +8,7 @@ import reconiqLogo from "@/assets/reconiq-logo-full.png";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sparkles, Loader2 } from "lucide-react";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { toast } from "sonner";
 
 export default function AuthPage() {

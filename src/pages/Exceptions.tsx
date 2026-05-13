@@ -202,15 +202,50 @@ export default function Exceptions() {
           ) : (
             <motion.div key={active.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col h-full">
               <div className="p-5 border-b border-border">
-                <div className="flex items-center gap-2 mb-2">
+                <div className="flex items-center gap-2 mb-2 flex-wrap">
                   <PriorityBadge priority={active.priority} />
                   <ExceptionStatusBadge status={active.status} />
+                  <CategoryBadge category={active.classification.category} />
                   <span className="text-[11px] font-mono text-muted-foreground">{active.id}</span>
                   <span className="text-[11px] text-muted-foreground">· {active.entity}</span>
                   <span className="ml-auto text-[11px] text-muted-foreground flex items-center gap-1"><AlertTriangle className="size-3" />{ROOT_CAUSE_LABEL[active.rootCause]}</span>
                 </div>
                 <h2 className="font-display text-xl font-semibold leading-tight">{active.title}</h2>
-                <div className="mt-2 grid grid-cols-3 gap-3 text-[12px]">
+                {active.classification.isSuppressed && (
+                  <div className="mt-2 rounded-md border border-success/30 bg-success/5 px-3 py-2 text-[12px] flex items-center gap-2">
+                    <ShieldCheck className="size-3.5 text-success" />
+                    <span className="text-success">{active.classification.reason}</span>
+                    <button
+                      onClick={() => setCategoryOverride(active.id, "investigation", { name: meta.label, role })}
+                      className="ml-auto text-[11px] underline text-foreground/80 hover:text-foreground"
+                    >
+                      Re-classify
+                    </button>
+                  </div>
+                )}
+                <div className="mt-3 flex items-center gap-2 text-[11px]">
+                  <span className="text-muted-foreground uppercase tracking-wider">Category</span>
+                  <Select
+                    value={overrides[active.id] ?? active.classification.category}
+                    onValueChange={(v) => setCategoryOverride(active.id, v as ExceptionCategory, { name: meta.label, role })}
+                  >
+                    <SelectTrigger className="h-7 w-[180px] text-[12px]"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {CATEGORY_ORDER.map((c) => (
+                        <SelectItem key={c} value={c}>{CATEGORY_META[c].label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {overrides[active.id] && (
+                    <button
+                      onClick={() => setCategoryOverride(active.id, null, { name: meta.label, role })}
+                      className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                    >
+                      Clear override
+                    </button>
+                  )}
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-3 text-[12px]">
                   <Stat label="Financial impact" value={fmtCurrency(active.impact, active.currency)} />
                   <Stat label="Age" value={`${active.ageDays} days`} />
                   <Stat label="Reconciliation" value={active.reconName} />

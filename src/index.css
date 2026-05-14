@@ -180,12 +180,16 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: var(--font-body);
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11', 'ss01';
   }
 
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+
   .font-display {
-    font-family: 'Inter Tight', 'Inter', system-ui, sans-serif;
+    font-family: var(--font-display);
     letter-spacing: -0.02em;
   }
 

@@ -233,6 +233,10 @@
 
   .shadow-glass { box-shadow: var(--shadow-glass); }
   .shadow-elev { box-shadow: var(--shadow-elev); }
+  .shadow-card { box-shadow: var(--shadow-card); }
+  .shadow-elevated { box-shadow: var(--shadow-elevated); }
+  .gradient-primary { background: var(--gradient-primary); }
+  .gradient-accent { background: var(--gradient-accent); }
 
   .ring-ai {
     box-shadow: 0 0 0 1px hsl(var(--accent-ai) / 0.3),

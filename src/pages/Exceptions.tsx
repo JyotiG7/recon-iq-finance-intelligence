@@ -354,7 +354,7 @@ export default function Exceptions() {
                     {active.comments.map((c) => (
                       <li key={c.id} className="flex gap-2.5">
                         <div className={cn("size-7 shrink-0 rounded-md grid place-items-center text-[10px] font-bold text-white",
-                          c.author === "AI Copilot" ? "gradient-ai" : "bg-gradient-to-br from-blue-500 to-cyan-500")}>
+                          c.author === "AI Copilot" ? "gradient-ai" : "bg-gradient-to-br from-primary to-accent")}>
                           {c.author === "AI Copilot" ? <Bot className="size-3.5" /> : c.author.split(" ").map(p => p[0]).join("").slice(0, 2)}
                         </div>
                         <div className="flex-1 rounded-md bg-surface-2 p-2.5 text-[12.5px]">

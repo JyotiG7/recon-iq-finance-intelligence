@@ -21,7 +21,7 @@ const EXC_STATUS: Record<ExceptionStatus, { label: string; cls: string }> = {
   investigating:      { label: "Investigating",       cls: "bg-info/10 text-info" },
   pending_approval:   { label: "Pending approval",    cls: "bg-warning/10 text-warning" },
   resolved:           { label: "Resolved",            cls: "bg-success/10 text-success" },
-  disputed:           { label: "Disputed",            cls: "bg-fuchsia-500/10 text-fuchsia-500" },
+  disputed:           { label: "Disputed",            cls: "bg-accent/10 text-accent" },
 };
 export function ExceptionStatusBadge({ status }: { status: ExceptionStatus }) {
   const m = EXC_STATUS[status];
@@ -43,7 +43,7 @@ const MATCH_TYPE: Record<MatchType, string> = {
   fuzzy: "bg-ai/10 text-ai border-ai/20",
   many_to_one: "bg-info/10 text-info border-info/20",
   one_to_many: "bg-info/10 text-info border-info/20",
-  many_to_many: "bg-fuchsia-500/10 text-fuchsia-500 border-fuchsia-500/20",
+  many_to_many: "bg-accent/10 text-accent border-accent/20",
   suggested: "bg-warning/10 text-warning border-warning/20",
 };
 const MATCH_LABEL: Record<MatchType, string> = {

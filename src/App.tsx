@@ -22,6 +22,7 @@ import VerifyEmail from "./pages/onboarding/VerifyEmail";
 import KycForm from "./pages/onboarding/KycForm";
 import TeamPage from "./pages/Team";
 import Organizations from "./pages/Organizations";
+import ThemePreview from "./pages/ThemePreview";
 import AcceptInvite from "./pages/AcceptInvite";
 import Landing from "./pages/Landing";
 import Features from "./pages/Features";
@@ -70,6 +71,7 @@ const App = () => (
                 <Route path="/audit" element={<AuditTrail />} />
                 <Route path="/team" element={<TeamPage />} />
                 <Route path="/organizations" element={<Organizations />} />
+                <Route path="/theme" element={<ThemePreview />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/coming-soon" element={<ComingSoon />} />
                 <Route path="/admin" element={<SuperAdmin />} />

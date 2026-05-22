@@ -1,0 +1,263 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth, type AppRole, type KycStatus } from "@/app/AuthProvider";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+
+interface OrgRow {
+  id: string;
+  name: string;
+  slug: string;
+  kyc_status: KycStatus;
+  created_at: string;
+  role: AppRole;
+  member_count: number;
+}
+
+const kycTone: Record<KycStatus, string> = {
+  verified: "border-success/30 bg-success/10 text-success",
+  pending: "border-warning/30 bg-warning/10 text-warning",
+  rejected: "border-danger/30 bg-danger/10 text-danger",
+  unsubmitted: "border-border bg-surface-2 text-muted-foreground",
+};
+
+export default function Organizations() {
+  const { user, profile, org: activeOrg, membership, refresh } = useAuth();
+  const [rows, setRows] = useState<OrgRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [editName, setEditName] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
+
+  const load = async () => {
+    if (!user) return;
+    setLoading(true);
+    const { data: memberships } = await supabase
+      .from("organization_members")
+      .select("role, organization_id, organizations:organization_id(id, name, slug, kyc_status, created_at)")
+      .eq("user_id", user.id);
+
+    const list: OrgRow[] = [];
+    for (const m of (memberships ?? []) as any[]) {
+      const o = m.organizations;
+      if (!o) continue;
+      const { count } = await supabase
+        .from("organization_members")
+        .select("id", { count: "exact", head: true })
+        .eq("organization_id", o.id);
+      list.push({
+        id: o.id, name: o.name, slug: o.slug, kyc_status: o.kyc_status,
+        created_at: o.created_at, role: m.role, member_count: count ?? 0,
+      });
+    }
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    setRows(list);
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); /* eslint-disable-next-line */ }, [user?.id, activeOrg?.id]);
+
+  const createOrg = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newName.trim()) return;
+    setCreating(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("create-organization", {
+        body: { name: newName.trim(), set_active: true },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Organization created", { description: data?.organization?.name });
+      setNewName("");
+      setCreateOpen(false);
+      await refresh();
+      load();
+    } catch (err) {
+      toast.error((err as Error).message || "Failed to create organization");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const setActive = async (orgId: string) => {
+    if (!user) return;
+    setBusyId(orgId);
+    try {
+      const { error } = await supabase.from("profiles").update({ active_organization_id: orgId }).eq("id", user.id);
+      if (error) throw error;
+      toast.success("Active organization switched");
+      await refresh();
+      load();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const saveRename = async (orgId: string) => {
+    if (!editValue.trim()) return;
+    setBusyId(orgId);
+    try {
+      const { error } = await supabase.from("organizations").update({ name: editValue.trim() }).eq("id", orgId);
+      if (error) throw error;
+      toast.success("Organization renamed");
+      setEditName(null);
+      await refresh();
+      load();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="px-6 py-6 max-w-[1200px] mx-auto">
+      <PageHeader
+        eyebrow="Workspace"
+        title="Organizations"
+        description="Create, switch, and review the organizations you belong to."
+        actions={
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="gap-2"><Plus className="size-3.5" />New organization</Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader><DialogTitle>Create a new organization</DialogTitle></DialogHeader>
+              <form onSubmit={createOrg} className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="org-name">Organization name</Label>
+                  <Input id="org-name" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Acme Holdings" required minLength={2} maxLength={80} />
+                  <p className="text-[11px] text-muted-foreground">You'll become the owner. A unique slug is generated automatically.</p>
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
+                  <Button type="submit" disabled={creating} className="gap-2">
+                    {creating && <Loader2 className="size-3.5 animate-spin" />} Create
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        }
+      />
+
+      {/* Active org detail */}
+      {activeOrg && (
+        <div className="rounded-xl border border-border bg-card shadow-card p-5 mb-6">
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <div className="flex items-center gap-3">
+              <div className="size-10 rounded-lg gradient-primary grid place-items-center text-primary-foreground">
+                <Building2 className="size-5" />
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Active organization</div>
+                {editName === activeOrg.id ? (
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <Input value={editValue} onChange={(e) => setEditValue(e.target.value)} className="h-7 text-sm w-64" autoFocus />
+                    <Button size="sm" className="h-7 gap-1" onClick={() => saveRename(activeOrg.id)} disabled={busyId === activeOrg.id}>
+                      <Save className="size-3" />Save
+                    </Button>
+                    <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditName(null)}>Cancel</Button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <div className="font-display font-semibold text-lg">{activeOrg.name}</div>
+                    {(membership?.role === "owner" || membership?.role === "admin") && (
+                      <button onClick={() => { setEditName(activeOrg.id); setEditValue(activeOrg.name); }} className="text-muted-foreground hover:text-foreground">
+                        <Pencil className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                )}
+                <div className="text-[12px] text-muted-foreground font-mono">/{activeOrg.slug}</div>
+              </div>
+            </div>
+            <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
+              <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
+            </span>
+          </div>
+
+          {/* Hierarchy tree */}
+          <div className="font-mono text-[12.5px] text-muted-foreground leading-6 border-t border-border pt-4">
+            <div><span className="text-foreground">Organization:</span> {activeOrg.name}</div>
+            <div className="pl-4">├── <span className="text-foreground">Members</span> ({rows.find((r) => r.id === activeOrg.id)?.member_count ?? "…"}) — <Link to="/team" className="text-primary hover:underline">manage</Link></div>
+            <div className="pl-4">├── <span className="text-foreground">Your role:</span> {membership?.role ?? "—"}</div>
+            <div className="pl-4">├── <span className="text-foreground">KYC:</span> {activeOrg.kyc_status}
+              {activeOrg.kyc_status !== "verified" && <> · <Link to="/onboarding/kyc" className="text-primary hover:underline">submit</Link></>}
+            </div>
+            <div className="pl-4">└── <span className="text-foreground">Slug:</span> {activeOrg.slug}</div>
+          </div>
+        </div>
+      )}
+
+      {/* All orgs list */}
+      <div className="rounded-xl border border-border bg-card shadow-card overflow-hidden">
+        <div className="px-4 py-3 border-b border-border flex items-center gap-2">
+          <Users className="size-4 text-muted-foreground" />
+          <div className="font-display font-semibold text-sm">All organizations you belong to ({rows.length})</div>
+        </div>
+        {loading ? (
+          <div className="p-8 text-center text-muted-foreground text-sm"><Loader2 className="size-4 animate-spin inline mr-2" />Loading…</div>
+        ) : rows.length === 0 ? (
+          <div className="p-8 text-center text-muted-foreground text-sm">No organizations yet.</div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground bg-muted/40 border-b border-border">
+                <th className="px-4 py-2.5 font-medium">Name</th>
+                <th className="px-4 py-2.5 font-medium">Slug</th>
+                <th className="px-4 py-2.5 font-medium">Your role</th>
+                <th className="px-4 py-2.5 font-medium">Members</th>
+                <th className="px-4 py-2.5 font-medium">KYC</th>
+                <th className="px-4 py-2.5 font-medium text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const isActive = r.id === profile?.active_organization_id;
+                return (
+                  <tr key={r.id} className="border-b border-border last:border-0 hover:bg-muted/40">
+                    <td className="px-4 py-3 font-medium">
+                      <div className="flex items-center gap-2">
+                        {isActive && <span className="size-1.5 rounded-full bg-success" />}
+                        {r.name}
+                        {isActive && <span className="text-[10px] uppercase tracking-wider text-success font-semibold">Active</span>}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-muted-foreground">/{r.slug}</td>
+                    <td className="px-4 py-3"><span className="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-muted border border-border">{r.role}</span></td>
+                    <td className="px-4 py-3 text-[12.5px]">{r.member_count}</td>
+                    <td className="px-4 py-3">
+                      <span className={cn("text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border", kycTone[r.kyc_status])}>{r.kyc_status}</span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {isActive ? (
+                        <span className="inline-flex items-center gap-1 text-[12px] text-success"><Check className="size-3.5" />Current</span>
+                      ) : (
+                        <Button size="sm" variant="outline" className="h-7" disabled={busyId === r.id} onClick={() => setActive(r.id)}>
+                          {busyId === r.id ? <Loader2 className="size-3 animate-spin" /> : "Set active"}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

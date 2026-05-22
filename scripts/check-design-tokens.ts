@@ -96,6 +96,10 @@ function scanFile(file: string): Violation[] {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i];
     if (raw.includes(OPT_OUT)) continue;
+    // Allow opt-out comment on the immediately preceding non-blank line too,
+    // useful for long single-line JSX expressions like inline SVGs.
+    const prev = i > 0 ? lines[i - 1] : "";
+    if (prev.includes(OPT_OUT)) continue;
     // strip line comments to reduce noise (// hex example like #123abc)
     const line = raw.replace(/\/\/.*$/, "");
     if (!line.trim()) continue;

@@ -133,7 +133,7 @@ function format(violations: Violation[]): string {
 }
 
 // CLI entry
-if (import.meta.main) {
+if ((import.meta as unknown as { main?: boolean }).main) {
   const violations = runCheck();
   console.log(format(violations));
   process.exit(violations.length === 0 ? 0 : 1);

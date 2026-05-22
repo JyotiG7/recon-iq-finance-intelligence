@@ -130,6 +130,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
               <div className="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">{org?.name} · {membership?.role}</div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => nav("/organizations")} className="gap-2"><Building2 className="size-3.5" />Manage organizations</DropdownMenuItem>
             <DropdownMenuItem onClick={() => nav("/team")} className="gap-2"><Users className="size-3.5" />Team & invitations</DropdownMenuItem>
             <DropdownMenuItem onClick={() => nav("/settings")} className="gap-2"><ShieldCheck className="size-3.5" />Workspace settings</DropdownMenuItem>
             {import.meta.env.DEV && (

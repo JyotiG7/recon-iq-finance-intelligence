@@ -51,6 +51,12 @@ const PATTERNS: { name: string; re: RegExp; hint: string }[] = [
     hint: "Define the color as an HSL CSS variable in index.css and reference it via the token.",
   },
   {
+    name: "css-color-fn",
+    // Allow hsl(var(--token)…) — that's referencing a semantic token. Flag raw numeric literals.
+    re: /\b(?:rgb|rgba|hsl|hsla)\(\s*\d/,
+    hint: "Define the color as an HSL CSS variable in index.css and reference it via the token.",
+  },
+  {
     name: "tailwind-named-palette",
     re: new RegExp(
       `(?<![\\w-])(?:${COLOR_PROPS})-(?:${TAILWIND_PALETTES.join("|")})-(?:50|100|200|300|400|500|600|700|800|900|950)(?![\\w-])`,
@@ -59,11 +65,11 @@ const PATTERNS: { name: string; re: RegExp; hint: string }[] = [
   },
   {
     name: "arbitrary-color-value",
-    // bg-[#fff], text-[rgb(…)], border-[hsl(…)] — only when the arbitrary value is a COLOR
+    // Flag bg-[#fff] / text-[rgb(…)] etc. Allow bg-[hsl(var(--token))] — that IS a token reference.
     re: new RegExp(
-      `\\b(?:${COLOR_PROPS})-\\[(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\\([^\\]]+\\))\\]`,
+      `\\b(?:${COLOR_PROPS})-\\[(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\\(\\s*\\d[^\\]]*\\))\\]`,
     ),
-    hint: "Avoid arbitrary color values; reference a CSS variable token instead.",
+    hint: "Avoid arbitrary color literals; reference a CSS variable token instead (e.g. bg-[hsl(var(--my-token))]).",
   },
 ];
 

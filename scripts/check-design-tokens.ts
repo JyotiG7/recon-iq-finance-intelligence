@@ -47,12 +47,7 @@ const PATTERNS: { name: string; re: RegExp; hint: string }[] = [
   },
   {
     name: "css-color-fn",
-    re: /\b(?:rgb|rgba|hsl|hsla)\(\s*\d/,
-    hint: "Define the color as an HSL CSS variable in index.css and reference it via the token.",
-  },
-  {
-    name: "css-color-fn",
-    // Allow hsl(var(--token)…) — that's referencing a semantic token. Flag raw numeric literals.
+    // Allow hsl(var(--token)…) — that's a token reference. Flag raw numeric literals only.
     re: /\b(?:rgb|rgba|hsl|hsla)\(\s*\d/,
     hint: "Define the color as an HSL CSS variable in index.css and reference it via the token.",
   },

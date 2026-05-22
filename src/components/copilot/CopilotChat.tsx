@@ -322,7 +322,7 @@ function MessageRow({
     >
       <div className={cn(
         "size-7 shrink-0 rounded-md grid place-items-center text-white",
-        isUser ? "bg-gradient-to-br from-blue-500 to-cyan-500" : "gradient-ai shadow-elev",
+        isUser ? "bg-gradient-to-br from-primary to-accent" : "gradient-ai shadow-elev",
       )}>
         {isUser ? <User className="size-3.5" /> : <Bot className="size-3.5" />}
       </div>

@@ -14,7 +14,7 @@ const CAT_TONE: Record<string, string> = {
   exception: "bg-warning/10 text-warning",
   approval: "bg-success/10 text-success",
   upload: "bg-info/10 text-info",
-  config: "bg-fuchsia-500/10 text-fuchsia-500",
+  config: "bg-accent/10 text-accent",
   auth: "bg-muted text-muted-foreground",
 };
 

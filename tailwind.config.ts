@@ -81,19 +81,23 @@ export default {
       keyframes: {
         "accordion-down": { from: { height: "0" }, to: { height: "var(--radix-accordion-content-height)" } },
         "accordion-up": { from: { height: "var(--radix-accordion-content-height)" }, to: { height: "0" } },
-        "fade-in": { from: { opacity: "0", transform: "translateY(8px)" }, to: { opacity: "1", transform: "translateY(0)" } },
-        "slide-in-left": { from: { opacity: "0", transform: "translateX(-12px)" }, to: { opacity: "1", transform: "translateX(0)" } },
-        "pulse-dot": { "0%, 100%": { opacity: "1" }, "50%": { opacity: "0.4" } },
-        shimmer: { "100%": { transform: "translateX(100%)" } },
+        // Compositor-only properties (opacity + transform) — no layout/paint thrash on data-heavy grids.
+        "fade-in": { from: { opacity: "0", transform: "translate3d(0,6px,0)" }, to: { opacity: "1", transform: "translate3d(0,0,0)" } },
+        "slide-in-left": { from: { opacity: "0", transform: "translate3d(-10px,0,0)" }, to: { opacity: "1", transform: "translate3d(0,0,0)" } },
+        "pulse-dot": { "0%, 100%": { opacity: "1" }, "50%": { opacity: "0.45" } },
+        // Transform-based shimmer (no background-position repaint).
+        shimmer: { from: { transform: "translate3d(-100%,0,0)" }, to: { transform: "translate3d(100%,0,0)" } },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
-        "fade-in": "fade-in 0.4s ease-out forwards",
-        "slide-in-left": "slide-in-left 0.3s ease-out forwards",
-        "pulse-dot": "pulse-dot 2s ease-in-out infinite",
-        shimmer: "shimmer 1.8s infinite",
+        // Shorter durations + cubic-bezier for snappier feel on large lists; `both` keeps end-state without flicker.
+        "fade-in": "fade-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "slide-in-left": "slide-in-left 0.22s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "pulse-dot": "pulse-dot 1.8s ease-in-out infinite",
+        shimmer: "shimmer 1.4s linear infinite",
       },
+
     },
   },
   plugins: [require("tailwindcss-animate")],

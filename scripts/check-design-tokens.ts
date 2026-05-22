@@ -2,17 +2,23 @@
 /**
  * Design token enforcement for ReconIQ UI.
  *
- * Scans src/components and src/pages for raw color / spacing literals that
- * bypass the semantic token system (defined in src/index.css + tailwind.config.ts).
+ * Scans src/components, src/pages, src/app for raw color literals that bypass
+ * the semantic token system (defined in src/index.css + tailwind.config.ts).
  *
  * Flagged patterns:
- *   1. Hex colors anywhere in source         (#fff, #1a1a2e, #abcdef12)
- *   2. rgb()/rgba()/hsl()/hsla() literals    (in JSX/className/style)
- *   3. Named Tailwind color utilities        (text-white, bg-red-500, border-gray-200…)
- *   4. Arbitrary Tailwind values with raw    (bg-[#fff], text-[rgb(…)],
- *      colors or hard-coded spacing/sizing    p-[12px], w-[300px], m-[2rem]…)
+ *   1. Hex colors anywhere in source              (#fff, #1a1a2e)
+ *   2. rgb()/rgba()/hsl()/hsla() literals
+ *   3. Named Tailwind palette utilities           (text-red-500, bg-blue-600, border-gray-200…)
+ *   4. Arbitrary Tailwind values containing       (bg-[#fff], text-[rgb(…)], border-[hsl(…)])
+ *      a raw color
  *
- * Per-line opt-out: append "// allow-raw-token" or "{/* allow-raw-token *\/}".
+ * Intentionally NOT flagged (pragmatic carve-outs):
+ *   - white / black / current / transparent / inherit (used on gradient overlays where
+ *     the surface color is fixed by the gradient itself, not the theme).
+ *   - Arbitrary text/spacing sizes like text-[11px] or w-[300px] — the team uses these
+ *     extensively for fine typography and they don't bypass color theming.
+ *
+ * Per-line opt-out: append "// allow-raw-token".
  *
  * Exits non-zero on any violation so it can run in CI (vitest test included).
  */
@@ -31,7 +37,7 @@ const TAILWIND_PALETTES = [
   "red", "orange", "amber", "yellow", "lime", "green", "emerald", "teal",
   "cyan", "sky", "blue", "indigo", "violet", "purple", "fuchsia", "pink", "rose",
 ];
-const COLOR_PROPS = "bg|text|border|ring|from|to|via|fill|stroke|outline|divide|placeholder|caret|shadow";
+const COLOR_PROPS = "bg|text|border|ring|from|to|via|fill|stroke|outline|divide|placeholder|caret|shadow|decoration";
 
 const PATTERNS: { name: string; re: RegExp; hint: string }[] = [
   {
@@ -45,17 +51,19 @@ const PATTERNS: { name: string; re: RegExp; hint: string }[] = [
     hint: "Define the color as an HSL CSS variable in index.css and reference it via the token.",
   },
   {
-    name: "tailwind-named-color",
+    name: "tailwind-named-palette",
     re: new RegExp(
-      `(?<![\\w-])(?:${COLOR_PROPS})-(?:white|black|transparent|current|inherit|(?:${TAILWIND_PALETTES.join("|")})-(?:50|100|200|300|400|500|600|700|800|900|950))(?![\\w-])`,
+      `(?<![\\w-])(?:${COLOR_PROPS})-(?:${TAILWIND_PALETTES.join("|")})-(?:50|100|200|300|400|500|600|700|800|900|950)(?![\\w-])`,
     ),
-    hint: "Replace named palette utilities (e.g. bg-red-500) with semantic tokens (bg-destructive).",
+    hint: "Replace named palette utilities (e.g. bg-red-500) with semantic tokens (bg-destructive, text-warning…).",
   },
   {
-    name: "arbitrary-raw-value",
-    // bg-[#fff], text-[rgb(…)], p-[12px], w-[300px], m-[2rem], gap-[8px]…
-    re: /\b[a-z-]+-\[(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\([^\]]+\)|-?\d*\.?\d+(?:px|rem|em|vh|vw))\]/,
-    hint: "Avoid arbitrary raw values; use Tailwind spacing scale or a CSS token.",
+    name: "arbitrary-color-value",
+    // bg-[#fff], text-[rgb(…)], border-[hsl(…)] — only when the arbitrary value is a COLOR
+    re: new RegExp(
+      `\\b(?:${COLOR_PROPS})-\\[(?:#[0-9a-fA-F]{3,8}|(?:rgb|rgba|hsl|hsla)\\([^\\]]+\\))\\]`,
+    ),
+    hint: "Avoid arbitrary color values; reference a CSS variable token instead.",
   },
 ];
 

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Search, Filter, Download, Plus, ArrowUpDown, Play } from "lucide-react";
+import { toast } from "sonner";
 import { AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,7 @@ export default function Reconciliations() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
   const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
+  const navigate = useNavigate();
 
   const filtered = useMemo(() => reconciliations.filter((r) =>
     (status === "all" || r.status === status) &&
@@ -32,8 +34,8 @@ export default function Reconciliations() {
         description="Single repository of all reconciliations across periods, entities and types."
         actions={
           <>
-            <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
-            <Button size="sm" className="gap-2"><Plus className="size-3.5" />New reconciliation</Button>
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => toast.message("Export coming soon", { description: "CSV / XLSX export is on the roadmap." })}><Download className="size-3.5" />Export</Button>
+            <Button size="sm" className="gap-2" onClick={() => navigate("/workspace?tab=upload")}><Plus className="size-3.5" />New reconciliation</Button>
           </>
         }
       />

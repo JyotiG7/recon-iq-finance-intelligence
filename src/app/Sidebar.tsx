@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal } from "lucide-react";
+import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal, Building2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
 import { useAuth } from "@/app/AuthProvider";
@@ -26,6 +26,7 @@ const ITEMS: Item[] = [
   { to: "/audit", label: "Audit Trail", icon: ShieldCheck, group: "More", requires: "view_audit" },
   { to: "/team", label: "Team", icon: Users, group: "More" },
   { to: "/copilot", label: "AI Copilot", icon: Bot, group: "More", badge: "AI" },
+  { to: "/organizations", label: "Organizations", icon: Building2, group: "System" },
   { to: "/settings", label: "Settings", icon: Settings, group: "System" },
 ];
 

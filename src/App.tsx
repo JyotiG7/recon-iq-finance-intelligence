@@ -9,6 +9,7 @@ import { RequireAuth } from "./app/RequireAuth";
 import { AppShell } from "./app/AppShell";
 import Dashboard from "./pages/Dashboard";
 import Reconciliations from "./pages/Reconciliations";
+import ReconciliationManager from "./pages/ReconciliationManager";
 import ReconciliationEngine from "./pages/ReconciliationEngine";
 import Exceptions from "./pages/Exceptions";
 import UploadCenter from "./pages/UploadCenter";

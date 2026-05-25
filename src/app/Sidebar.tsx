@@ -18,6 +18,7 @@ interface Item {
 }
 
 const ITEMS: Item[] = [
+  { to: "/reconciliations/manage", label: "Reconciliation Manager", icon: FolderKanban, group: "Workspace" },
   { to: "/workspace?tab=upload", label: "Data Upload", icon: Upload, group: "Workspace" },
   { to: "/workspace?tab=matching", label: "Matching Dashboard", icon: GitMerge, group: "Workspace", badge: "AI" },
   { to: "/workspace?tab=exceptions", label: "Exceptions & Review", icon: AlertTriangle, group: "Workspace" },

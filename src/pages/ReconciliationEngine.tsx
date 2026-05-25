@@ -182,11 +182,20 @@ export default function ReconciliationEngine() {
         }
       />
 
+      {reconItem && (
+        <div className="mb-3 rounded-lg border border-ai/30 bg-ai/5 px-3 py-2 flex items-center gap-2 text-[12.5px]">
+          <Sparkles className="size-3.5 text-ai" />
+          <span className="text-muted-foreground">Active reconciliation:</span>
+          <span className="font-semibold">{reconItem.name}</span>
+          <span className="font-mono text-muted-foreground">{reconItem.id}</span>
+        </div>
+      )}
+
       {usingDemo && (
         <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 p-3 flex items-center gap-2 text-[13px]">
           <AlertCircle className="size-4 text-warning" />
-          <span><span className="font-medium">Demo dataset.</span> {!stagedA && !stagedB ? "Upload both sources" : !stagedA ? "Source A not staged" : "Source B not staged"} to run on your own data.</span>
-          <Button size="sm" variant="outline" className="ml-auto gap-1.5 h-7" onClick={() => navigate("/upload")}><Upload className="size-3" />Open Upload Center</Button>
+          <span><span className="font-medium">Demo dataset.</span> {!stagedA && !stagedB ? "Upload both sources" : !stagedA ? "Source A not staged" : "Source B not staged"} {reconItem ? `for ${reconItem.name}` : ""} to run on your own data.</span>
+          <Button size="sm" variant="outline" className="ml-auto gap-1.5 h-7" onClick={() => navigate(activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload")}><Upload className="size-3" />Open Upload Center</Button>
         </div>
       )}
 

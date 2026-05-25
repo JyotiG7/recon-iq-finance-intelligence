@@ -59,8 +59,7 @@ export default function ReconciliationManager() {
 
   const addData = () => {
     if (!selected) return;
-    toast.success("Add data", { description: `Uploading for ${selected.name}` });
-    navigate(`/upload?reconId=${encodeURIComponent(selected.id)}`);
+    navigate(`/workspace?tab=upload&reconId=${encodeURIComponent(selected.id)}`);
   };
 
   return (

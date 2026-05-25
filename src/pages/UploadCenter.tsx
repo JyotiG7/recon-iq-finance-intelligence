@@ -215,7 +215,7 @@ export default function UploadCenter() {
       )}
 
       {/* Dropzone */}
-      {stage === "drop" && (
+      {scoped && stage === "drop" && (
         <div {...getRootProps()} className={cn(
           "rounded-xl border-2 border-dashed p-10 text-center transition-colors cursor-pointer bg-surface-1 shadow-glass",
           isDragActive ? "border-ai bg-ai/5" : "border-border hover:border-ai/50",

@@ -1,21 +1,23 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileSpreadsheet, Sparkles, Check, X, Brain, ArrowRight, AlertTriangle, Database, Layers, Clock } from "lucide-react";
+import { Upload, FileSpreadsheet, Sparkles, Check, X, Brain, ArrowRight, AlertTriangle, Database, Layers, Clock, FolderKanban, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ConfidenceBar } from "@/components/shared/ConfidenceBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { parseFile, parseCsvText, type ParsedFile, type ParsedSheet } from "@/lib/recon/parseFile";
 import { suggestMapping, FIELD_LABELS, CANONICAL_FIELDS } from "@/lib/recon/mapColumns";
 import { validateAndBuildDataset } from "@/lib/recon/validate";
-import { useUploadStore } from "@/lib/stores/upload";
-import { sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
+import { useUploadStore, useActiveUploadSlot } from "@/lib/stores/upload";
+import { useReconciliations } from "@/lib/stores/reconciliations";
+import { entities, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
+import { NewReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
 
 type Stage = "drop" | "sheet" | "mapping";
 interface Pending {
@@ -29,10 +31,42 @@ interface Pending {
 
 export default function UploadCenter() {
   const navigate = useNavigate();
-  const { sourceA, sourceB, sourceAStagedAt, sourceBStagedAt, setSource, clearSource } = useUploadStore();
+  const [params, setParams] = useSearchParams();
+
+  // ── Reconciliation scoping ─────────────────────────────────────────────
+  const reconItems = useReconciliations((s) => s.items);
+  const selectedId = useReconciliations((s) => s.selectedId);
+  const select = useReconciliations((s) => s.select);
+  const urlReconId = params.get("reconId");
+  const activeReconId = urlReconId || selectedId || null;
+  const activeRecon = useMemo(
+    () => reconItems.find((r) => r.id === activeReconId) ?? null,
+    [reconItems, activeReconId],
+  );
+
+  // Sync URL ↔ store
+  useEffect(() => {
+    if (urlReconId && urlReconId !== selectedId) select(urlReconId);
+  }, [urlReconId, selectedId, select]);
+
+  const pickRecon = (id: string) => {
+    select(id);
+    const next = new URLSearchParams(params);
+    next.set("reconId", id);
+    setParams(next, { replace: true });
+  };
+
+  const setSource = useUploadStore((s) => s.setSource);
+  const clearSource = useUploadStore((s) => s.clearSource);
+  const slot = useActiveUploadSlot(activeReconId);
+  const { sourceA, sourceB, sourceAStagedAt, sourceBStagedAt } = slot;
+
+  const [createReconOpen, setCreateReconOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("drop");
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const scoped = !!activeRecon;
 
   const buildPendingFromSheet = (parsed: ParsedFile, sheet: ParsedSheet): Pending => {
     const mapping = suggestMapping(sheet.headers, sheet.rows);
@@ -115,10 +149,10 @@ export default function UploadCenter() {
 
   const stageDataset = (side: "A" | "B") => {
     if (!validated) return;
+    if (!activeReconId) { toast.error("Pick a reconciliation first"); return; }
     const ds: Dataset = { ...validated, side };
-    setSource(side, ds);
-    toast.success(`Staged as Source ${side}`, { description: `${ds.stats.validRows.toLocaleString()} rows · saved on this device` });
-    // If file had multiple sheets and we have at least one side staged, allow user to pick another sheet for the other side.
+    setSource(activeReconId, side, ds);
+    toast.success(`Staged as Source ${side}`, { description: `${ds.stats.validRows.toLocaleString()} rows · ${activeRecon?.name ?? activeReconId}` });
     if (pending && pending.parsed.sheets.length > 1) {
       const otherStaged = side === "A" ? sourceB : sourceA;
       if (!otherStaged) {
@@ -138,32 +172,50 @@ export default function UploadCenter() {
         description="Drop your ledger or bank statements. AI maps columns, normalizes references, and validates the data — no manual cleanup."
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => seedDemo("ledger")} className="gap-2"><FileSpreadsheet className="size-3.5" />Demo ledger</Button>
-            <Button size="sm" variant="outline" onClick={() => seedDemo("bank")} className="gap-2"><Database className="size-3.5" />Demo bank</Button>
+            <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("ledger")} className="gap-2"><FileSpreadsheet className="size-3.5" />Demo ledger</Button>
+            <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("bank")} className="gap-2"><Database className="size-3.5" />Demo bank</Button>
           </>
         }
       />
 
-      {/* Staged datasets */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-        <StagedCard side="A" ds={sourceA} stagedAt={sourceAStagedAt} onClear={() => clearSource("A")} />
-        <StagedCard side="B" ds={sourceB} stagedAt={sourceBStagedAt} onClear={() => clearSource("B")} />
-      </div>
-      {sourceA && sourceB && (
-        <div className="mb-6 rounded-xl border border-ai/30 bg-ai/5 p-4 flex items-center gap-3">
-          <Sparkles className="size-4 text-ai" />
-          <div className="text-sm">
-            <span className="font-medium">Both sources staged.</span>{" "}
-            <span className="text-muted-foreground">Run the AI auto-match in the Reconciliation Engine.</span>
+      {/* Reconciliation scope */}
+      <ReconScopeBar
+        recon={activeRecon}
+        items={reconItems}
+        onPick={pickRecon}
+        onCreate={() => setCreateReconOpen(true)}
+      />
+
+      {!scoped ? (
+        <ReconBlocker
+          items={reconItems}
+          onPick={pickRecon}
+          onCreate={() => setCreateReconOpen(true)}
+        />
+      ) : (
+        <>
+          {/* Staged datasets for this reconciliation */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
+            <StagedCard side="A" ds={sourceA} stagedAt={sourceAStagedAt} onClear={() => clearSource(activeReconId!, "A")} />
+            <StagedCard side="B" ds={sourceB} stagedAt={sourceBStagedAt} onClear={() => clearSource(activeReconId!, "B")} />
           </div>
-          <Button size="sm" className="ml-auto gradient-ai text-white border-0 hover:opacity-90 gap-2" onClick={() => navigate("/engine")}>
-            Open Reconciliation Engine <ArrowRight className="size-3.5" />
-          </Button>
-        </div>
+          {sourceA && sourceB && (
+            <div className="mb-6 rounded-xl border border-ai/30 bg-ai/5 p-4 flex items-center gap-3">
+              <Sparkles className="size-4 text-ai" />
+              <div className="text-sm">
+                <span className="font-medium">Both sources staged for {activeRecon?.name}.</span>{" "}
+                <span className="text-muted-foreground">Run the AI auto-match in the Reconciliation Engine.</span>
+              </div>
+              <Button size="sm" className="ml-auto gradient-ai text-white border-0 hover:opacity-90 gap-2" onClick={() => navigate(`/engine?reconId=${encodeURIComponent(activeReconId!)}`)}>
+                Open Reconciliation Engine <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {/* Dropzone */}
-      {stage === "drop" && (
+      {scoped && stage === "drop" && (
         <div {...getRootProps()} className={cn(
           "rounded-xl border-2 border-dashed p-10 text-center transition-colors cursor-pointer bg-surface-1 shadow-glass",
           isDragActive ? "border-ai bg-ai/5" : "border-border hover:border-ai/50",
@@ -329,6 +381,99 @@ export default function UploadCenter() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <NewReconciliationDialog open={createReconOpen} onOpenChange={setCreateReconOpen} />
+    </div>
+  );
+}
+
+function ReconScopeBar({
+  recon,
+  items,
+  onPick,
+  onCreate,
+}: {
+  recon: ReturnType<typeof useReconciliations.getState>["items"][number] | null;
+  items: ReturnType<typeof useReconciliations.getState>["items"];
+  onPick: (id: string) => void;
+  onCreate: () => void;
+}) {
+  const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+  if (!recon) return null;
+  return (
+    <div className="mb-4 rounded-xl border border-ai/30 bg-ai/5 p-3 flex flex-wrap items-center gap-3">
+      <div className="size-8 rounded-lg gradient-ai grid place-items-center shrink-0">
+        <FolderKanban className="size-4 text-white" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-medium">Uploading data into</div>
+        <div className="text-sm font-semibold truncate">
+          {recon.name} <span className="font-mono text-[11.5px] text-muted-foreground ml-1">{recon.id}</span>
+        </div>
+        <div className="text-[11.5px] text-muted-foreground">
+          {recon.type} · {entityName(recon.entity)} · {recon.period} · {recon.currency}
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <Select value={recon.id} onValueChange={onPick}>
+          <SelectTrigger className="h-8 w-[220px] text-[12.5px]">
+            <Pencil className="size-3 mr-1.5 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((r) => (
+              <SelectItem key={r.id} value={r.id} className="text-[12.5px]">
+                {r.name} <span className="text-muted-foreground ml-1">· {r.id}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={onCreate}>
+          <Plus className="size-3.5" /> New
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ReconBlocker({
+  items,
+  onPick,
+  onCreate,
+}: {
+  items: ReturnType<typeof useReconciliations.getState>["items"];
+  onPick: (id: string) => void;
+  onCreate: () => void;
+}) {
+  return (
+    <div className="rounded-xl border-2 border-dashed border-border bg-surface-1 shadow-glass p-10 text-center">
+      <div className="size-14 rounded-2xl bg-ai/10 grid place-items-center mx-auto mb-4">
+        <FolderKanban className="size-6 text-ai" />
+      </div>
+      <div className="font-display text-lg font-semibold">Pick a reconciliation to upload data into</div>
+      <p className="text-[13px] text-muted-foreground mt-1 max-w-md mx-auto">
+        Files you stage will be scoped to that reconciliation. Each reconciliation keeps its own Source A and Source B.
+      </p>
+      <div className="mt-5 flex items-center justify-center gap-2">
+        <Select onValueChange={onPick}>
+          <SelectTrigger className="h-9 w-[280px]">
+            <SelectValue placeholder="Choose a reconciliation…" />
+          </SelectTrigger>
+          <SelectContent>
+            {items.length === 0 && (
+              <div className="px-2 py-1.5 text-[12px] text-muted-foreground">No reconciliations yet.</div>
+            )}
+            {items.map((r) => (
+              <SelectItem key={r.id} value={r.id} className="text-[12.5px]">
+                {r.name} <span className="text-muted-foreground ml-1">· {r.id}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" className="gap-1.5 h-9" onClick={onCreate}>
+          <Plus className="size-3.5" /> New reconciliation
+        </Button>
+      </div>
     </div>
   );
 }

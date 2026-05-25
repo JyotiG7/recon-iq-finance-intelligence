@@ -20,6 +20,7 @@ const TYPES: ReconType[] = ["AR", "AP", "Bank", "Intercompany"];
 export function NewReconciliationDialog({ open, onOpenChange }: Props) {
   const navigate = useNavigate();
   const create = useReconciliations((s) => s.create);
+  const select = useReconciliations((s) => s.select);
   const [name, setName] = useState("");
   const [entity, setEntity] = useState<EntityCode>(entities[0].code);
   const [type, setType] = useState<ReconType>("AR");
@@ -50,9 +51,10 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
       return;
     }
     const item = create({ name, entity, type, period, owner, currency });
+    select(item.id);
     toast.success("Reconciliation created", { description: `${item.id} · ${item.name}` });
     onOpenChange(false);
-    if (thenUpload) navigate("/workspace?tab=upload");
+    if (thenUpload) navigate(`/workspace?tab=upload&reconId=${encodeURIComponent(item.id)}`);
   };
 
   return (

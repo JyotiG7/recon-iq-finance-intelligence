@@ -114,7 +114,7 @@ export default function Reconciliations() {
                         <DropdownMenuItem onClick={() => setRenameTarget(r)}>
                           <Pencil className="size-3.5 mr-2" /> Rename
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => navigate("/workspace?tab=upload")}>
+                        <DropdownMenuItem onClick={() => { useReconciliations.getState().select(r.id); navigate(`/workspace?tab=upload&reconId=${encodeURIComponent(r.id)}`); }}>
                           <Plus className="size-3.5 mr-2" /> Upload data
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />

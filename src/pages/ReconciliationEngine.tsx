@@ -14,8 +14,9 @@ import { toast } from "sonner";
 import type { MatchRow, Transaction } from "@/lib/types";
 import { useRole, can } from "@/lib/stores/role";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useUploadStore } from "@/lib/stores/upload";
-import { useNavigate } from "react-router-dom";
+import { useActiveUploadSlot } from "@/lib/stores/upload";
+import { useReconciliations } from "@/lib/stores/reconciliations";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { runMatch, PHASES } from "@/lib/recon/match";
 import type { Dataset, ParsedTxn } from "@/lib/recon/types";
 import { trustFromConfidence } from "@/lib/recon/trust";
@@ -50,9 +51,15 @@ function fixtureDataset(side: "A" | "B"): Dataset {
 
 export default function ReconciliationEngine() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const role = useRole((s) => s.role);
   const allowed = can(role, "run_match");
-  const { sourceA: stagedA, sourceB: stagedB } = useUploadStore();
+
+  const urlReconId = searchParams.get("reconId");
+  const selectedReconId = useReconciliations((s) => s.selectedId);
+  const activeReconId = urlReconId || selectedReconId || null;
+  const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
+  const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
 
   const sourceA = useMemo(() => stagedA ?? fixtureDataset("A"), [stagedA]);
   const sourceB = useMemo(() => stagedB ?? fixtureDataset("B"), [stagedB]);
@@ -175,11 +182,20 @@ export default function ReconciliationEngine() {
         }
       />
 
+      {reconItem && (
+        <div className="mb-3 rounded-lg border border-ai/30 bg-ai/5 px-3 py-2 flex items-center gap-2 text-[12.5px]">
+          <Sparkles className="size-3.5 text-ai" />
+          <span className="text-muted-foreground">Active reconciliation:</span>
+          <span className="font-semibold">{reconItem.name}</span>
+          <span className="font-mono text-muted-foreground">{reconItem.id}</span>
+        </div>
+      )}
+
       {usingDemo && (
         <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 p-3 flex items-center gap-2 text-[13px]">
           <AlertCircle className="size-4 text-warning" />
-          <span><span className="font-medium">Demo dataset.</span> {!stagedA && !stagedB ? "Upload both sources" : !stagedA ? "Source A not staged" : "Source B not staged"} to run on your own data.</span>
-          <Button size="sm" variant="outline" className="ml-auto gap-1.5 h-7" onClick={() => navigate("/upload")}><Upload className="size-3" />Open Upload Center</Button>
+          <span><span className="font-medium">Demo dataset.</span> {!stagedA && !stagedB ? "Upload both sources" : !stagedA ? "Source A not staged" : "Source B not staged"} {reconItem ? `for ${reconItem.name}` : ""} to run on your own data.</span>
+          <Button size="sm" variant="outline" className="ml-auto gap-1.5 h-7" onClick={() => navigate(activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload")}><Upload className="size-3" />Open Upload Center</Button>
         </div>
       )}
 

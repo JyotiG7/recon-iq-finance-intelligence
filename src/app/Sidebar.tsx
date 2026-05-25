@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal, Building2, Palette } from "lucide-react";
+import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal, Building2, Palette, FolderKanban } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
 import { useAuth } from "@/app/AuthProvider";
@@ -18,6 +18,7 @@ interface Item {
 }
 
 const ITEMS: Item[] = [
+  { to: "/reconciliations/manage", label: "Reconciliation Manager", icon: FolderKanban, group: "Workspace" },
   { to: "/workspace?tab=upload", label: "Data Upload", icon: Upload, group: "Workspace" },
   { to: "/workspace?tab=matching", label: "Matching Dashboard", icon: GitMerge, group: "Workspace", badge: "AI" },
   { to: "/workspace?tab=exceptions", label: "Exceptions & Review", icon: AlertTriangle, group: "Workspace" },

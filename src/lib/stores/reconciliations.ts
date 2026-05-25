@@ -15,9 +15,11 @@ interface CreateInput {
 
 interface ReconState {
   items: ReconciliationSummary[];
+  selectedId: string | null;
   create: (input: CreateInput) => ReconciliationSummary;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
+  select: (id: string | null) => void;
   reset: () => void;
 }
 
@@ -39,6 +41,8 @@ export const useReconciliations = create<ReconState>()(
   persist(
     (set, get) => ({
       items: seed,
+      selectedId: null,
+      select: (id) => set({ selectedId: id }),
       create: (input) => {
         const item: ReconciliationSummary = {
           id: nextId(get().items),
@@ -62,7 +66,7 @@ export const useReconciliations = create<ReconState>()(
       },
       rename: (id, name) =>
         set({ items: get().items.map((r) => (r.id === id ? { ...r, name: name.trim() } : r)) }),
-      remove: (id) => set({ items: get().items.filter((r) => r.id !== id) }),
+      remove: (id) => set({ items: get().items.filter((r) => r.id !== id), selectedId: get().selectedId === id ? null : get().selectedId }),
       reset: () => set({ items: seed }),
     }),
     { name: "reconiq-reconciliations" },

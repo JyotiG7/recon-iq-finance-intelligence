@@ -172,28 +172,46 @@ export default function UploadCenter() {
         description="Drop your ledger or bank statements. AI maps columns, normalizes references, and validates the data — no manual cleanup."
         actions={
           <>
-            <Button size="sm" variant="outline" onClick={() => seedDemo("ledger")} className="gap-2"><FileSpreadsheet className="size-3.5" />Demo ledger</Button>
-            <Button size="sm" variant="outline" onClick={() => seedDemo("bank")} className="gap-2"><Database className="size-3.5" />Demo bank</Button>
+            <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("ledger")} className="gap-2"><FileSpreadsheet className="size-3.5" />Demo ledger</Button>
+            <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("bank")} className="gap-2"><Database className="size-3.5" />Demo bank</Button>
           </>
         }
       />
 
-      {/* Staged datasets */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-        <StagedCard side="A" ds={sourceA} stagedAt={sourceAStagedAt} onClear={() => clearSource("A")} />
-        <StagedCard side="B" ds={sourceB} stagedAt={sourceBStagedAt} onClear={() => clearSource("B")} />
-      </div>
-      {sourceA && sourceB && (
-        <div className="mb-6 rounded-xl border border-ai/30 bg-ai/5 p-4 flex items-center gap-3">
-          <Sparkles className="size-4 text-ai" />
-          <div className="text-sm">
-            <span className="font-medium">Both sources staged.</span>{" "}
-            <span className="text-muted-foreground">Run the AI auto-match in the Reconciliation Engine.</span>
+      {/* Reconciliation scope */}
+      <ReconScopeBar
+        recon={activeRecon}
+        items={reconItems}
+        onPick={pickRecon}
+        onCreate={() => setCreateReconOpen(true)}
+      />
+
+      {!scoped ? (
+        <ReconBlocker
+          items={reconItems}
+          onPick={pickRecon}
+          onCreate={() => setCreateReconOpen(true)}
+        />
+      ) : (
+        <>
+          {/* Staged datasets for this reconciliation */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
+            <StagedCard side="A" ds={sourceA} stagedAt={sourceAStagedAt} onClear={() => clearSource(activeReconId!, "A")} />
+            <StagedCard side="B" ds={sourceB} stagedAt={sourceBStagedAt} onClear={() => clearSource(activeReconId!, "B")} />
           </div>
-          <Button size="sm" className="ml-auto gradient-ai text-white border-0 hover:opacity-90 gap-2" onClick={() => navigate("/engine")}>
-            Open Reconciliation Engine <ArrowRight className="size-3.5" />
-          </Button>
-        </div>
+          {sourceA && sourceB && (
+            <div className="mb-6 rounded-xl border border-ai/30 bg-ai/5 p-4 flex items-center gap-3">
+              <Sparkles className="size-4 text-ai" />
+              <div className="text-sm">
+                <span className="font-medium">Both sources staged for {activeRecon?.name}.</span>{" "}
+                <span className="text-muted-foreground">Run the AI auto-match in the Reconciliation Engine.</span>
+              </div>
+              <Button size="sm" className="ml-auto gradient-ai text-white border-0 hover:opacity-90 gap-2" onClick={() => navigate(`/engine?reconId=${encodeURIComponent(activeReconId!)}`)}>
+                Open Reconciliation Engine <ArrowRight className="size-3.5" />
+              </Button>
+            </div>
+          )}
+        </>
       )}
 
       {/* Dropzone */}

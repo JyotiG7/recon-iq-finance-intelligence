@@ -145,27 +145,6 @@ export default function Reconciliations() {
                       <Play className="size-3 fill-current" /> Playback
                     </button>
                   </td>
-                  <td className="px-2 py-3 text-center">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button className="inline-flex items-center justify-center size-7 rounded hover:bg-surface-2 text-muted-foreground" aria-label="Row actions">
-                          <MoreHorizontal className="size-4" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="rounded-lg">
-                        <DropdownMenuItem onClick={() => setRenameTarget(r)}>
-                          <Pencil className="size-3.5 mr-2" /> Rename
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => navigate("/workspace?tab=upload")}>
-                          <Plus className="size-3.5 mr-2" /> Upload data
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => setDeleteTarget(r)} className="text-danger focus:text-danger">
-                          <Trash2 className="size-3.5 mr-2" /> Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
                 </tr>
               ))}
               {filtered.length === 0 && (

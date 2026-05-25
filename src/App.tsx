@@ -64,6 +64,7 @@ const App = () => (
                 <Route path="/whats-changed" element={<WhatsChanged />} />
                 <Route path="/risk-heatmap" element={<RiskHeatmap />} />
                 <Route path="/reconciliations" element={<Reconciliations />} />
+                <Route path="/reconciliations/manage" element={<ReconciliationManager />} />
                 <Route path="/engine" element={<ReconciliationEngine />} />
                 <Route path="/engine/:id" element={<ReconciliationEngine />} />
                 <Route path="/exceptions" element={<Exceptions />} />

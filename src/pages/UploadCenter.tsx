@@ -1,21 +1,23 @@
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { useDropzone } from "react-dropzone";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileSpreadsheet, Sparkles, Check, X, Brain, ArrowRight, AlertTriangle, Database, Layers, Clock } from "lucide-react";
+import { Upload, FileSpreadsheet, Sparkles, Check, X, Brain, ArrowRight, AlertTriangle, Database, Layers, Clock, FolderKanban, Plus, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ConfidenceBar } from "@/components/shared/ConfidenceBar";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { parseFile, parseCsvText, type ParsedFile, type ParsedSheet } from "@/lib/recon/parseFile";
 import { suggestMapping, FIELD_LABELS, CANONICAL_FIELDS } from "@/lib/recon/mapColumns";
 import { validateAndBuildDataset } from "@/lib/recon/validate";
-import { useUploadStore } from "@/lib/stores/upload";
-import { sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
+import { useUploadStore, useActiveUploadSlot } from "@/lib/stores/upload";
+import { useReconciliations } from "@/lib/stores/reconciliations";
+import { entities, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
+import { NewReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
 
 type Stage = "drop" | "sheet" | "mapping";
 interface Pending {

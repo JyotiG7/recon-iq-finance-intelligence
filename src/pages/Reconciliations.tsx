@@ -85,6 +85,7 @@ export default function Reconciliations() {
               <tr className="text-left text-[11px] uppercase tracking-wider text-muted-foreground bg-surface-2/60 border-b border-border">
                 <th className="px-4 py-2.5 font-medium">ID</th>
                 <th className="px-4 py-2.5 font-medium">Reconciliation <ArrowUpDown className="size-3 inline" /></th>
+                <th className="px-2 py-2.5 font-medium text-center w-10"></th>
                 <th className="px-4 py-2.5 font-medium">Entity</th>
                 <th className="px-4 py-2.5 font-medium">Type</th>
                 <th className="px-4 py-2.5 font-medium">Status</th>
@@ -95,7 +96,6 @@ export default function Reconciliations() {
                 <th className="px-4 py-2.5 font-medium">SLA</th>
                 <th className="px-4 py-2.5 font-medium">Last run</th>
                 <th className="px-4 py-2.5 font-medium text-center">Replay</th>
-                <th className="px-4 py-2.5 font-medium text-center w-10"></th>
               </tr>
             </thead>
             <tbody>

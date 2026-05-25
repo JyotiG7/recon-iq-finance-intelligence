@@ -43,28 +43,26 @@ Deno.serve(async (req) => {
     if (!prof.email_verified_for_kyc) return new Response(JSON.stringify({ error: "Email not verified" }), { status: 400, headers: corsHeaders });
 
     const orgId = prof.active_organization_id;
-    const { data: mem } = await admin.from("organization_members").select("role").eq("organization_id", orgId).eq("user_id", userId).maybeSingle();
-    const isOwner = mem?.role === "owner";
 
+    // All KYC submissions go to "pending" and must be reviewed by a super-admin.
+    // Owners cannot self-approve their own organization's KYC.
     await admin.from("org_kyc_submissions").insert({
       organization_id: orgId, submitted_by: userId,
       legal_name: f.legal_name, country: f.country, business_email_domain: f.business_email_domain,
       business_type: f.business_type, tax_id: f.tax_id || null, description: f.description || null,
-      status: isOwner ? "verified" : "pending",
-      reviewed_by: isOwner ? userId : null, reviewed_at: isOwner ? new Date().toISOString() : null,
+      status: "pending",
     });
     await admin.from("organizations").update({
       name: f.legal_name,
-      kyc_status: isOwner ? "verified" : "pending",
+      kyc_status: "pending",
       kyc_submitted_at: new Date().toISOString(),
-      kyc_verified_at: isOwner ? new Date().toISOString() : null,
     }).eq("id", orgId);
     await admin.from("audit_events").insert({
-      organization_id: orgId, actor: userId, actor_label: "owner",
-      action: isOwner ? "kyc.verified" : "kyc.submitted", target: orgId, details: { country: f.country, type: f.business_type },
+      organization_id: orgId, actor: userId, actor_label: "member",
+      action: "kyc.submitted", target: orgId, details: { country: f.country, type: f.business_type },
     });
 
-    return new Response(JSON.stringify({ ok: true, status: isOwner ? "verified" : "pending" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ ok: true, status: "pending" }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: corsHeaders });
   }

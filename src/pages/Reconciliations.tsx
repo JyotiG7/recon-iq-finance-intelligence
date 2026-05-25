@@ -1,30 +1,53 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, Filter, Download, Plus, ArrowUpDown, Play } from "lucide-react";
+import { Search, Filter, Download, Plus, ArrowUpDown, Play, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ReconStatusBadge } from "@/components/shared/StatusBadges";
-import { reconciliations, entities } from "@/lib/mock/data";
+import { entities } from "@/lib/mock/data";
+import { useReconciliations } from "@/lib/stores/reconciliations";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { PlaybackTheater } from "@/components/recon/PlaybackTheater";
+import { NewReconciliationDialog, RenameReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
 import type { ReconciliationSummary } from "@/lib/types";
 
 export default function Reconciliations() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
   const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ReconciliationSummary | null>(null);
   const navigate = useNavigate();
+
+  const reconciliations = useReconciliations((s) => s.items);
+  const remove = useReconciliations((s) => s.remove);
 
   const filtered = useMemo(() => reconciliations.filter((r) =>
     (status === "all" || r.status === status) &&
     (!q || r.name.toLowerCase().includes(q.toLowerCase()) || r.id.toLowerCase().includes(q.toLowerCase()))
-  ), [q, status]);
+  ), [q, status, reconciliations]);
 
   const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    remove(deleteTarget.id);
+    if (playbackRun?.id === deleteTarget.id) setPlaybackRun(null);
+    toast.success("Reconciliation deleted", { description: `${deleteTarget.id} · ${deleteTarget.name}` });
+    setDeleteTarget(null);
+  };
 
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
@@ -35,7 +58,7 @@ export default function Reconciliations() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => toast.message("Export coming soon", { description: "CSV / XLSX export is on the roadmap." })}><Download className="size-3.5" />Export</Button>
-            <Button size="sm" className="gap-2" onClick={() => navigate("/workspace?tab=upload")}><Plus className="size-3.5" />New reconciliation</Button>
+            <Button size="sm" className="gap-2" onClick={() => setCreateOpen(true)}><Plus className="size-3.5" />New reconciliation</Button>
           </>
         }
       />
@@ -72,6 +95,7 @@ export default function Reconciliations() {
                 <th className="px-4 py-2.5 font-medium">SLA</th>
                 <th className="px-4 py-2.5 font-medium">Last run</th>
                 <th className="px-4 py-2.5 font-medium text-center">Replay</th>
+                <th className="px-4 py-2.5 font-medium text-center w-10"></th>
               </tr>
             </thead>
             <tbody>
@@ -100,8 +124,34 @@ export default function Reconciliations() {
                       <Play className="size-3 fill-current" /> Playback
                     </button>
                   </td>
+                  <td className="px-2 py-3 text-center">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button className="inline-flex items-center justify-center size-7 rounded hover:bg-surface-2 text-muted-foreground" aria-label="Row actions">
+                          <MoreHorizontal className="size-4" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="rounded-lg">
+                        <DropdownMenuItem onClick={() => setRenameTarget(r)}>
+                          <Pencil className="size-3.5 mr-2" /> Rename
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => navigate("/workspace?tab=upload")}>
+                          <Plus className="size-3.5 mr-2" /> Upload data
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setDeleteTarget(r)} className="text-danger focus:text-danger">
+                          <Trash2 className="size-3.5 mr-2" /> Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </td>
                 </tr>
               ))}
+              {filtered.length === 0 && (
+                <tr><td colSpan={13} className="px-4 py-12 text-center text-sm text-muted-foreground">
+                  No reconciliations match your filters.
+                </td></tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -110,6 +160,29 @@ export default function Reconciliations() {
       <AnimatePresence>
         {playbackRun && <PlaybackTheater run={playbackRun} onClose={() => setPlaybackRun(null)} />}
       </AnimatePresence>
+
+      <NewReconciliationDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <RenameReconciliationDialog
+        open={!!renameTarget}
+        onOpenChange={(o) => !o && setRenameTarget(null)}
+        reconId={renameTarget?.id ?? null}
+        currentName={renameTarget?.name ?? ""}
+      />
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
+        <AlertDialogContent className="rounded-xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">Delete reconciliation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove <span className="font-medium text-foreground">{deleteTarget?.name}</span> ({deleteTarget?.id}). This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} className="bg-danger text-danger-foreground hover:bg-danger/90">Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

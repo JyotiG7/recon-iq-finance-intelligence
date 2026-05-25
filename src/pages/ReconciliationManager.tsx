@@ -160,6 +160,8 @@ export default function ReconciliationManager() {
                 <Stat label="Value" value={fmtCurrency(selected.value, selected.currency, true)} />
               </div>
 
+              <StagedSources reconId={selected.id} />
+
               <div className="rounded-lg border border-dashed border-border bg-surface-2/40 p-5">
                 <div className="flex items-start gap-3">
                   <Upload className="size-5 text-ai mt-0.5" />

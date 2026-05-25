@@ -224,3 +224,23 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: "wa
     </div>
   );
 }
+
+function StagedSources({ reconId }: { reconId: string }) {
+  const { sourceA, sourceB } = useActiveUploadSlot(reconId);
+  const Pill = ({ side, name }: { side: "A" | "B"; name?: string }) => (
+    <div className={cn(
+      "flex-1 rounded-lg border px-3 py-2 text-[12.5px] flex items-center gap-2",
+      name ? "border-success/30 bg-success/5" : "border-dashed border-border bg-surface-2/40 text-muted-foreground",
+    )}>
+      <span className="text-[10.5px] uppercase tracking-wider font-medium">Source {side}</span>
+      <span className="truncate">{name ?? "not staged"}</span>
+      {name && <CheckCircle2 className="size-3.5 text-success ml-auto shrink-0" />}
+    </div>
+  );
+  return (
+    <div className="flex gap-2">
+      <Pill side="A" name={sourceA?.name} />
+      <Pill side="B" name={sourceB?.name} />
+    </div>
+  );
+}

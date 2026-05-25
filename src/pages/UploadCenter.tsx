@@ -31,10 +31,42 @@ interface Pending {
 
 export default function UploadCenter() {
   const navigate = useNavigate();
-  const { sourceA, sourceB, sourceAStagedAt, sourceBStagedAt, setSource, clearSource } = useUploadStore();
+  const [params, setParams] = useSearchParams();
+
+  // ── Reconciliation scoping ─────────────────────────────────────────────
+  const reconItems = useReconciliations((s) => s.items);
+  const selectedId = useReconciliations((s) => s.selectedId);
+  const select = useReconciliations((s) => s.select);
+  const urlReconId = params.get("reconId");
+  const activeReconId = urlReconId || selectedId || null;
+  const activeRecon = useMemo(
+    () => reconItems.find((r) => r.id === activeReconId) ?? null,
+    [reconItems, activeReconId],
+  );
+
+  // Sync URL ↔ store
+  useEffect(() => {
+    if (urlReconId && urlReconId !== selectedId) select(urlReconId);
+  }, [urlReconId, selectedId, select]);
+
+  const pickRecon = (id: string) => {
+    select(id);
+    const next = new URLSearchParams(params);
+    next.set("reconId", id);
+    setParams(next, { replace: true });
+  };
+
+  const setSource = useUploadStore((s) => s.setSource);
+  const clearSource = useUploadStore((s) => s.clearSource);
+  const slot = useActiveUploadSlot(activeReconId);
+  const { sourceA, sourceB, sourceAStagedAt, sourceBStagedAt } = slot;
+
+  const [createReconOpen, setCreateReconOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("drop");
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const scoped = !!activeRecon;
 
   const buildPendingFromSheet = (parsed: ParsedFile, sheet: ParsedSheet): Pending => {
     const mapping = suggestMapping(sheet.headers, sheet.rows);

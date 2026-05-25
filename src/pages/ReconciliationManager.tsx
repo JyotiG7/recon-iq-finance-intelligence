@@ -11,6 +11,7 @@ import {
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { useReconciliations } from "@/lib/stores/reconciliations";
+import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";

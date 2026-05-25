@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal, Building2, Palette } from "lucide-react";
+import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal, Building2, Palette, FolderKanban } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
 import { useAuth } from "@/app/AuthProvider";

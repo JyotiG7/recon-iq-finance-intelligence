@@ -103,6 +103,27 @@ export default function Reconciliations() {
                 <tr key={r.id} className="border-b border-border last:border-0 hover:bg-surface-2/60 transition-colors">
                   <td className="px-4 py-3 font-mono text-[11.5px] text-muted-foreground">{r.id}</td>
                   <td className="px-4 py-3"><Link to="/engine" className="font-medium hover:text-ai">{r.name}</Link></td>
+                  <td className="px-2 py-3 text-center">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button className="inline-flex items-center justify-center size-7 rounded hover:bg-surface-2 text-muted-foreground" aria-label="Rename or delete reconciliation" title="Rename / Delete">
+                          <MoreHorizontal className="size-4" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="rounded-lg">
+                        <DropdownMenuItem onClick={() => setRenameTarget(r)}>
+                          <Pencil className="size-3.5 mr-2" /> Rename
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => navigate("/workspace?tab=upload")}>
+                          <Plus className="size-3.5 mr-2" /> Upload data
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem onClick={() => setDeleteTarget(r)} className="text-danger focus:text-danger">
+                          <Trash2 className="size-3.5 mr-2" /> Delete
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </td>
                   <td className="px-4 py-3 text-[12.5px]">{entityName(r.entity)}</td>
                   <td className="px-4 py-3"><span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-2 border border-border">{r.type}</span></td>
                   <td className="px-4 py-3"><ReconStatusBadge status={r.status} /></td>

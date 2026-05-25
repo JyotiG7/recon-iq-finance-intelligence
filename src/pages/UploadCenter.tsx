@@ -149,10 +149,10 @@ export default function UploadCenter() {
 
   const stageDataset = (side: "A" | "B") => {
     if (!validated) return;
+    if (!activeReconId) { toast.error("Pick a reconciliation first"); return; }
     const ds: Dataset = { ...validated, side };
-    setSource(side, ds);
-    toast.success(`Staged as Source ${side}`, { description: `${ds.stats.validRows.toLocaleString()} rows · saved on this device` });
-    // If file had multiple sheets and we have at least one side staged, allow user to pick another sheet for the other side.
+    setSource(activeReconId, side, ds);
+    toast.success(`Staged as Source ${side}`, { description: `${ds.stats.validRows.toLocaleString()} rows · ${activeRecon?.name ?? activeReconId}` });
     if (pending && pending.parsed.sheets.length > 1) {
       const otherStaged = side === "A" ? sourceB : sourceA;
       if (!otherStaged) {

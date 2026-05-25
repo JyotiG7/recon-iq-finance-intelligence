@@ -15,9 +15,11 @@ interface CreateInput {
 
 interface ReconState {
   items: ReconciliationSummary[];
+  selectedId: string | null;
   create: (input: CreateInput) => ReconciliationSummary;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
+  select: (id: string | null) => void;
   reset: () => void;
 }
 

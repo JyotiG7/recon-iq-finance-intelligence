@@ -381,6 +381,99 @@ export default function UploadCenter() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <NewReconciliationDialog open={createReconOpen} onOpenChange={setCreateReconOpen} />
+    </div>
+  );
+}
+
+function ReconScopeBar({
+  recon,
+  items,
+  onPick,
+  onCreate,
+}: {
+  recon: ReturnType<typeof useReconciliations.getState>["items"][number] | null;
+  items: ReturnType<typeof useReconciliations.getState>["items"];
+  onPick: (id: string) => void;
+  onCreate: () => void;
+}) {
+  const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+  if (!recon) return null;
+  return (
+    <div className="mb-4 rounded-xl border border-ai/30 bg-ai/5 p-3 flex flex-wrap items-center gap-3">
+      <div className="size-8 rounded-lg gradient-ai grid place-items-center shrink-0">
+        <FolderKanban className="size-4 text-white" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="text-[10.5px] uppercase tracking-wider text-muted-foreground font-medium">Uploading data into</div>
+        <div className="text-sm font-semibold truncate">
+          {recon.name} <span className="font-mono text-[11.5px] text-muted-foreground ml-1">{recon.id}</span>
+        </div>
+        <div className="text-[11.5px] text-muted-foreground">
+          {recon.type} · {entityName(recon.entity)} · {recon.period} · {recon.currency}
+        </div>
+      </div>
+      <div className="flex items-center gap-2">
+        <Select value={recon.id} onValueChange={onPick}>
+          <SelectTrigger className="h-8 w-[220px] text-[12.5px]">
+            <Pencil className="size-3 mr-1.5 text-muted-foreground" />
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {items.map((r) => (
+              <SelectItem key={r.id} value={r.id} className="text-[12.5px]">
+                {r.name} <span className="text-muted-foreground ml-1">· {r.id}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={onCreate}>
+          <Plus className="size-3.5" /> New
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ReconBlocker({
+  items,
+  onPick,
+  onCreate,
+}: {
+  items: ReturnType<typeof useReconciliations.getState>["items"];
+  onPick: (id: string) => void;
+  onCreate: () => void;
+}) {
+  return (
+    <div className="rounded-xl border-2 border-dashed border-border bg-surface-1 shadow-glass p-10 text-center">
+      <div className="size-14 rounded-2xl bg-ai/10 grid place-items-center mx-auto mb-4">
+        <FolderKanban className="size-6 text-ai" />
+      </div>
+      <div className="font-display text-lg font-semibold">Pick a reconciliation to upload data into</div>
+      <p className="text-[13px] text-muted-foreground mt-1 max-w-md mx-auto">
+        Files you stage will be scoped to that reconciliation. Each reconciliation keeps its own Source A and Source B.
+      </p>
+      <div className="mt-5 flex items-center justify-center gap-2">
+        <Select onValueChange={onPick}>
+          <SelectTrigger className="h-9 w-[280px]">
+            <SelectValue placeholder="Choose a reconciliation…" />
+          </SelectTrigger>
+          <SelectContent>
+            {items.length === 0 && (
+              <div className="px-2 py-1.5 text-[12px] text-muted-foreground">No reconciliations yet.</div>
+            )}
+            {items.map((r) => (
+              <SelectItem key={r.id} value={r.id} className="text-[12.5px]">
+                {r.name} <span className="text-muted-foreground ml-1">· {r.id}</span>
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Button size="sm" className="gap-1.5 h-9" onClick={onCreate}>
+          <Plus className="size-3.5" /> New reconciliation
+        </Button>
+      </div>
     </div>
   );
 }

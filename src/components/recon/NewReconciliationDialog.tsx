@@ -51,9 +51,10 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
       return;
     }
     const item = create({ name, entity, type, period, owner, currency });
+    select(item.id);
     toast.success("Reconciliation created", { description: `${item.id} · ${item.name}` });
     onOpenChange(false);
-    if (thenUpload) navigate("/workspace?tab=upload");
+    if (thenUpload) navigate(`/workspace?tab=upload&reconId=${encodeURIComponent(item.id)}`);
   };
 
   return (

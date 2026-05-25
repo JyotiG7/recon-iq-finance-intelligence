@@ -39,10 +39,9 @@ Deno.serve(async (req) => {
     const { error: insErr } = await admin.from("email_verification_codes").insert({ user_id: userId, email, code_hash, expires_at });
     if (insErr) throw insErr;
 
-    // Try to send via send-transactional-email if available; fall back to dev mode (return code)
-    let devCode: string | null = code; // dev fallback by default
+    // Send via send-transactional-email. Never return the code in the HTTP response.
     try {
-      const r = await admin.functions.invoke("send-transactional-email", {
+      await admin.functions.invoke("send-transactional-email", {
         body: {
           templateName: "verification-code",
           recipientEmail: email,
@@ -50,10 +49,11 @@ Deno.serve(async (req) => {
           templateData: { code },
         },
       });
-      if (!r.error) devCode = null;
-    } catch { /* keep devCode */ }
+    } catch (e) {
+      console.error("send-transactional-email failed", e);
+    }
 
-    return new Response(JSON.stringify({ ok: true, devCode }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (e) {
     return new Response(JSON.stringify({ error: (e as Error).message }), { status: 500, headers: corsHeaders });
   }

@@ -41,6 +41,8 @@ export const useReconciliations = create<ReconState>()(
   persist(
     (set, get) => ({
       items: seed,
+      selectedId: null,
+      select: (id) => set({ selectedId: id }),
       create: (input) => {
         const item: ReconciliationSummary = {
           id: nextId(get().items),

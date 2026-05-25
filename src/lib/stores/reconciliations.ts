@@ -66,7 +66,7 @@ export const useReconciliations = create<ReconState>()(
       },
       rename: (id, name) =>
         set({ items: get().items.map((r) => (r.id === id ? { ...r, name: name.trim() } : r)) }),
-      remove: (id) => set({ items: get().items.filter((r) => r.id !== id) }),
+      remove: (id) => set({ items: get().items.filter((r) => r.id !== id), selectedId: get().selectedId === id ? null : get().selectedId }),
       reset: () => set({ items: seed }),
     }),
     { name: "reconiq-reconciliations" },

@@ -51,9 +51,15 @@ function fixtureDataset(side: "A" | "B"): Dataset {
 
 export default function ReconciliationEngine() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const role = useRole((s) => s.role);
   const allowed = can(role, "run_match");
-  const { sourceA: stagedA, sourceB: stagedB } = useUploadStore();
+
+  const urlReconId = searchParams.get("reconId");
+  const selectedReconId = useReconciliations((s) => s.selectedId);
+  const activeReconId = urlReconId || selectedReconId || null;
+  const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
+  const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
 
   const sourceA = useMemo(() => stagedA ?? fixtureDataset("A"), [stagedA]);
   const sourceB = useMemo(() => stagedB ?? fixtureDataset("B"), [stagedB]);

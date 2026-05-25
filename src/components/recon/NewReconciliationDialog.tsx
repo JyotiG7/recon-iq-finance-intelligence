@@ -20,6 +20,7 @@ const TYPES: ReconType[] = ["AR", "AP", "Bank", "Intercompany"];
 export function NewReconciliationDialog({ open, onOpenChange }: Props) {
   const navigate = useNavigate();
   const create = useReconciliations((s) => s.create);
+  const select = useReconciliations((s) => s.select);
   const [name, setName] = useState("");
   const [entity, setEntity] = useState<EntityCode>(entities[0].code);
   const [type, setType] = useState<ReconType>("AR");

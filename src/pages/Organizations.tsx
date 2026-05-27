@@ -154,13 +154,55 @@ export default function Organizations() {
             <DialogTrigger asChild>
               <Button size="sm" className="gap-2"><Plus className="size-3.5" />New organization</Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader><DialogTitle>Create a new organization</DialogTitle></DialogHeader>
               <form onSubmit={createOrg} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="org-name">Organization name</Label>
                   <Input id="org-name" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Acme Holdings" required minLength={2} maxLength={80} />
                   <p className="text-[11px] text-muted-foreground">You'll become the owner. A unique slug is generated automatically.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Parent entity</Label>
+                    <Select value={newParent} onValueChange={setNewParent}>
+                      <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">— None (top-level) —</SelectItem>
+                        {DEMO_ENTITIES.map((e) => (
+                          <SelectItem key={e.code} value={e.code}>{e.flag} {e.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Reconciliation owner</Label>
+                    <Input value={newReconOwner} onChange={(e) => setNewReconOwner(e.target.value)} placeholder="e.g. Vishal Saxena" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Tax identification no.</Label>
+                    <Input value={newTaxId} onChange={(e) => setNewTaxId(e.target.value)} placeholder="PAN / VAT / EIN" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Default currency</Label>
+                    <Select value={newCurrency} onValueChange={setNewCurrency}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {CURRENCY_LOV.map((c) => <SelectItem key={c.code} value={c.code}>{c.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Recon approval hierarchy</Label>
+                  <Select value={newApproval} onValueChange={(v) => setNewApproval(v as typeof newApproval)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {APPROVAL_HIERARCHY_LOV.map((a) => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <DialogFooter>
                   <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>

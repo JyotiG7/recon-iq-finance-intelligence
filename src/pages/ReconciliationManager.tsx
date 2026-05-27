@@ -181,7 +181,10 @@ export default function ReconciliationManager() {
                     <span className="text-[11px] text-muted-foreground">{entityName(selected.entity)} · {selected.currency}</span>
                   </div>
                 </div>
-                <div className="flex gap-2 shrink-0">
+                <div className="flex gap-2 shrink-0 flex-wrap">
+                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditTarget(selected)}>
+                    <Settings2 className="size-3.5" /> Edit details
+                  </Button>
                   <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setRenameTarget(selected)}>
                     <Pencil className="size-3.5" /> Rename
                   </Button>
@@ -191,12 +194,7 @@ export default function ReconciliationManager() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <Stat label="Owner" value={selected.owner} />
-                <Stat label="Matched" value={`${selected.matched.toLocaleString()} / ${selected.total.toLocaleString()}`} />
-                <Stat label="Exceptions" value={selected.exceptions ? String(selected.exceptions) : "—"} tone={selected.exceptions > 0 ? "warning" : undefined} />
-                <Stat label="Value" value={fmtCurrency(selected.value, selected.currency, true)} />
-              </div>
+              <DetailStats selected={selected} fallbackCurrency={orgExtras?.defaultCurrency} />
 
               <StagedSources reconId={selected.id} />
 

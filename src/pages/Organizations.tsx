@@ -260,7 +260,12 @@ export default function Organizations() {
             <div className="pl-4">├── <span className="text-foreground">KYC:</span> {activeOrg.kyc_status}
               {activeOrg.kyc_status !== "verified" && <> · <Link to="/onboarding/kyc" className="text-primary hover:underline">submit</Link></>}
             </div>
-            <div className="pl-4">└── <span className="text-foreground">Slug:</span> {activeOrg.slug}</div>
+            <div className="pl-4">├── <span className="text-foreground">Slug:</span> {activeOrg.slug}</div>
+            <div className="pl-4">├── <span className="text-foreground">Parent entity:</span> {orgExtras?.parentEntity ?? "—"}</div>
+            <div className="pl-4">├── <span className="text-foreground">Recon owner:</span> {orgExtras?.reconOwner ?? "—"}</div>
+            <div className="pl-4">├── <span className="text-foreground">Tax ID:</span> {orgExtras?.taxId ?? "—"}</div>
+            <div className="pl-4">├── <span className="text-foreground">Default currency:</span> {orgExtras?.defaultCurrency ?? "—"}</div>
+            <div className="pl-4">└── <span className="text-foreground">Approval hierarchy:</span> {orgExtras?.approvalHierarchy ?? "—"}</div>
           </div>
         </div>
       )}

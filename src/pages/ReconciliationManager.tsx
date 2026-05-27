@@ -72,7 +72,13 @@ export default function ReconciliationManager() {
     if (!selected && items.length > 0) select(items[0].id);
   }, [selected, items, select]);
 
-  const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+  const entityName = (code: string) => {
+    const demo = entities.find((e) => e.code === code);
+    if (demo) return demo.name;
+    const org = userOrgs.find((o) => o.id === code);
+    if (org) return org.name;
+    return code;
+  };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;

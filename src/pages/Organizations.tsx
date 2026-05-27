@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { entities as DEMO_ENTITIES } from "@/lib/mock/data";
+import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV } from "@/lib/stores/orgMetadata";
 
 interface OrgRow {
   id: string;
@@ -30,10 +33,17 @@ const kycTone: Record<KycStatus, string> = {
 
 export default function Organizations() {
   const { user, profile, org: activeOrg, membership, refresh } = useAuth();
+  const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
+  const setOrgExtras = useOrgMetadata((s) => s.set);
   const [rows, setRows] = useState<OrgRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newParent, setNewParent] = useState<string>("none");
+  const [newReconOwner, setNewReconOwner] = useState("");
+  const [newTaxId, setNewTaxId] = useState("");
+  const [newCurrency, setNewCurrency] = useState("USD");
+  const [newApproval, setNewApproval] = useState<"single" | "two_level" | "three_level">("two_level");
   const [createOpen, setCreateOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editName, setEditName] = useState<string | null>(null);

@@ -182,6 +182,15 @@ export default function ReconciliationEngine() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>
+            {reconItem && hasResults && (
+              <Button variant="outline" size="sm" className="gap-2" onClick={() => {
+                const next = useReconciliations.getState().closeAndRollover(reconItem.id);
+                if (next) {
+                  toast.success(`Period closed · rolled into ${next.period}`, { description: `New: ${next.id}` });
+                  navigate(`/engine?reconId=${encodeURIComponent(next.id)}`);
+                }
+              }}><CalendarCheck className="size-3.5" />Close & roll over</Button>
+            )}
             <LearningDialog />
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
             <Tooltip>

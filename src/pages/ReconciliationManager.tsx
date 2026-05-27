@@ -99,14 +99,21 @@ export default function ReconciliationManager() {
         title="Manage reconciliations"
         description="Create, select, rename or delete reconciliations. Pick one to add data and process."
         actions={
-          <Button size="sm" className="gap-2" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" /> New reconciliation
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="gap-2" onClick={() => setDetailFullWidth(!detailFullWidth)}>
+              {detailFullWidth ? <PanelLeftOpen className="size-3.5" /> : <PanelLeftClose className="size-3.5" />}
+              {detailFullWidth ? "Show list" : "Hide list"}
+            </Button>
+            <Button size="sm" className="gap-2" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-3.5" /> New reconciliation
+            </Button>
+          </div>
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-4">
+      <div className={cn("grid grid-cols-1 gap-4", detailFullWidth ? "" : "lg:grid-cols-[360px_1fr]")}>
         {/* LEFT: list */}
+        {!detailFullWidth && (
         <div className="rounded-xl border border-border bg-surface-1 shadow-card overflow-hidden flex flex-col max-h-[calc(100vh-220px)]">
           <div className="p-3 border-b border-border">
             <div className="relative">

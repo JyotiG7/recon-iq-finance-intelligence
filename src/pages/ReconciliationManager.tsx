@@ -160,6 +160,7 @@ export default function ReconciliationManager() {
             )}
           </ul>
         </div>
+        )}
 
         {/* RIGHT: detail */}
         <div className="rounded-xl border border-border bg-surface-1 shadow-card overflow-hidden">

@@ -23,6 +23,7 @@ interface OrgRow {
   created_at: string;
   role: AppRole;
   member_count: number;
+  kyc_tax_id?: string | null;
 }
 
 const kycTone: Record<KycStatus, string> = {

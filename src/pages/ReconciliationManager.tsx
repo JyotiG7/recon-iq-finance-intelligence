@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2 } from "lucide-react";
+import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2, PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,10 @@ import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { NewReconciliationDialog, RenameReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
+import { NewReconciliationDialog, RenameReconciliationDialog, EditReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/app/AuthProvider";
+import { useOrgMetadata } from "@/lib/stores/orgMetadata";
 import type { ReconciliationSummary } from "@/lib/types";
 
 export default function ReconciliationManager() {

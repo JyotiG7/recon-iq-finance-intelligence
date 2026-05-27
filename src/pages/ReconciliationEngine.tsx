@@ -146,14 +146,28 @@ export default function ReconciliationEngine() {
   const learnPatterns = useLearning((s) => s.patterns);
   const learnLog = useLearning((s) => s.log);
 
+  const applyRunResult = useReconciliations((s) => s.applyRunResult);
+
+  const syncToRecon = (nextMatches: MatchRow[]) => {
+    if (!activeReconId) return;
+    const total = sourceA.rows.length + sourceB.rows.length;
+    const matched = nextMatches
+      .filter((x) => x.status === "accepted" || x.status === "auto")
+      .reduce((s, x) => s + x.aSide.length + x.bSide.length, 0);
+    const exceptions = nextMatches.filter((x) => x.status === "rejected").length + unmatched.a.length + unmatched.b.length;
+    applyRunResult(activeReconId, { matched, total, exceptions });
+  };
+
   const accept = (m: MatchRow) => {
     recordLearning(m, "accept");
-    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "accepted" } : x));
-    toast.success(`Accepted ${m.id}`, { description: "Learned for future matches" });
+    const next = matches.map((x) => x.id === m.id ? { ...x, status: "accepted" as const } : x);
+    setMatches(next); syncToRecon(next);
+    toast.success(`Accepted ${m.id}`, { description: "Learned · dashboard updated" });
   };
   const reject = (m: MatchRow) => {
     recordLearning(m, "reject");
-    setMatches((arr) => arr.map((x) => x.id === m.id ? { ...x, status: "rejected" } : x));
+    const next = matches.map((x) => x.id === m.id ? { ...x, status: "rejected" as const } : x);
+    setMatches(next); syncToRecon(next);
     toast(`Rejected ${m.id} · sent to exceptions`);
   };
 

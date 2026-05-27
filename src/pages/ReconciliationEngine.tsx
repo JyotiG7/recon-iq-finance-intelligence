@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle } from "lucide-react";
+import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle, CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -30,6 +30,8 @@ import { buildInsight } from "@/lib/recon/learning";
 import { ApprovalChip } from "@/components/recon/ApprovalChip";
 import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
 import { useApprovals } from "@/lib/stores/approvals";
+import { ReconBreakdownChart } from "@/components/recon/ReconBreakdownChart";
+
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {
@@ -180,6 +182,15 @@ export default function ReconciliationEngine() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>
+            {reconItem && hasResults && (
+              <Button variant="outline" size="sm" className="gap-2" onClick={() => {
+                const next = useReconciliations.getState().closeAndRollover(reconItem.id);
+                if (next) {
+                  toast.success(`Period closed · rolled into ${next.period}`, { description: `New: ${next.id}` });
+                  navigate(`/engine?reconId=${encodeURIComponent(next.id)}`);
+                }
+              }}><CalendarCheck className="size-3.5" />Close & roll over</Button>
+            )}
             <LearningDialog />
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
             <Tooltip>
@@ -221,6 +232,13 @@ export default function ReconciliationEngine() {
         <Chip label="Suggested" value={summary.suggested} tone="warning" />
         <Chip label="Unmatched" value={summary.unmatched} tone="danger" />
       </div>
+
+      {hasResults && (
+        <div className="mb-4">
+          <ReconBreakdownChart matches={matches} unmatched={unmatched} period={reconItem?.period} />
+        </div>
+      )}
+
 
       {/* Run stepper */}
       <AnimatePresence>

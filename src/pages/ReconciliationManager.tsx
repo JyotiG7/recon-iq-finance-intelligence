@@ -178,7 +178,7 @@ export default function ReconciliationManager() {
                   <div className="flex items-center gap-2 mt-2 flex-wrap">
                     <ReconStatusBadge status={selected.status} />
                     <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-2 border border-border">{selected.type}</span>
-                    <span className="text-[11px] text-muted-foreground">{entityName(selected.entity)} · {selected.currency}</span>
+                    <span className="text-[11px] text-muted-foreground">{entityName(selected.entity)} · {selected.currency || orgExtras?.defaultCurrency || "—"}</span>
                   </div>
                 </div>
                 <div className="flex gap-2 shrink-0 flex-wrap">

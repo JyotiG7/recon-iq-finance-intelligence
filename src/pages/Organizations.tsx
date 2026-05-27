@@ -8,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { entities as DEMO_ENTITIES } from "@/lib/mock/data";
+import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV } from "@/lib/stores/orgMetadata";
 
 interface OrgRow {
   id: string;
@@ -30,10 +33,17 @@ const kycTone: Record<KycStatus, string> = {
 
 export default function Organizations() {
   const { user, profile, org: activeOrg, membership, refresh } = useAuth();
+  const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
+  const setOrgExtras = useOrgMetadata((s) => s.set);
   const [rows, setRows] = useState<OrgRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
+  const [newParent, setNewParent] = useState<string>("none");
+  const [newReconOwner, setNewReconOwner] = useState("");
+  const [newTaxId, setNewTaxId] = useState("");
+  const [newCurrency, setNewCurrency] = useState("USD");
+  const [newApproval, setNewApproval] = useState<"single" | "two_level" | "three_level">("two_level");
   const [createOpen, setCreateOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editName, setEditName] = useState<string | null>(null);
@@ -77,8 +87,19 @@ export default function Organizations() {
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      toast.success("Organization created", { description: data?.organization?.name });
-      setNewName("");
+      const created = data?.organization;
+      if (created?.id) {
+        setOrgExtras(created.id, {
+          parentEntity: newParent !== "none" ? newParent : undefined,
+          reconOwner: newReconOwner.trim() || undefined,
+          taxId: newTaxId.trim() || undefined,
+          defaultCurrency: newCurrency,
+          approvalHierarchy: newApproval,
+        });
+      }
+      toast.success("Organization created", { description: created?.name });
+      setNewName(""); setNewParent("none"); setNewReconOwner(""); setNewTaxId("");
+      setNewCurrency("USD"); setNewApproval("two_level");
       setCreateOpen(false);
       await refresh();
       load();
@@ -133,13 +154,55 @@ export default function Organizations() {
             <DialogTrigger asChild>
               <Button size="sm" className="gap-2"><Plus className="size-3.5" />New organization</Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-lg">
               <DialogHeader><DialogTitle>Create a new organization</DialogTitle></DialogHeader>
               <form onSubmit={createOrg} className="space-y-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="org-name">Organization name</Label>
                   <Input id="org-name" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Acme Holdings" required minLength={2} maxLength={80} />
                   <p className="text-[11px] text-muted-foreground">You'll become the owner. A unique slug is generated automatically.</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Parent entity</Label>
+                    <Select value={newParent} onValueChange={setNewParent}>
+                      <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">— None (top-level) —</SelectItem>
+                        {DEMO_ENTITIES.map((e) => (
+                          <SelectItem key={e.code} value={e.code}>{e.flag} {e.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Reconciliation owner</Label>
+                    <Input value={newReconOwner} onChange={(e) => setNewReconOwner(e.target.value)} placeholder="e.g. Vishal Saxena" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label>Tax identification no.</Label>
+                    <Input value={newTaxId} onChange={(e) => setNewTaxId(e.target.value)} placeholder="PAN / VAT / EIN" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Default currency</Label>
+                    <Select value={newCurrency} onValueChange={setNewCurrency}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {CURRENCY_LOV.map((c) => <SelectItem key={c.code} value={c.code}>{c.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Recon approval hierarchy</Label>
+                  <Select value={newApproval} onValueChange={(v) => setNewApproval(v as typeof newApproval)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {APPROVAL_HIERARCHY_LOV.map((a) => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <DialogFooter>
                   <Button type="button" variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
@@ -197,7 +260,12 @@ export default function Organizations() {
             <div className="pl-4">├── <span className="text-foreground">KYC:</span> {activeOrg.kyc_status}
               {activeOrg.kyc_status !== "verified" && <> · <Link to="/onboarding/kyc" className="text-primary hover:underline">submit</Link></>}
             </div>
-            <div className="pl-4">└── <span className="text-foreground">Slug:</span> {activeOrg.slug}</div>
+            <div className="pl-4">├── <span className="text-foreground">Slug:</span> {activeOrg.slug}</div>
+            <div className="pl-4">├── <span className="text-foreground">Parent entity:</span> {orgExtras?.parentEntity ?? "—"}</div>
+            <div className="pl-4">├── <span className="text-foreground">Recon owner:</span> {orgExtras?.reconOwner ?? "—"}</div>
+            <div className="pl-4">├── <span className="text-foreground">Tax ID:</span> {orgExtras?.taxId ?? "—"}</div>
+            <div className="pl-4">├── <span className="text-foreground">Default currency:</span> {orgExtras?.defaultCurrency ?? "—"}</div>
+            <div className="pl-4">└── <span className="text-foreground">Approval hierarchy:</span> {orgExtras?.approvalHierarchy ?? "—"}</div>
           </div>
         </div>
       )}

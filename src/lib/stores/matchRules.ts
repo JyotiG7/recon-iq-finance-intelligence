@@ -3,19 +3,19 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { idbStorage } from "./persistStorage";
 import type { EntityCode } from "@/lib/types";
 
-export type RuleType = "exact" | "transformation" | "tolerance" | "aggregation";
+export type RuleType = "exact" | "transformation" | "tolerance" | "aggregation" | "net_amount" | "dr_vs_cr";
 export type RuleScope = "global" | "vendor" | "account";
 export type RulePriority = "high" | "medium" | "low";
 
 export interface RuleConditions {
-  /** Reference logic, e.g. "INV-####", "strip_prefix:PO-", "trim", "uppercase" */
   referenceLogic?: string;
-  /** Absolute amount tolerance in base currency */
   amountTolerance?: number;
-  /** Date window in days both sides */
   dateWindowDays?: number;
-  /** Restrict to specific entities (empty = all) */
   entities?: EntityCode[];
+  /** Net Amount rule: AI auto-creates a net amount column from Dr/Cr. */
+  netAmount?: boolean;
+  /** Dr vs Cr rule: +ve net Source A matches −ve net Source B (and vice-versa). */
+  drVsCr?: boolean;
 }
 
 export interface MatchRule {

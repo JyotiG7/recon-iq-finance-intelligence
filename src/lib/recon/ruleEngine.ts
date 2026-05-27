@@ -82,14 +82,17 @@ const WEIGHTS: Record<MatchRule["type"], { ref: number; amt: number; date: numbe
   transformation: { ref: 0.40, amt: 0.35, date: 0.15, ent: 0.10 },
   tolerance:      { ref: 0.20, amt: 0.50, date: 0.20, ent: 0.10 },
   aggregation:    { ref: 0.30, amt: 0.40, date: 0.20, ent: 0.10 },
+  net_amount:     { ref: 0.20, amt: 0.55, date: 0.15, ent: 0.10 },
+  dr_vs_cr:       { ref: 0.15, amt: 0.60, date: 0.15, ent: 0.10 },
 };
 
-// Minimum composite score required to accept a match per type (0-1)
 const ACCEPT_THRESHOLD: Record<MatchRule["type"], number> = {
   exact: 0.92,
   transformation: 0.78,
   tolerance: 0.70,
   aggregation: 0.65,
+  net_amount: 0.72,
+  dr_vs_cr: 0.70,
 };
 
 function transformRef(raw: string, logic?: string): string {

@@ -35,6 +35,8 @@ const TYPE_LABEL: Record<RuleType, string> = {
   transformation: "Transformation Match",
   tolerance: "Tolerance Match",
   aggregation: "Aggregation Match",
+  net_amount: "Net Amount (AI)",
+  dr_vs_cr: "Dr vs Cr Match",
 };
 
 const TYPE_BLURB: Record<RuleType, string> = {
@@ -42,6 +44,8 @@ const TYPE_BLURB: Record<RuleType, string> = {
   transformation: "Normalize references (strip prefixes, casing) before matching.",
   tolerance: "Allow small variances in amount or date window.",
   aggregation: "Group many lines into one and match the rollup.",
+  net_amount: "AI builds a net amount column (Dr − Cr) on each source and reconciles on the net.",
+  dr_vs_cr: "Pair +ve net on Source A with −ve net on Source B (and vice-versa).",
 };
 
 const PRIORITY_TONE: Record<RulePriority, string> = {
@@ -160,6 +164,8 @@ export default function RuleEngine() {
         amountTolerance: Number(draft.amountTolerance) || 0,
         dateWindowDays: Number(draft.dateWindowDays) || 0,
         entities: draft.entities.length ? draft.entities : undefined,
+        netAmount: draft.type === "net_amount" ? true : undefined,
+        drVsCr: draft.type === "dr_vs_cr" ? true : undefined,
       },
       source: "manual",
     };

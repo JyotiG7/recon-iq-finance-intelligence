@@ -233,6 +233,11 @@ export default function ReconciliationManager() {
         reconId={renameTarget?.id ?? null}
         currentName={renameTarget?.name ?? ""}
       />
+      <EditReconciliationDialog
+        open={!!editTarget}
+        onOpenChange={(o) => !o && setEditTarget(null)}
+        recon={editTarget}
+      />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent className="rounded-xl">

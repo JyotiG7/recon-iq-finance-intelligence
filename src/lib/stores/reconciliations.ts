@@ -23,15 +23,19 @@ interface RunResult {
   exceptions?: number;
   status?: ReconStatus;
   lastRun?: string;
+  value?: number;
 }
 
 interface ReconState {
   items: ReconciliationSummary[];
   selectedId: string | null;
+  detailFullWidth: boolean;
   create: (input: CreateInput) => ReconciliationSummary;
+  update: (id: string, patch: Partial<ReconciliationSummary>) => void;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
   select: (id: string | null) => void;
+  setDetailFullWidth: (v: boolean) => void;
   applyRunResult: (id: string, result: RunResult) => void;
   setStatus: (id: string, status: ReconStatus) => void;
   closeAndRollover: (id: string) => ReconciliationSummary | null;

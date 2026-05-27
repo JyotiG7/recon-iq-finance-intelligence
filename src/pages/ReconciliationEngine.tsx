@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle } from "lucide-react";
+import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle, CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";

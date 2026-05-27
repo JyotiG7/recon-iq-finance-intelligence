@@ -61,7 +61,11 @@ export const useReconciliations = create<ReconState>()(
     (set, get) => ({
       items: seed,
       selectedId: null,
+      detailFullWidth: false,
       select: (id) => set({ selectedId: id }),
+      setDetailFullWidth: (v) => set({ detailFullWidth: v }),
+      update: (id, patch) =>
+        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
       create: (input) => {
         const item: ReconciliationSummary = {
           id: nextId(get().items),

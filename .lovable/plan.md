@@ -1,71 +1,45 @@
-## Problem with the current workflow
+# Fix: Organizations, Settings, Reconciliation Manager
 
-Today the flow is disconnected:
+Scope is strictly the issues listed. No backend schema changes — extended fields (parent entity, recon owner, tax ID, currency, approval hierarchy) keep living in the existing local `useOrgMetadata` store, but are now surfaced everywhere and made editable.
 
-- **Reconciliation Manager** lets you pick a reconciliation and click **Add data**, navigating to `/upload?reconId=…`.
-- **`UploadCenter`** (also embedded in `Workspace → Data Upload`) ignores `reconId`. It writes to a **single global** `sourceA` / `sourceB` slot in `useUploadStore` ([`src/lib/stores/upload.ts`](src/lib/stores/upload.ts)).
-- Result: every reconciliation shares the same two staged files. Uploading data for "AR – Top 50 customers" silently overwrites whatever was staged for "Bank – HSBC USD", and the upload screen never shows which reconciliation the data belongs to.
+---
 
-The user wants Data Upload to always be **scoped to a chosen reconciliation**, and to be **prompted to pick one** if none is selected.
+## 1. Organizations page (`src/pages/Organizations.tsx`)
 
-## What to build
+**Issue → Fix**
 
-### 1. Per-reconciliation upload slots
-Refactor `useUploadStore` so datasets are keyed by `reconId`:
+- *Parent Entity / Recon Owner / Tax ID / Default Currency / Approval Hierarchy "missing"* — fields exist in the create dialog but are invisible in the All Organizations table. Add five new columns to that table (Parent, Recon owner, Tax ID, Currency, Approval), reading from `useOrgMetadata.byOrg[org.id]`.
+- *All fields should be editable, even for verified orgs* — replace the static rows in the active-org "tree" block with inline editable controls (Input + Select). Save writes through `useOrgMetadata.set(...)`; org **name** continues to save via `supabase.from('organizations').update`. No KYC gating on these UI-only fields.
+- *Org Tree once parent is associated* — under the active org card, render a compact ASCII tree built by grouping `rows` by their `parentEntity` (from metadata). Top-level orgs first, then children indented. Falls back to "No parent links yet" when empty.
+- *"KYC is pending — what is this?"* — add an inline help popover (info icon next to the KYC badge) explaining: "KYC verifies your organisation's legal identity. Until verified you can read data but can't write transactions, matches or rules." Link to `/onboarding/kyc`.
+- *Tax ID entered in KYC but not visible* — when loading orgs, also fetch the latest `org_kyc_submissions.tax_id` per org id (single query, `in` filter) and, if `useOrgMetadata.get(orgId).taxId` is empty, hydrate it from the KYC row so it shows in the table and is editable.
 
-```text
-byRecon: Record<reconId, { sourceA?, sourceB?, sourceAStagedAt?, sourceBStagedAt? }>
-```
+## 2. Settings page (`src/pages/Settings.tsx`)
 
-API becomes `setSource(reconId, side, ds)`, `clearSource(reconId, side)`, `getSlot(reconId)`. Add a one-time migration that, on hydrate, moves any pre-existing global `sourceA`/`sourceB` under the currently-selected `reconId` (or drops them if none).
+- *Default entity should follow the entity selected at the top* — read the active org from `useAuth().org` and the selected entity from the top entity switcher (already in `Sidebar` / `TopBar`; lives in `useReconciliations` filters or `useAuth`). Pre-select / highlight the matching button in the "Default entity" grid, and label it "Currently active". Clicking another entity persists as the user's default via `useOrgMetadata.set(activeOrg.id, { defaultEntity: code })` (add `defaultEntity` to the `OrgExtras` interface).
 
-### 2. Reconciliation context in UploadCenter
-- Resolve active `reconId` in this order: `?reconId=` URL param → `useReconciliations().selectedId`.
-- If resolved → call `select(reconId)` to keep the store in sync and render a **scope banner** at the top of `UploadCenter`:
-  - Shows reconciliation name, ID, type, entity, period.
-  - **Change** button opens a small picker (shadcn `Select` over existing items) + "Create new reconciliation" link that opens `NewReconciliationDialog`. Choosing one updates `selectedId` and URL.
-- If **no `reconId` resolved** → render a **blocker card** in place of the dropzone:
-  - Headline: "Pick a reconciliation to upload data into".
-  - Same picker + "Create new" link.
-  - Dropzone, sheet picker, mapping UI, demo seeders, and Stage-as-Source buttons are all disabled until a reconciliation is chosen.
+## 3. Reconciliation Manager (`src/pages/ReconciliationManager.tsx`, `NewReconciliationDialog.tsx`, `reconciliations.ts`)
 
-### 3. Wire all upload entry points
-- Sidebar "Data Upload" (`/workspace?tab=upload`) → blocker if no `selectedId`.
-- Manager "Add data" already passes `?reconId=` → just consumed by UploadCenter.
-- Reconciliations table row → add an **Upload data** affordance that calls `select(r.id)` and navigates to `/workspace?tab=upload` (or `/upload?reconId=…`).
-- `Workspace` reads `reconId` from URL and forwards into `UploadCenter` (URL is the source of truth, so no prop drilling needed beyond what URL already gives).
+- *Reconciliation details not updatable* — add an `EditReconciliationDialog` (refactor of `NewReconciliationDialog`, sharing the same fields: name, entity, type, period, owner, currency, SLA, approval hierarchy). Wire a new **Edit** button next to Rename/Delete. Add `update(id, patch)` to the `useReconciliations` store. Rename button stays as a quick action.
+- *Manage page split in 2* — keep the list+detail layout but make it collapsible: add a toggle that hides the left list and lets the detail span full-width (state persisted in the recon store as `detailFullWidth`). Default remains the two-pane view.
+- *Currency falls back to Organization* — in `useReconciliations.create`, when `input.currency` is empty/undefined, use `useOrgMetadata.get(activeOrgId).defaultCurrency` (passed in from the dialog) before falling back to entity currency. Apply the same fallback in the Edit dialog. Document the precedence: dataset → recon → org default → entity default.
+- *Entity ID showing UUID instead of name* — `entityName()` in `ReconciliationManager.tsx` only checks demo entities. Extend it to also look up `userOrgs` (load via the same `organization_members` query already used in `NewReconciliationDialog`) and return the org `name` when the code matches an org UUID. Apply in both the list row and the detail header.
+- *Value coming as zero* — when `selected.value === 0` and `selected.total > 0`, compute the displayed value from the active upload slot for that recon: sum `Math.abs(amount)` over `sourceA?.rows ?? []` + `sourceB?.rows ?? []`. If still zero, show "—" instead of `$0.00`. The stored `value` is also refreshed by `applyRunResult` whenever a run completes (extend `RunResult` with optional `value`, and have `ReconciliationEngine` pass the matched sum).
 
-### 4. Surface scoping everywhere it matters
-- `StagedCard` reads from the per-recon slot, so each reconciliation shows only its own staged files.
-- Reconciliation Manager detail panel shows "Source A staged · Source B staged" chips for the selected reconciliation, computed from `byRecon[selected.id]`.
-- "Open Reconciliation Engine" CTA (visible when both sides are staged) passes `?reconId=…` so the engine knows which slot to run.
+---
 
-### 5. Engine read path
-`ReconciliationEngine` currently pulls from the global `sourceA`/`sourceB`. Update it to read `byRecon[activeReconId]` using the same resolution rule (URL → selectedId), and show the active reconciliation name in its header. No matching-logic changes — only the data source.
+## Technical notes
 
-## Out of scope
-- Backend persistence of uploads (still local/IndexedDB via existing `idbStorage`).
-- Multi-file (>2 sources) per reconciliation.
-- Sharing uploaded data across reconciliations.
-- Auth/RLS changes; this is purely client-side state plumbing on top of existing mocks.
+- `OrgExtras` gains two optional fields: `defaultEntity?: EntityCode | string` and (already present) `defaultCurrency`. Local-storage only; no migration needed.
+- `useReconciliations` gains `update(id, patch: Partial<ReconciliationSummary>)` and an optional `detailFullWidth: boolean` flag.
+- `applyRunResult` signature extended with optional `value: number`; existing callers stay valid.
+- No new tables, no edge-function changes, no auth changes.
+- Files touched:
+  - `src/pages/Organizations.tsx` (columns, inline edit, KYC help, org tree, KYC tax-id hydrate)
+  - `src/pages/Settings.tsx` (default entity reflects active org)
+  - `src/pages/ReconciliationManager.tsx` (edit button, collapsible layout, entity name resolution, value fallback)
+  - `src/components/recon/NewReconciliationDialog.tsx` → extract a shared `ReconciliationFormFields` + add `EditReconciliationDialog`
+  - `src/lib/stores/reconciliations.ts` (`update`, `detailFullWidth`, currency fallback, value in run result)
+  - `src/lib/stores/orgMetadata.ts` (add `defaultEntity` field)
 
-## Files touched
-
-- `src/lib/stores/upload.ts` — per-recon shape + migration + new selectors.
-- `src/pages/UploadCenter.tsx` — scope banner, blocker, picker, write through `setSource(reconId, …)`.
-- `src/pages/ReconciliationManager.tsx` — show staged chips; "Add data" unchanged (already passes `reconId`).
-- `src/pages/Reconciliations.tsx` — row dropdown's "Upload data" calls `select(r.id)` and navigates with `?reconId=`.
-- `src/pages/ReconciliationEngine.tsx` — read from per-recon slot; header shows active recon.
-- `src/pages/Workspace.tsx` — no logic change; URL already carries `reconId`.
-- `src/components/recon/NewReconciliationDialog.tsx` — after create, call `select(item.id)` so the new reconciliation is immediately the scoped one (small tweak).
-
-## UX flow after the change
-
-```text
-Sidebar → Data Upload
-  └─ no reconciliation chosen?  →  [Pick a reconciliation ▾] [+ New]
-                                   (dropzone disabled)
-  └─ chosen / coming from Manager → banner:
-        "Uploading into: AR – Top 50 customers (REC-2611-001) [Change]"
-        dropzone + mapping + Stage Source A/B all write to that reconciliation's slot.
-```
+No design-token violations introduced (all new UI reuses existing semantic tokens and shadcn primitives).

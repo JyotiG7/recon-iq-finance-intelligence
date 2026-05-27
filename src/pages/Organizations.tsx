@@ -87,8 +87,19 @@ export default function Organizations() {
       });
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
-      toast.success("Organization created", { description: data?.organization?.name });
-      setNewName("");
+      const created = data?.organization;
+      if (created?.id) {
+        setOrgExtras(created.id, {
+          parentEntity: newParent !== "none" ? newParent : undefined,
+          reconOwner: newReconOwner.trim() || undefined,
+          taxId: newTaxId.trim() || undefined,
+          defaultCurrency: newCurrency,
+          approvalHierarchy: newApproval,
+        });
+      }
+      toast.success("Organization created", { description: created?.name });
+      setNewName(""); setNewParent("none"); setNewReconOwner(""); setNewTaxId("");
+      setNewCurrency("USD"); setNewApproval("two_level");
       setCreateOpen(false);
       await refresh();
       load();

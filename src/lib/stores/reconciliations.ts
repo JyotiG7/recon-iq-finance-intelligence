@@ -118,6 +118,7 @@ export const useReconciliations = create<ReconState>()(
               matched,
               total,
               exceptions: result.exceptions ?? r.exceptions,
+              value: result.value ?? r.value,
               status,
               lastRun: result.lastRun ?? "just now",
             };

@@ -59,6 +59,19 @@ export default function Organizations() {
       .select("role, organization_id, organizations:organization_id(id, name, slug, kyc_status, created_at)")
       .eq("user_id", user.id);
 
+    const orgIds = ((memberships ?? []) as any[]).map((m) => m.organizations?.id).filter(Boolean);
+    const taxByOrg: Record<string, string | null> = {};
+    if (orgIds.length > 0) {
+      const { data: kyc } = await supabase
+        .from("org_kyc_submissions")
+        .select("organization_id, tax_id, created_at")
+        .in("organization_id", orgIds)
+        .order("created_at", { ascending: false });
+      for (const row of (kyc ?? []) as any[]) {
+        if (!taxByOrg[row.organization_id]) taxByOrg[row.organization_id] = row.tax_id;
+      }
+    }
+
     const list: OrgRow[] = [];
     for (const m of (memberships ?? []) as any[]) {
       const o = m.organizations;
@@ -70,7 +83,13 @@ export default function Organizations() {
       list.push({
         id: o.id, name: o.name, slug: o.slug, kyc_status: o.kyc_status,
         created_at: o.created_at, role: m.role, member_count: count ?? 0,
+        kyc_tax_id: taxByOrg[o.id] ?? null,
       });
+      // Hydrate metadata store with KYC tax id when local is empty
+      const cur = useOrgMetadata.getState().byOrg[o.id];
+      if (taxByOrg[o.id] && !cur?.taxId) {
+        setOrgExtras(o.id, { taxId: taxByOrg[o.id] as string });
+      }
     }
     list.sort((a, b) => a.name.localeCompare(b.name));
     setRows(list);

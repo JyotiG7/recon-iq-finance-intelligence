@@ -285,3 +285,22 @@ function StagedSources({ reconId }: { reconId: string }) {
     </div>
   );
 }
+
+function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationSummary; fallbackCurrency?: string }) {
+  const { sourceA, sourceB } = useActiveUploadSlot(selected.id);
+  const stagedSum =
+    (sourceA?.stats.sumAmount ? Math.abs(sourceA.stats.sumAmount) : 0) +
+    (sourceB?.stats.sumAmount ? Math.abs(sourceB.stats.sumAmount) : 0);
+  const effectiveValue = selected.value || stagedSum;
+  const currency = selected.currency || fallbackCurrency || "USD";
+  const stagedTotal = (sourceA?.rows.length ?? 0) + (sourceB?.rows.length ?? 0);
+  const effectiveTotal = selected.total || stagedTotal;
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <Stat label="Owner" value={selected.owner} />
+      <Stat label="Matched" value={`${selected.matched.toLocaleString()} / ${effectiveTotal.toLocaleString()}`} />
+      <Stat label="Exceptions" value={selected.exceptions ? String(selected.exceptions) : "—"} tone={selected.exceptions > 0 ? "warning" : undefined} />
+      <Stat label="Value" value={effectiveValue > 0 ? fmtCurrency(effectiveValue, currency, true) : "—"} />
+    </div>
+  );
+}

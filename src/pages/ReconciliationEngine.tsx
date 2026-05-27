@@ -233,6 +233,13 @@ export default function ReconciliationEngine() {
         <Chip label="Unmatched" value={summary.unmatched} tone="danger" />
       </div>
 
+      {hasResults && (
+        <div className="mb-4">
+          <ReconBreakdownChart matches={matches} unmatched={unmatched} period={reconItem?.period} />
+        </div>
+      )}
+
+
       {/* Run stepper */}
       <AnimatePresence>
         {running && (

@@ -139,14 +139,25 @@ function inScope(rule: MatchRule, tx: Transaction, entityCode?: string): boolean
 
 function passesGates(rule: MatchRule, a: Transaction, b: Transaction): boolean {
   const tol = rule.conditions.amountTolerance ?? 0;
-  if (rule.type === "exact" && Math.abs(a.amount - b.amount) > 0) return false;
-  if (rule.type !== "aggregation" && Math.abs(a.amount - b.amount) > tol + 0.01) {
-    // tolerance gate (aggregation handled separately)
-    if (tol === 0 && rule.type !== "exact") {
-      // permit small fp drift
+
+  // Sign-aware amount gate for Dr vs Cr: |a| ≈ |b| AND opposite signs.
+  if (rule.type === "dr_vs_cr") {
+    if (a.amount === 0 || b.amount === 0) return false;
+    if (Math.sign(a.amount) === Math.sign(b.amount)) return false;
+    const diff = Math.abs(Math.abs(a.amount) - Math.abs(b.amount));
+    if (diff > Math.max(tol, 0.01)) return false;
+  } else if (rule.type === "net_amount") {
+    // Net amount: AI nets Dr & Cr; pair compares absolute nets either direction.
+    const diff = Math.abs(Math.abs(a.amount) - Math.abs(b.amount));
+    if (diff > Math.max(tol, 0.01)) return false;
+  } else if (rule.type === "exact") {
+    if (Math.abs(a.amount - b.amount) > 0) return false;
+  } else if (rule.type !== "aggregation") {
+    if (tol === 0) {
       if (Math.abs(a.amount - b.amount) > 0.01) return false;
-    } else if (tol > 0 && Math.abs(a.amount - b.amount) > tol) return false;
+    } else if (Math.abs(a.amount - b.amount) > tol) return false;
   }
+
   const win = rule.conditions.dateWindowDays ?? 0;
   if (win > 0) {
     const days = Math.abs(Date.parse(a.date) - Date.parse(b.date)) / 86400000;
@@ -159,13 +170,18 @@ function scorePair(rule: MatchRule, a: Transaction, b: Transaction, entityA?: st
   const refA = transformRef(a.reference || a.normalizedRef, rule.conditions.referenceLogic);
   const refB = transformRef(b.reference || b.normalizedRef, rule.conditions.referenceLogic);
   const reference = refSimilarity(refA, refB);
-  const amount = amountCloseness(a.amount, b.amount);
+  // For Dr vs Cr & Net Amount, score amount on absolute values so sign flips don't punish.
+  const amount =
+    rule.type === "dr_vs_cr" || rule.type === "net_amount"
+      ? amountCloseness(Math.abs(a.amount), Math.abs(b.amount))
+      : amountCloseness(a.amount, b.amount);
   const date = dateProximity(a.date, b.date, rule.conditions.dateWindowDays || 7);
   const entity = entityA && entityB ? (entityA === entityB ? 1 : 0) : 1;
   const w = WEIGHTS[rule.type];
   const composite = reference * w.ref + amount * w.amt + date * w.date + entity * w.ent;
   return { reference, amount, date, entity, composite };
 }
+
 
 export interface RunOptions {
   /** Optional entity code per transaction id, used for entity scoring/filter */

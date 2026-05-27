@@ -30,6 +30,8 @@ import { buildInsight } from "@/lib/recon/learning";
 import { ApprovalChip } from "@/components/recon/ApprovalChip";
 import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
 import { useApprovals } from "@/lib/stores/approvals";
+import { ReconBreakdownChart } from "@/components/recon/ReconBreakdownChart";
+
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
 function fixtureDataset(side: "A" | "B"): Dataset {

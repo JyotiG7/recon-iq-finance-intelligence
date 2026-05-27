@@ -164,6 +164,8 @@ export default function RuleEngine() {
         amountTolerance: Number(draft.amountTolerance) || 0,
         dateWindowDays: Number(draft.dateWindowDays) || 0,
         entities: draft.entities.length ? draft.entities : undefined,
+        netAmount: draft.type === "net_amount" ? true : undefined,
+        drVsCr: draft.type === "dr_vs_cr" ? true : undefined,
       },
       source: "manual",
     };

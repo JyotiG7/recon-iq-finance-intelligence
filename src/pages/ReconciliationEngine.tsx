@@ -157,7 +157,9 @@ export default function ReconciliationEngine() {
       .filter((x) => x.status === "accepted" || x.status === "auto")
       .reduce((s, x) => s + x.aSide.length + x.bSide.length, 0);
     const exceptions = nextMatches.filter((x) => x.status === "rejected").length + unmatched.a.length + unmatched.b.length;
-    applyRunResult(activeReconId, { matched, total, exceptions });
+    const value =
+      Math.abs(sourceA.stats?.sumAmount ?? 0) + Math.abs(sourceB.stats?.sumAmount ?? 0);
+    applyRunResult(activeReconId, { matched, total, exceptions, value });
   };
 
   const accept = (m: MatchRow) => {

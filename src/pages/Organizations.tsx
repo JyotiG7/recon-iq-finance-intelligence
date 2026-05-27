@@ -268,10 +268,44 @@ export default function Organizations() {
                 <div className="text-[12px] text-muted-foreground font-mono">/{activeOrg.slug}</div>
               </div>
             </div>
-            <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
-              <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
+                <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
+              </span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="text-muted-foreground hover:text-foreground" aria-label="What is KYC?"><HelpCircle className="size-3.5" /></button>
+                </PopoverTrigger>
+                <PopoverContent className="w-72 text-[12.5px] leading-5">
+                  <div className="font-medium mb-1">What is KYC?</div>
+                  <p className="text-muted-foreground">KYC (Know-Your-Customer) verifies your organisation's legal identity. Until verified you can read data but cannot write transactions, matches or rules.</p>
+                  {activeOrg.kyc_status !== "verified" && (
+                    <Link to="/onboarding/kyc" className="text-primary hover:underline text-[12px] inline-block mt-2">Submit KYC →</Link>
+                  )}
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
+
+          {/* Org tree (parent → children) */}
+          <div className="font-mono text-[12px] text-muted-foreground leading-6 border-t border-border pt-3 mb-3">
+            <div className="flex items-center gap-1.5 text-foreground font-sans font-medium mb-1"><GitBranch className="size-3.5" /> Organisation tree</div>
+            {(() => {
+              const extras = useOrgMetadata.getState().byOrg;
+              const children = rows.filter((r) => extras[r.id]?.parentEntity);
+              const parents = rows.filter((r) => !extras[r.id]?.parentEntity);
+              if (parents.length === 0) return <div>No organisations.</div>;
+              return parents.map((p) => (
+                <div key={p.id}>
+                  <div><span className="text-foreground">▸ {p.name}</span> <span className="text-[10.5px]">/{p.slug}</span></div>
+                  {children.filter((c) => extras[c.id]?.parentEntity === p.name || extras[c.id]?.parentEntity === p.id).map((c) => (
+                    <div key={c.id} className="pl-5">└── {c.name} <span className="text-[10.5px]">/{c.slug}</span></div>
+                  ))}
+                </div>
+              ));
+            })()}
+          </div>
+
 
           {/* Hierarchy tree */}
           <div className="font-mono text-[12.5px] text-muted-foreground leading-6 border-t border-border pt-4">

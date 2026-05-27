@@ -27,11 +27,32 @@ export default function ReconciliationManager() {
   const selectedId = useReconciliations((s) => s.selectedId);
   const select = useReconciliations((s) => s.select);
   const remove = useReconciliations((s) => s.remove);
+  const detailFullWidth = useReconciliations((s) => s.detailFullWidth);
+  const setDetailFullWidth = useReconciliations((s) => s.setDetailFullWidth);
+  const { user, org: activeOrg } = useAuth();
+  const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
 
   const [q, setQ] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
+  const [editTarget, setEditTarget] = useState<ReconciliationSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ReconciliationSummary | null>(null);
+
+  // Resolve org UUIDs → org names so entity codes that are actually org ids show readable labels.
+  const [userOrgs, setUserOrgs] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!user) return;
+      const { data } = await supabase
+        .from("organization_members")
+        .select("organizations:organization_id(id, name)")
+        .eq("user_id", user.id);
+      if (cancelled) return;
+      setUserOrgs((data ?? []).map((m: any) => m.organizations).filter(Boolean));
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   const filtered = useMemo(
     () =>

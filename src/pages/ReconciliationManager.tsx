@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2 } from "lucide-react";
+import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2, PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,7 +15,10 @@ import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { NewReconciliationDialog, RenameReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
+import { NewReconciliationDialog, RenameReconciliationDialog, EditReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
+import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/app/AuthProvider";
+import { useOrgMetadata } from "@/lib/stores/orgMetadata";
 import type { ReconciliationSummary } from "@/lib/types";
 
 export default function ReconciliationManager() {
@@ -24,11 +27,32 @@ export default function ReconciliationManager() {
   const selectedId = useReconciliations((s) => s.selectedId);
   const select = useReconciliations((s) => s.select);
   const remove = useReconciliations((s) => s.remove);
+  const detailFullWidth = useReconciliations((s) => s.detailFullWidth);
+  const setDetailFullWidth = useReconciliations((s) => s.setDetailFullWidth);
+  const { user, org: activeOrg } = useAuth();
+  const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
 
   const [q, setQ] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
+  const [editTarget, setEditTarget] = useState<ReconciliationSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ReconciliationSummary | null>(null);
+
+  // Resolve org UUIDs → org names so entity codes that are actually org ids show readable labels.
+  const [userOrgs, setUserOrgs] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!user) return;
+      const { data } = await supabase
+        .from("organization_members")
+        .select("organizations:organization_id(id, name)")
+        .eq("user_id", user.id);
+      if (cancelled) return;
+      setUserOrgs((data ?? []).map((m: any) => m.organizations).filter(Boolean));
+    })();
+    return () => { cancelled = true; };
+  }, [user?.id]);
 
   const filtered = useMemo(
     () =>
@@ -48,7 +72,13 @@ export default function ReconciliationManager() {
     if (!selected && items.length > 0) select(items[0].id);
   }, [selected, items, select]);
 
-  const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+  const entityName = (code: string) => {
+    const demo = entities.find((e) => e.code === code);
+    if (demo) return demo.name;
+    const org = userOrgs.find((o) => o.id === code);
+    if (org) return org.name;
+    return code;
+  };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;
@@ -69,14 +99,21 @@ export default function ReconciliationManager() {
         title="Manage reconciliations"
         description="Create, select, rename or delete reconciliations. Pick one to add data and process."
         actions={
-          <Button size="sm" className="gap-2" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" /> New reconciliation
-          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" className="gap-2" onClick={() => setDetailFullWidth(!detailFullWidth)}>
+              {detailFullWidth ? <PanelLeftOpen className="size-3.5" /> : <PanelLeftClose className="size-3.5" />}
+              {detailFullWidth ? "Show list" : "Hide list"}
+            </Button>
+            <Button size="sm" className="gap-2" onClick={() => setCreateOpen(true)}>
+              <Plus className="size-3.5" /> New reconciliation
+            </Button>
+          </div>
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[360px_1fr] gap-4">
+      <div className={cn("grid grid-cols-1 gap-4", detailFullWidth ? "" : "lg:grid-cols-[360px_1fr]")}>
         {/* LEFT: list */}
+        {!detailFullWidth && (
         <div className="rounded-xl border border-border bg-surface-1 shadow-card overflow-hidden flex flex-col max-h-[calc(100vh-220px)]">
           <div className="p-3 border-b border-border">
             <div className="relative">
@@ -123,6 +160,7 @@ export default function ReconciliationManager() {
             )}
           </ul>
         </div>
+        )}
 
         {/* RIGHT: detail */}
         <div className="rounded-xl border border-border bg-surface-1 shadow-card overflow-hidden">
@@ -140,10 +178,13 @@ export default function ReconciliationManager() {
                   <div className="flex items-center gap-2 mt-2 flex-wrap">
                     <ReconStatusBadge status={selected.status} />
                     <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-2 border border-border">{selected.type}</span>
-                    <span className="text-[11px] text-muted-foreground">{entityName(selected.entity)} · {selected.currency}</span>
+                    <span className="text-[11px] text-muted-foreground">{entityName(selected.entity)} · {selected.currency || orgExtras?.defaultCurrency || "—"}</span>
                   </div>
                 </div>
-                <div className="flex gap-2 shrink-0">
+                <div className="flex gap-2 shrink-0 flex-wrap">
+                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditTarget(selected)}>
+                    <Settings2 className="size-3.5" /> Edit details
+                  </Button>
                   <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setRenameTarget(selected)}>
                     <Pencil className="size-3.5" /> Rename
                   </Button>
@@ -153,12 +194,7 @@ export default function ReconciliationManager() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <Stat label="Owner" value={selected.owner} />
-                <Stat label="Matched" value={`${selected.matched.toLocaleString()} / ${selected.total.toLocaleString()}`} />
-                <Stat label="Exceptions" value={selected.exceptions ? String(selected.exceptions) : "—"} tone={selected.exceptions > 0 ? "warning" : undefined} />
-                <Stat label="Value" value={fmtCurrency(selected.value, selected.currency, true)} />
-              </div>
+              <DetailStats selected={selected} fallbackCurrency={orgExtras?.defaultCurrency} />
 
               <StagedSources reconId={selected.id} />
 
@@ -196,6 +232,11 @@ export default function ReconciliationManager() {
         onOpenChange={(o) => !o && setRenameTarget(null)}
         reconId={renameTarget?.id ?? null}
         currentName={renameTarget?.name ?? ""}
+      />
+      <EditReconciliationDialog
+        open={!!editTarget}
+        onOpenChange={(o) => !o && setEditTarget(null)}
+        recon={editTarget}
       />
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
@@ -241,6 +282,25 @@ function StagedSources({ reconId }: { reconId: string }) {
     <div className="flex gap-2">
       <Pill side="A" name={sourceA?.name} />
       <Pill side="B" name={sourceB?.name} />
+    </div>
+  );
+}
+
+function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationSummary; fallbackCurrency?: string }) {
+  const { sourceA, sourceB } = useActiveUploadSlot(selected.id);
+  const stagedSum =
+    (sourceA?.stats.sumAmount ? Math.abs(sourceA.stats.sumAmount) : 0) +
+    (sourceB?.stats.sumAmount ? Math.abs(sourceB.stats.sumAmount) : 0);
+  const effectiveValue = selected.value || stagedSum;
+  const currency = selected.currency || fallbackCurrency || "USD";
+  const stagedTotal = (sourceA?.rows.length ?? 0) + (sourceB?.rows.length ?? 0);
+  const effectiveTotal = selected.total || stagedTotal;
+  return (
+    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <Stat label="Owner" value={selected.owner} />
+      <Stat label="Matched" value={`${selected.matched.toLocaleString()} / ${effectiveTotal.toLocaleString()}`} />
+      <Stat label="Exceptions" value={selected.exceptions ? String(selected.exceptions) : "—"} tone={selected.exceptions > 0 ? "warning" : undefined} />
+      <Stat label="Value" value={effectiveValue > 0 ? fmtCurrency(effectiveValue, currency, true) : "—"} />
     </div>
   );
 }

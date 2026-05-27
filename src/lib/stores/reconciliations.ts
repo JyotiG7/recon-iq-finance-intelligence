@@ -23,15 +23,19 @@ interface RunResult {
   exceptions?: number;
   status?: ReconStatus;
   lastRun?: string;
+  value?: number;
 }
 
 interface ReconState {
   items: ReconciliationSummary[];
   selectedId: string | null;
+  detailFullWidth: boolean;
   create: (input: CreateInput) => ReconciliationSummary;
+  update: (id: string, patch: Partial<ReconciliationSummary>) => void;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
   select: (id: string | null) => void;
+  setDetailFullWidth: (v: boolean) => void;
   applyRunResult: (id: string, result: RunResult) => void;
   setStatus: (id: string, status: ReconStatus) => void;
   closeAndRollover: (id: string) => ReconciliationSummary | null;
@@ -57,7 +61,11 @@ export const useReconciliations = create<ReconState>()(
     (set, get) => ({
       items: seed,
       selectedId: null,
+      detailFullWidth: false,
       select: (id) => set({ selectedId: id }),
+      setDetailFullWidth: (v) => set({ detailFullWidth: v }),
+      update: (id, patch) =>
+        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
       create: (input) => {
         const item: ReconciliationSummary = {
           id: nextId(get().items),
@@ -110,6 +118,7 @@ export const useReconciliations = create<ReconState>()(
               matched,
               total,
               exceptions: result.exceptions ?? r.exceptions,
+              value: result.value ?? r.value,
               status,
               lastRun: result.lastRun ?? "just now",
             };

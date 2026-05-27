@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save } from "lucide-react";
+import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole, type KycStatus } from "@/app/AuthProvider";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -22,6 +23,7 @@ interface OrgRow {
   created_at: string;
   role: AppRole;
   member_count: number;
+  kyc_tax_id?: string | null;
 }
 
 const kycTone: Record<KycStatus, string> = {
@@ -57,6 +59,19 @@ export default function Organizations() {
       .select("role, organization_id, organizations:organization_id(id, name, slug, kyc_status, created_at)")
       .eq("user_id", user.id);
 
+    const orgIds = ((memberships ?? []) as any[]).map((m) => m.organizations?.id).filter(Boolean);
+    const taxByOrg: Record<string, string | null> = {};
+    if (orgIds.length > 0) {
+      const { data: kyc } = await supabase
+        .from("org_kyc_submissions")
+        .select("organization_id, tax_id, created_at")
+        .in("organization_id", orgIds)
+        .order("created_at", { ascending: false });
+      for (const row of (kyc ?? []) as any[]) {
+        if (!taxByOrg[row.organization_id]) taxByOrg[row.organization_id] = row.tax_id;
+      }
+    }
+
     const list: OrgRow[] = [];
     for (const m of (memberships ?? []) as any[]) {
       const o = m.organizations;
@@ -68,7 +83,13 @@ export default function Organizations() {
       list.push({
         id: o.id, name: o.name, slug: o.slug, kyc_status: o.kyc_status,
         created_at: o.created_at, role: m.role, member_count: count ?? 0,
+        kyc_tax_id: taxByOrg[o.id] ?? null,
       });
+      // Hydrate metadata store with KYC tax id when local is empty
+      const cur = useOrgMetadata.getState().byOrg[o.id];
+      if (taxByOrg[o.id] && !cur?.taxId) {
+        setOrgExtras(o.id, { taxId: taxByOrg[o.id] as string });
+      }
     }
     list.sort((a, b) => a.name.localeCompare(b.name));
     setRows(list);
@@ -247,10 +268,44 @@ export default function Organizations() {
                 <div className="text-[12px] text-muted-foreground font-mono">/{activeOrg.slug}</div>
               </div>
             </div>
-            <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
-              <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
-            </span>
+            <div className="flex items-center gap-1.5">
+              <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
+                <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
+              </span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button className="text-muted-foreground hover:text-foreground" aria-label="What is KYC?"><HelpCircle className="size-3.5" /></button>
+                </PopoverTrigger>
+                <PopoverContent className="w-72 text-[12.5px] leading-5">
+                  <div className="font-medium mb-1">What is KYC?</div>
+                  <p className="text-muted-foreground">KYC (Know-Your-Customer) verifies your organisation's legal identity. Until verified you can read data but cannot write transactions, matches or rules.</p>
+                  {activeOrg.kyc_status !== "verified" && (
+                    <Link to="/onboarding/kyc" className="text-primary hover:underline text-[12px] inline-block mt-2">Submit KYC →</Link>
+                  )}
+                </PopoverContent>
+              </Popover>
+            </div>
           </div>
+
+          {/* Org tree (parent → children) */}
+          <div className="font-mono text-[12px] text-muted-foreground leading-6 border-t border-border pt-3 mb-3">
+            <div className="flex items-center gap-1.5 text-foreground font-sans font-medium mb-1"><GitBranch className="size-3.5" /> Organisation tree</div>
+            {(() => {
+              const extras = useOrgMetadata.getState().byOrg;
+              const children = rows.filter((r) => extras[r.id]?.parentEntity);
+              const parents = rows.filter((r) => !extras[r.id]?.parentEntity);
+              if (parents.length === 0) return <div>No organisations.</div>;
+              return parents.map((p) => (
+                <div key={p.id}>
+                  <div><span className="text-foreground">▸ {p.name}</span> <span className="text-[10.5px]">/{p.slug}</span></div>
+                  {children.filter((c) => extras[c.id]?.parentEntity === p.name || extras[c.id]?.parentEntity === p.id).map((c) => (
+                    <div key={c.id} className="pl-5">└── {c.name} <span className="text-[10.5px]">/{c.slug}</span></div>
+                  ))}
+                </div>
+              ));
+            })()}
+          </div>
+
 
           {/* Hierarchy tree */}
           <div className="font-mono text-[12.5px] text-muted-foreground leading-6 border-t border-border pt-4">

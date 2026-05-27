@@ -12,6 +12,7 @@ export interface OrgExtras {
   taxId?: string;                 // PAN / VAT / EIN etc.
   approvalHierarchy?: "single" | "two_level" | "three_level";
   defaultCurrency?: string;       // ISO 4217
+  defaultEntity?: string;         // entity code chosen as default for this org
 }
 
 interface State {

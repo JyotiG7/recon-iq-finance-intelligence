@@ -152,14 +152,16 @@ export default function ReconciliationEngine() {
     mm: matches.filter((m) => m.type === "many_to_many" || m.type === "one_to_many" || m.type === "many_to_one").length,
     suggested: matches.filter((m) => m.type === "suggested").length,
     unmatched: unmatched.a.length + unmatched.b.length,
-    pendingReview: matches.filter(
-      (m) => m.status !== "accepted" && m.status !== "rejected" && m.confidence < 85,
-    ).length,
+    // A match is "pending review" while it still has the engine-assigned
+    // "review" status (i.e. not yet accepted or rejected by the user).
+    pendingReview: matches.filter((m) => m.status === "review").length,
   }), [matches, unmatched]);
 
   // Push live engine stats to a shared store so the Workspace KPI bar can
   // reflect matched / pending review / exceptions without waiting for them to
-  // be persisted to the reconciliation record.
+  // be persisted to the reconciliation record. Recomputed synchronously on
+  // every match/unmatched change so KPIs update *before* a rejection toast
+  // ever fires.
   const setEngineStats = useEngineStats((s) => s.set);
   useEffect(() => {
     if (!activeReconId) return;

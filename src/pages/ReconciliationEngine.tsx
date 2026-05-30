@@ -86,6 +86,8 @@ export default function ReconciliationEngine() {
   const [selected, setSelected] = useState<MatchRow | null>(null);
   const [search, setSearch] = useState("");
   const [showUnmatched, setShowUnmatched] = useState(false);
+  const [rolloverOpen, setRolloverOpen] = useState(false);
+  const [rollingOver, setRollingOver] = useState(false);
 
   // Reset results when staged sources change
   useEffect(() => {

@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV } from "@/lib/stores/orgMetadata";
+import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV, toDbRow, fromDbRow, type OrgExtras } from "@/lib/stores/orgMetadata";
 
 interface OrgRow {
   id: string;
@@ -49,6 +49,12 @@ export default function Organizations() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editName, setEditName] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  // Inline edit state for org metadata fields
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [draft, setDraft] = useState<OrgExtras>({});
+
+  const canEditDetails = membership?.role === "owner" || membership?.role === "admin";
 
   const load = async () => {
     if (!user) return;
@@ -68,6 +74,14 @@ export default function Organizations() {
         .order("created_at", { ascending: false });
       for (const row of (kyc ?? []) as any[]) {
         if (!taxByOrg[row.organization_id]) taxByOrg[row.organization_id] = row.tax_id;
+      }
+      // Hydrate org_metadata into the zustand cache (source of truth = DB)
+      const { data: meta } = await (supabase as any)
+        .from("org_metadata")
+        .select("*")
+        .in("organization_id", orgIds);
+      for (const row of (meta ?? []) as any[]) {
+        useOrgMetadata.getState().set(row.organization_id, fromDbRow(row));
       }
     }
 
@@ -109,13 +123,18 @@ export default function Organizations() {
       if (data?.error) throw new Error(data.error);
       const created = data?.organization;
       if (created?.id) {
-        setOrgExtras(created.id, {
+        const extras: OrgExtras = {
           parentEntity: newParent !== "none" ? newParent : undefined,
           reconOwner: newReconOwner.trim() || undefined,
           taxId: newTaxId.trim() || undefined,
           defaultCurrency: newCurrency,
           approvalHierarchy: newApproval,
-        });
+        };
+        setOrgExtras(created.id, extras);
+        // Persist to DB so other members/sessions see it too
+        await (supabase as any)
+          .from("org_metadata")
+          .upsert(toDbRow(created.id, extras), { onConflict: "organization_id" });
       }
       toast.success("Organization created", { description: created?.name });
       setNewName(""); setNewParent("none"); setNewReconOwner(""); setNewTaxId("");
@@ -162,6 +181,31 @@ export default function Organizations() {
       setBusyId(null);
     }
   };
+
+  const startEditDetails = () => {
+    setDraft(orgExtras ?? {});
+    setEditingDetails(true);
+  };
+
+  const saveDetails = async () => {
+    if (!activeOrg) return;
+    setSavingDetails(true);
+    try {
+      const payload = toDbRow(activeOrg.id, draft);
+      const { error } = await (supabase as any)
+        .from("org_metadata")
+        .upsert(payload, { onConflict: "organization_id" });
+      if (error) throw error;
+      setOrgExtras(activeOrg.id, draft);
+      toast.success("Organization details updated");
+      setEditingDetails(false);
+    } catch (err) {
+      toast.error((err as Error).message || "Failed to save details");
+    } finally {
+      setSavingDetails(false);
+    }
+  };
+
 
   return (
     <div className="px-6 py-6 max-w-[1200px] mx-auto">
@@ -272,6 +316,19 @@ export default function Organizations() {
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              {canEditDetails && !editingDetails && (
+                <Button size="sm" variant="outline" className="h-7 gap-1.5" onClick={startEditDetails}>
+                  <Pencil className="size-3" />Edit details
+                </Button>
+              )}
+              {editingDetails && (
+                <>
+                  <Button size="sm" className="h-7 gap-1.5" onClick={saveDetails} disabled={savingDetails}>
+                    {savingDetails ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}Save
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditingDetails(false)} disabled={savingDetails}>Cancel</Button>
+                </>
+              )}
               <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
                 <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
               </span>
@@ -289,6 +346,7 @@ export default function Organizations() {
               </Popover>
             </div>
           </div>
+
 
           {/* Org tree (parent → children) */}
           <div className="font-mono text-[12px] text-muted-foreground leading-6 border-t border-border pt-3 mb-3">
@@ -319,11 +377,57 @@ export default function Organizations() {
               {activeOrg.kyc_status !== "verified" && <> · <Link to="/onboarding/kyc" className="text-primary hover:underline">submit</Link></>}
             </div>
             <div className="pl-4">├── <span className="text-foreground">Slug:</span> {activeOrg.slug}</div>
-            <div className="pl-4">├── <span className="text-foreground">Parent entity:</span> {orgExtras?.parentEntity ?? "—"}</div>
-            <div className="pl-4">├── <span className="text-foreground">Recon owner:</span> {orgExtras?.reconOwner ?? "—"}</div>
-            <div className="pl-4">├── <span className="text-foreground">Tax ID:</span> {orgExtras?.taxId ?? "—"}</div>
-            <div className="pl-4">├── <span className="text-foreground">Default currency:</span> {orgExtras?.defaultCurrency ?? "—"}</div>
-            <div className="pl-4">└── <span className="text-foreground">Approval hierarchy:</span> {orgExtras?.approvalHierarchy ?? "—"}</div>
+            {editingDetails ? (
+              <div className="font-sans grid grid-cols-2 gap-3 pl-4 mt-1">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Parent entity</Label>
+                  <Select value={draft.parentEntity ?? "none"} onValueChange={(v) => setDraft({ ...draft, parentEntity: v === "none" ? undefined : v })}>
+                    <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">— None —</SelectItem>
+                      {rows.filter((r) => r.id !== activeOrg.id).map((r) => (
+                        <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Recon owner</Label>
+                  <Input className="h-8" value={draft.reconOwner ?? ""} onChange={(e) => setDraft({ ...draft, reconOwner: e.target.value })} placeholder="e.g. Vishal Saxena" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Tax ID</Label>
+                  <Input className="h-8" value={draft.taxId ?? ""} onChange={(e) => setDraft({ ...draft, taxId: e.target.value })} placeholder="PAN / VAT / EIN" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Default currency</Label>
+                  <Select value={draft.defaultCurrency ?? ""} onValueChange={(v) => setDraft({ ...draft, defaultCurrency: v })}>
+                    <SelectTrigger className="h-8"><SelectValue placeholder="—" /></SelectTrigger>
+                    <SelectContent>
+                      {CURRENCY_LOV.map((c) => <SelectItem key={c.code} value={c.code}>{c.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-[11px]">Approval hierarchy</Label>
+                  <Select value={draft.approvalHierarchy ?? ""} onValueChange={(v) => setDraft({ ...draft, approvalHierarchy: v as OrgExtras["approvalHierarchy"] })}>
+                    <SelectTrigger className="h-8"><SelectValue placeholder="—" /></SelectTrigger>
+                    <SelectContent>
+                      {APPROVAL_HIERARCHY_LOV.map((a) => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="pl-4">├── <span className="text-foreground">Parent entity:</span> {orgExtras?.parentEntity ? (rows.find((r) => r.id === orgExtras.parentEntity)?.name ?? orgExtras.parentEntity) : "—"}</div>
+                <div className="pl-4">├── <span className="text-foreground">Recon owner:</span> {orgExtras?.reconOwner ?? "—"}</div>
+                <div className="pl-4">├── <span className="text-foreground">Tax ID:</span> {orgExtras?.taxId ?? "—"}</div>
+                <div className="pl-4">├── <span className="text-foreground">Default currency:</span> {orgExtras?.defaultCurrency ?? "—"}</div>
+                <div className="pl-4">└── <span className="text-foreground">Approval hierarchy:</span> {orgExtras?.approvalHierarchy ? (APPROVAL_HIERARCHY_LOV.find((a) => a.value === orgExtras.approvalHierarchy)?.label ?? orgExtras.approvalHierarchy) : "—"}</div>
+              </>
+            )}
+
           </div>
         </div>
       )}

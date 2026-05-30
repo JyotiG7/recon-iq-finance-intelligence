@@ -398,6 +398,42 @@ export type Database = {
           },
         ]
       }
+      org_metadata: {
+        Row: {
+          approval_hierarchy: string | null
+          default_currency: string | null
+          default_entity: string | null
+          organization_id: string
+          parent_entity: string | null
+          recon_owner: string | null
+          tax_id: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          approval_hierarchy?: string | null
+          default_currency?: string | null
+          default_entity?: string | null
+          organization_id: string
+          parent_entity?: string | null
+          recon_owner?: string | null
+          tax_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          approval_hierarchy?: string | null
+          default_currency?: string | null
+          default_entity?: string | null
+          organization_id?: string
+          parent_entity?: string | null
+          recon_owner?: string | null
+          tax_id?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       organization_members: {
         Row: {
           id: string

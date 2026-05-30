@@ -401,6 +401,7 @@ export type Database = {
       org_metadata: {
         Row: {
           approval_hierarchy: string | null
+          close_period_end: string | null
           default_currency: string | null
           default_entity: string | null
           organization_id: string
@@ -412,6 +413,7 @@ export type Database = {
         }
         Insert: {
           approval_hierarchy?: string | null
+          close_period_end?: string | null
           default_currency?: string | null
           default_entity?: string | null
           organization_id: string
@@ -423,6 +425,7 @@ export type Database = {
         }
         Update: {
           approval_hierarchy?: string | null
+          close_period_end?: string | null
           default_currency?: string | null
           default_entity?: string | null
           organization_id?: string

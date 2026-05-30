@@ -1,0 +1,1 @@
+ALTER TABLE public.org_metadata ADD COLUMN IF NOT EXISTS close_period_end date;

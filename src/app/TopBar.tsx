@@ -6,7 +6,7 @@ import { useTheme } from "@/lib/stores/theme";
 import { useRole, roleMeta, allRoles } from "@/lib/stores/role";
 import { useAuth } from "./AuthProvider";
 import { entities } from "@/lib/mock/data";
-import { useOrgMetadata } from "@/lib/stores/orgMetadata";
+import { useOrgMetadata, periodLOV } from "@/lib/stores/orgMetadata";
 
 // Derive the close-period label + days remaining from a configured end date,
 // or fall back to the end of the current month when none is set.

@@ -280,7 +280,7 @@ interface EditProps {
 
 export function EditReconciliationDialog({ open, onOpenChange, recon }: EditProps) {
   const update = useReconciliations((s) => s.update);
-  const { userOrgs, ownerOptions, periods, orgExtras } = useReconFormHelpers(open);
+  const { userOrgs, ownerOptions, periods, orgExtras, isDemo } = useReconFormHelpers(open);
 
   const [state, setStateRaw] = useState<FormState>({
     name: "", entity: entities[0].code, type: "AR", period: currentPeriod,
@@ -329,7 +329,7 @@ export function EditReconciliationDialog({ open, onOpenChange, recon }: EditProp
           <DialogTitle className="font-display">Edit reconciliation</DialogTitle>
           <DialogDescription>Update scope, owner, period, currency and approval flow.</DialogDescription>
         </DialogHeader>
-        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} />
+        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} isDemo={isDemo} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={submit}>Save changes</Button>

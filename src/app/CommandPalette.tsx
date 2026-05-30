@@ -50,25 +50,29 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               })}
             </CommandGroup>
             <CommandSeparator />
-            <CommandGroup heading="Reconciliations">
-              {reconciliations.slice(0, 6).map((r) => (
-                <CommandItem key={r.id} onSelect={() => go("/engine")}>
-                  <GitMerge className="size-4" />
-                  <span>{r.id}</span>
-                  <span className="text-muted-foreground">— {r.name}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
-            <CommandSeparator />
-            <CommandGroup heading="Exceptions">
-              {exceptions.slice(0, 5).map((e) => (
-                <CommandItem key={e.id} onSelect={() => go("/exceptions")}>
-                  <AlertTriangle className="size-4" />
-                  <span>{e.id}</span>
-                  <span className="text-muted-foreground">— {e.title}</span>
-                </CommandItem>
-              ))}
-            </CommandGroup>
+            {isDemo && (
+              <>
+                <CommandGroup heading="Reconciliations">
+                  {reconciliations.slice(0, 6).map((r) => (
+                    <CommandItem key={r.id} onSelect={() => go("/engine")}>
+                      <GitMerge className="size-4" />
+                      <span>{r.id}</span>
+                      <span className="text-muted-foreground">— {r.name}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+                <CommandSeparator />
+                <CommandGroup heading="Exceptions">
+                  {exceptions.slice(0, 5).map((e) => (
+                    <CommandItem key={e.id} onSelect={() => go("/exceptions")}>
+                      <AlertTriangle className="size-4" />
+                      <span>{e.id}</span>
+                      <span className="text-muted-foreground">— {e.title}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </>
+            )}
           </CommandList>
         </Command>
       </DialogContent>

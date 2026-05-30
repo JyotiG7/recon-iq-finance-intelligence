@@ -191,7 +191,7 @@ export default function ReconciliationEngine() {
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>
-            {reconItem && hasResults && (
+            {reconItem && (hasResults || reconItem.matched > 0 || reconItem.status === "review" || reconItem.status === "complete") && (
               <Button variant="outline" size="sm" className="gap-2" onClick={() => {
                 const next = useReconciliations.getState().closeAndRollover(reconItem.id);
                 if (next) {

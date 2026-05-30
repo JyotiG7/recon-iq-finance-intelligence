@@ -24,6 +24,7 @@ interface OrgRow {
   role: AppRole;
   member_count: number;
   kyc_tax_id?: string | null;
+  kyc_submitted_at?: string | null;
 }
 
 const kycTone: Record<KycStatus, string> = {

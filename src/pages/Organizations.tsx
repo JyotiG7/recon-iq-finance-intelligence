@@ -422,7 +422,6 @@ export default function Organizations() {
                 </>
               );
             })()}
-            })()}
           </div>
 
 

@@ -10,6 +10,7 @@ import { entities, currentPeriod, reconciliations as seedRecons } from "@/lib/mo
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV, periodLOV } from "@/lib/stores/orgMetadata";
 import { useAuth } from "@/app/AuthProvider";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { supabase } from "@/integrations/supabase/client";
 import type { EntityCode, ReconType, ReconciliationSummary } from "@/lib/types";
 
@@ -28,7 +29,8 @@ interface FormState {
 
 function useReconFormHelpers(open: boolean) {
   const items = useReconciliations((s) => s.items);
-  const { user, org: activeOrg } = useAuth();
+  const { user, profile, org: activeOrg } = useAuth();
+  const isDemo = useDemoMode();
   const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
 
   const [userOrgs, setUserOrgs] = useState<{ id: string; name: string }[]>([]);
@@ -52,25 +54,29 @@ function useReconFormHelpers(open: boolean) {
 
   const ownerOptions = useMemo(() => {
     const s = new Set<string>();
-    entities.forEach((e) => s.add(e.owner));
+    if (isDemo) {
+      entities.forEach((e) => s.add(e.owner));
+      seedRecons.forEach((r) => s.add(r.owner));
+    }
     items.forEach((r) => r.owner && s.add(r.owner));
-    seedRecons.forEach((r) => s.add(r.owner));
     if (orgExtras?.reconOwner) s.add(orgExtras.reconOwner);
+    if (!isDemo && profile?.full_name) s.add(profile.full_name);
     return Array.from(s).sort();
-  }, [items, orgExtras]);
+  }, [items, orgExtras, isDemo, profile?.full_name]);
 
   const periods = useMemo(() => periodLOV(), []);
-  return { userOrgs, ownerOptions, periods, orgExtras, activeOrg };
+  return { userOrgs, ownerOptions, periods, orgExtras, activeOrg, isDemo };
 }
 
 function ReconFormFields({
-  state, setState, userOrgs, ownerOptions, periods,
+  state, setState, userOrgs, ownerOptions, periods, isDemo,
 }: {
   state: FormState;
   setState: (patch: Partial<FormState>) => void;
   userOrgs: { id: string; name: string }[];
   ownerOptions: string[];
   periods: string[];
+  isDemo: boolean;
 }) {
   return (
     <div className="grid gap-4 py-2 max-h-[60vh] overflow-y-auto pr-1">
@@ -82,7 +88,7 @@ function ReconFormFields({
         <div className="grid gap-1.5">
           <Label>Entity / Organisation</Label>
           <Select value={state.entity} onValueChange={(v) => setState({ entity: v })}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={userOrgs.length === 0 && !isDemo ? "No organisations" : "Select…"} /></SelectTrigger>
             <SelectContent>
               {userOrgs.length > 0 && (
                 <>
@@ -90,13 +96,17 @@ function ReconFormFields({
                   {userOrgs.map((o) => (
                     <SelectItem key={o.id} value={o.id}>🏢 {o.name}</SelectItem>
                   ))}
-                  <div className="my-1 border-t border-border" />
+                  {isDemo && <div className="my-1 border-t border-border" />}
                 </>
               )}
-              <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Demo entities</div>
-              {entities.map((e) => (
-                <SelectItem key={e.code} value={e.code}>{e.flag} {e.name}</SelectItem>
-              ))}
+              {isDemo && (
+                <>
+                  <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Demo entities</div>
+                  {entities.map((e) => (
+                    <SelectItem key={e.code} value={e.code}>{e.flag} {e.name}</SelectItem>
+                  ))}
+                </>
+              )}
             </SelectContent>
           </Select>
         </div>
@@ -168,43 +178,50 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
   const navigate = useNavigate();
   const create = useReconciliations((s) => s.create);
   const select = useReconciliations((s) => s.select);
-  const { userOrgs, ownerOptions, periods, orgExtras } = useReconFormHelpers(open);
+  const { userOrgs, ownerOptions, periods, orgExtras, activeOrg, isDemo } = useReconFormHelpers(open);
+
+  const defaultEntity = () => (isDemo ? entities[0].code : activeOrg?.id ?? userOrgs[0]?.id ?? "");
+  const defaultOwner = () => ownerOptions[0] ?? (isDemo ? entities[0].owner : "");
+  const defaultCurrency = () => orgExtras?.defaultCurrency ?? (isDemo ? entities[0].currency : "USD");
 
   const [state, setStateRaw] = useState<FormState>({
     name: "",
-    entity: entities[0].code,
+    entity: defaultEntity(),
     type: "AR",
     period: currentPeriod,
-    owner: ownerOptions[0] ?? entities[0].owner,
-    currency: orgExtras?.defaultCurrency ?? entities[0].currency,
+    owner: defaultOwner(),
+    currency: defaultCurrency(),
     slaHours: 36,
     approval: orgExtras?.approvalHierarchy ?? "two_level",
   });
   const setState = (patch: Partial<FormState>) => setStateRaw((s) => ({ ...s, ...patch }));
 
-  // Update derived defaults when entity changes
+  // Update derived defaults when entity changes (demo entities only)
   useEffect(() => {
+    if (!isDemo) return;
     const e = entities.find((x) => x.code === state.entity);
     if (e) setStateRaw((s) => ({ ...s, owner: e.owner, currency: s.currency || e.currency }));
-  }, [state.entity]);
+  }, [state.entity, isDemo]);
 
   useEffect(() => {
     if (open) {
       setStateRaw({
         name: "",
-        entity: entities[0].code,
+        entity: defaultEntity(),
         type: "AR",
         period: currentPeriod,
-        owner: ownerOptions[0] ?? entities[0].owner,
-        currency: orgExtras?.defaultCurrency ?? entities[0].currency,
+        owner: defaultOwner(),
+        currency: defaultCurrency(),
         slaHours: 36,
         approval: orgExtras?.approvalHierarchy ?? "two_level",
       });
     }
-  }, [open, orgExtras?.approvalHierarchy, orgExtras?.defaultCurrency]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, orgExtras?.approvalHierarchy, orgExtras?.defaultCurrency, activeOrg?.id, isDemo, userOrgs.length]);
 
   const submit = (thenUpload: boolean) => {
     if (!state.name.trim()) { toast.error("Please enter a name"); return; }
+    if (!state.entity) { toast.error("Please select an entity / organisation"); return; }
     // currency precedence: explicit → org default → entity default
     const entityDef = entities.find((x) => x.code === state.entity)?.currency;
     const currency = state.currency || orgExtras?.defaultCurrency || entityDef || "USD";
@@ -234,7 +251,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
           <DialogDescription>Name and scope this reconciliation. You can upload data next.</DialogDescription>
         </DialogHeader>
 
-        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} />
+        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} isDemo={isDemo} />
 
         {(orgExtras?.parentEntity || orgExtras?.taxId) && (
           <div className="rounded-md border border-border bg-surface-2/40 p-2.5 text-[11.5px] text-muted-foreground">
@@ -263,7 +280,7 @@ interface EditProps {
 
 export function EditReconciliationDialog({ open, onOpenChange, recon }: EditProps) {
   const update = useReconciliations((s) => s.update);
-  const { userOrgs, ownerOptions, periods, orgExtras } = useReconFormHelpers(open);
+  const { userOrgs, ownerOptions, periods, orgExtras, isDemo } = useReconFormHelpers(open);
 
   const [state, setStateRaw] = useState<FormState>({
     name: "", entity: entities[0].code, type: "AR", period: currentPeriod,
@@ -312,7 +329,7 @@ export function EditReconciliationDialog({ open, onOpenChange, recon }: EditProp
           <DialogTitle className="font-display">Edit reconciliation</DialogTitle>
           <DialogDescription>Update scope, owner, period, currency and approval flow.</DialogDescription>
         </DialogHeader>
-        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} />
+        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} isDemo={isDemo} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={submit}>Save changes</Button>

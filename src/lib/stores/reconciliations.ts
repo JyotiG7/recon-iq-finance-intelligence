@@ -202,6 +202,43 @@ const syncDelete = async (dbId: string) => {
   }
 };
 
+// Write an audit_events row for compliance-visible reconciliation activity.
+const syncAudit = async (
+  orgId: string,
+  action: string,
+  target: string,
+  details: Record<string, unknown>,
+) => {
+  try {
+    const { data: userData } = await supabase.auth.getUser();
+    const actor = userData?.user?.id ?? null;
+    const { error } = await supabase.from("audit_events").insert({
+      organization_id: orgId,
+      actor,
+      action,
+      target,
+      details: details as never,
+    });
+    if (error) throw error;
+  } catch (e) {
+    console.error("[reconciliations] audit failed", e);
+  }
+};
+
+// Compute the diff between old and new reconciliation, for audit details.
+const diffPatch = (
+  before: StoredRecon | undefined,
+  patch: Partial<ReconciliationSummary>,
+): Record<string, { from: unknown; to: unknown }> => {
+  const changes: Record<string, { from: unknown; to: unknown }> = {};
+  if (!before) return changes;
+  for (const [key, to] of Object.entries(patch)) {
+    const from = (before as unknown as Record<string, unknown>)[key];
+    if (from !== to) changes[key] = { from, to };
+  }
+  return changes;
+};
+
 export const useReconciliations = create<ReconState>()(
   persist(
     (set, get) => ({
@@ -243,9 +280,14 @@ export const useReconciliations = create<ReconState>()(
       },
       update: (id, patch) => {
         const target = get().items.find((r) => r.id === id);
+        const changes = diffPatch(target, patch);
         set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-        if (target?.dbId && !get().orgContext.isDemo) {
+        const { orgId, isDemo } = get().orgContext;
+        if (target?.dbId && !isDemo) {
           void syncUpdate(target.dbId, patch as Partial<StoredRecon>);
+          if (orgId && Object.keys(changes).length > 0) {
+            void syncAudit(orgId, "reconciliation.updated", id, { changes });
+          }
         }
       },
       create: (input) => {
@@ -278,14 +320,32 @@ export const useReconciliations = create<ReconState>()(
               items: get().items.map((r) => (r.id === item.id ? { ...r, dbId } : r)),
             });
           });
+          void syncAudit(orgId, "reconciliation.created", item.id, {
+            name: item.name,
+            entity: item.entity,
+            type: item.type,
+            period: item.period,
+            owner: item.owner,
+            currency: item.currency,
+          });
         }
         return item;
       },
       rename: (id, name) => {
         const trimmed = name.trim();
         const target = get().items.find((r) => r.id === id);
+        if (target && target.name === trimmed) return;
         set({ items: get().items.map((r) => (r.id === id ? { ...r, name: trimmed } : r)) });
-        if (target?.dbId && !get().orgContext.isDemo) void syncUpdate(target.dbId, { name: trimmed });
+        const { orgId, isDemo } = get().orgContext;
+        if (target?.dbId && !isDemo) {
+          void syncUpdate(target.dbId, { name: trimmed });
+          if (orgId) {
+            void syncAudit(orgId, "reconciliation.renamed", id, {
+              from: target.name,
+              to: trimmed,
+            });
+          }
+        }
       },
       remove: (id) => {
         const target = get().items.find((r) => r.id === id);
@@ -293,9 +353,20 @@ export const useReconciliations = create<ReconState>()(
           items: get().items.filter((r) => r.id !== id),
           selectedId: get().selectedId === id ? null : get().selectedId,
         });
-        if (target?.dbId && !get().orgContext.isDemo) void syncDelete(target.dbId);
+        const { orgId, isDemo } = get().orgContext;
+        if (target?.dbId && !isDemo) {
+          void syncDelete(target.dbId);
+          if (orgId) {
+            void syncAudit(orgId, "reconciliation.deleted", id, {
+              name: target.name,
+              entity: target.entity,
+              period: target.period,
+            });
+          }
+        }
       },
       applyRunResult: (id, result) => {
+        const before = get().items.find((r) => r.id === id);
         const next = get().items.map((r) => {
           if (r.id !== id) return r;
           const matched = result.matched;
@@ -321,7 +392,8 @@ export const useReconciliations = create<ReconState>()(
         });
         set({ items: next });
         const updated = next.find((r) => r.id === id);
-        if (updated?.dbId && !get().orgContext.isDemo) {
+        const { orgId, isDemo } = get().orgContext;
+        if (updated?.dbId && !isDemo) {
           void syncUpdate(updated.dbId, {
             matched: updated.matched,
             total: updated.total,
@@ -330,23 +402,51 @@ export const useReconciliations = create<ReconState>()(
             status: updated.status,
             lastRun: updated.lastRun,
           });
+          if (orgId) {
+            void syncAudit(orgId, "reconciliation.run", id, {
+              matched: updated.matched,
+              total: updated.total,
+              exceptions: updated.exceptions,
+              value: updated.value,
+              status: updated.status,
+              previous_status: before?.status,
+            });
+          }
         }
       },
       setStatus: (id, status) => {
         const target = get().items.find((r) => r.id === id);
+        if (target && target.status === status) return;
         set({ items: get().items.map((r) => (r.id === id ? { ...r, status } : r)) });
-        if (target?.dbId && !get().orgContext.isDemo) void syncUpdate(target.dbId, { status });
+        const { orgId, isDemo } = get().orgContext;
+        if (target?.dbId && !isDemo) {
+          void syncUpdate(target.dbId, { status });
+          if (orgId) {
+            void syncAudit(orgId, "reconciliation.status_changed", id, {
+              from: target.status,
+              to: status,
+            });
+          }
+        }
       },
       closeAndRollover: (id) => {
         const cur = get().items.find((r) => r.id === id);
         if (!cur) return null;
+        const { orgId, isDemo } = get().orgContext;
         // mark current complete
         const closedItems = get().items.map((r) =>
           r.id === id ? { ...r, status: "complete" as ReconStatus, lastRun: "just now" } : r,
         );
         set({ items: closedItems });
-        if (cur.dbId && !get().orgContext.isDemo) {
+        if (cur.dbId && !isDemo) {
           void syncUpdate(cur.dbId, { status: "complete", lastRun: "just now" });
+          if (orgId) {
+            void syncAudit(orgId, "reconciliation.closed", id, {
+              from: cur.status,
+              to: "complete",
+              period: cur.period,
+            });
+          }
         }
         // create next-period clone, carrying open exceptions over
         const item: StoredRecon = {
@@ -362,10 +462,15 @@ export const useReconciliations = create<ReconState>()(
           hoursToSla: cur.slaHours,
         };
         set({ items: [item, ...get().items] });
-        const { orgId, isDemo } = get().orgContext;
         if (orgId && !isDemo) {
           void syncInsert(item, orgId, (dbId) => {
             set({ items: get().items.map((r) => (r.id === item.id ? { ...r, dbId } : r)) });
+          });
+          void syncAudit(orgId, "reconciliation.rolled_over", item.id, {
+            from_id: cur.id,
+            from_period: cur.period,
+            to_period: item.period,
+            carried_exceptions: item.exceptions,
           });
         }
         return item;

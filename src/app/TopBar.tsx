@@ -37,6 +37,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const isDemo = useDemoMode();
   const visibleEntities = isDemo ? entities : [];
   const orgExtras = useOrgMetadata((s) => s.get(org?.id));
+  const setOrgExtras = useOrgMetadata((s) => s.set);
   const close = getClosePeriod(orgExtras.closePeriodEnd);
   const showClose = true;
   const nav = useNavigate();

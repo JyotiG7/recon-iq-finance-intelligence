@@ -29,20 +29,27 @@ export default function Workspace() {
 
   const exceptions = useExceptions((s) => s.items);
   const selectedReconId = useReconciliations((s) => s.selectedId);
+  const selectedRecon = useReconciliations((s) =>
+    s.items.find((r) => r.id === s.selectedId),
+  );
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(selectedReconId);
 
   const kpis = useMemo(() => {
-    // Scope KPIs to the active reconciliation's staged data. If nothing is
-    // staged yet, show zeros instead of global demo totals.
-    const total = (stagedA?.rows.length ?? 0) + (stagedB?.rows.length ?? 0);
+    // Prefer run-level totals from the reconciliation record so KPIs stay in
+    // sync with the Reconciliation Manager. Fall back to staged data and the
+    // exceptions store when a run hasn't populated the record yet.
+    const stagedTotal = (stagedA?.rows.length ?? 0) + (stagedB?.rows.length ?? 0);
+    const total = selectedRecon?.total ?? stagedTotal;
+    const matched = selectedRecon?.matched ?? 0;
+    const autoPct = total > 0 ? Math.round((matched / total) * 100) : 0;
     const scoped = selectedReconId
       ? exceptions.filter((e) => e.reconId === selectedReconId)
       : [];
-    const open = scoped.filter((e) => e.status !== "resolved").length;
-    // Auto-match % and pending review are derived from matches, which only
-    // exist after a run — keep them at 0 until the engine populates results.
-    return { total, autoPct: 0, review: 0, open };
-  }, [exceptions, selectedReconId, stagedA, stagedB]);
+    const reviewFromStore = scoped.filter((e) => e.status === "pending").length;
+    const openFromStore = scoped.filter((e) => e.status !== "resolved").length;
+    const open = selectedRecon?.exceptions ?? openFromStore;
+    return { total, autoPct, review: reviewFromStore, open };
+  }, [exceptions, selectedReconId, selectedRecon, stagedA, stagedB]);
 
 
   return (

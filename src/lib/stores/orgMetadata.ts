@@ -13,6 +13,7 @@ export interface OrgExtras {
   approvalHierarchy?: "single" | "two_level" | "three_level";
   defaultCurrency?: string;       // ISO 4217
   defaultEntity?: string;         // entity code chosen as default for this org
+  closePeriodEnd?: string;        // ISO date (yyyy-mm-dd) — end of current close period
 }
 
 interface State {
@@ -54,6 +55,7 @@ export const ORG_EXTRAS_FIELDS = {
   defaultCurrency: "default_currency",
   approvalHierarchy: "approval_hierarchy",
   defaultEntity: "default_entity",
+  closePeriodEnd: "close_period_end",
 } as const;
 
 export type OrgExtrasDbRow = {
@@ -64,6 +66,7 @@ export type OrgExtrasDbRow = {
   default_currency?: string | null;
   approval_hierarchy?: string | null;
   default_entity?: string | null;
+  close_period_end?: string | null;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -79,6 +82,7 @@ export function toDbRow(orgId: string, extras: OrgExtras): OrgExtrasDbRow {
   row.default_currency = extras.defaultCurrency || null;
   row.approval_hierarchy = extras.approvalHierarchy || null;
   row.default_entity = extras.defaultEntity || null;
+  row.close_period_end = extras.closePeriodEnd || null;
   return row;
 }
 
@@ -91,6 +95,7 @@ export function fromDbRow(row: OrgExtrasDbRow): OrgExtras {
     defaultCurrency: row.default_currency ?? undefined,
     approvalHierarchy: (row.approval_hierarchy as OrgExtras["approvalHierarchy"]) ?? undefined,
     defaultEntity: row.default_entity ?? undefined,
+    closePeriodEnd: row.close_period_end ?? undefined,
   };
 }
 
@@ -102,6 +107,7 @@ export const FIELD_LABELS: Record<string, string> = {
   default_currency: "Default currency",
   approval_hierarchy: "Approval hierarchy",
   default_entity: "Default entity",
+  close_period_end: "Close period end",
 };
 
 /** Currency LOV used across the app. */

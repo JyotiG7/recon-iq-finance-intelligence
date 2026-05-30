@@ -6,16 +6,18 @@ import { useTheme } from "@/lib/stores/theme";
 import { useRole, roleMeta, allRoles } from "@/lib/stores/role";
 import { useAuth } from "./AuthProvider";
 import { entities } from "@/lib/mock/data";
+import { useOrgMetadata } from "@/lib/stores/orgMetadata";
 
-// Derive the current accounting close period from today's date.
-// Period = current month; close deadline = last day of the month.
-function getClosePeriod() {
+// Derive the close-period label + days remaining from a configured end date,
+// or fall back to the end of the current month when none is set.
+function getClosePeriod(closePeriodEnd?: string) {
   const now = new Date();
-  const label = now.toLocaleString("en-US", { month: "short", year: "numeric" });
-  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const msLeft = endOfMonth.setHours(23, 59, 59, 999) - now.getTime();
-  const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
-  return { label, daysLeft };
+  const end = closePeriodEnd
+    ? new Date(`${closePeriodEnd}T23:59:59`)
+    : new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const label = end.toLocaleString("en-US", { month: "short", year: "numeric" });
+  const daysLeft = Math.max(0, Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
+  return { label, daysLeft, configured: !!closePeriodEnd };
 }
 import { useDemoMode } from "@/lib/useDemoMode";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -32,6 +34,9 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const { user, profile, org, membership, isSuperAdmin, signOut } = useAuth();
   const isDemo = useDemoMode();
   const visibleEntities = isDemo ? entities : [];
+  const orgExtras = useOrgMetadata((s) => s.get(org?.id));
+  const close = getClosePeriod(orgExtras.closePeriodEnd);
+  const showClose = isDemo || close.configured;
   const nav = useNavigate();
 
   // Map real membership role → demo persona for permission-aware sidebar
@@ -77,19 +82,20 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {isDemo && (() => {
-          const { label, daysLeft } = getClosePeriod();
-          return (
-            <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
-              <Calendar className="size-3.5 text-muted-foreground" />
-              <span className="font-medium">{label} Close</span>
-              <span className={cn(
-                "text-[10px] font-semibold px-1.5 py-0.5 rounded",
-                daysLeft <= 3 ? "text-danger bg-danger/10" : "text-warning bg-warning/10",
-              )}>{daysLeft}d left</span>
-            </button>
-          );
-        })()}
+        {showClose && (
+          <button
+            className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors"
+            onClick={() => nav("/organizations")}
+            title={close.configured ? "Edit close period in organization settings" : undefined}
+          >
+            <Calendar className="size-3.5 text-muted-foreground" />
+            <span className="font-medium">{close.label} Close</span>
+            <span className={cn(
+              "text-[10px] font-semibold px-1.5 py-0.5 rounded",
+              close.daysLeft <= 3 ? "text-danger bg-danger/10" : "text-warning bg-warning/10",
+            )}>{close.daysLeft}d left</span>
+          </button>
+        )}
 
         {isSuperAdmin && (
           <span className="hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-ai/40 bg-ai/10 text-ai text-[11px] font-semibold">

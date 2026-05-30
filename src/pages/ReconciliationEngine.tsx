@@ -302,7 +302,6 @@ export default function ReconciliationEngine() {
     const priority: import("@/lib/types").ExceptionPriority =
       impact >= 100_000 ? "critical" : impact >= 10_000 ? "high" : impact >= 1_000 ? "medium" : "low";
     const refs = [...m.aSide, ...m.bSide].map((t) => t.reference).filter(Boolean).slice(0, 2).join(" ↔ ");
-    const txCurrency = [...m.aSide, ...m.bSide].map((t) => t.currency).find(Boolean);
     const entityName = reconItem?.entity === org?.id ? org.name : (reconItem?.entity || org?.name || "Organization");
     return {
       id: `EXC-${m.id}`,
@@ -314,7 +313,7 @@ export default function ReconciliationEngine() {
       priority,
       status: "open",
       impact,
-      currency: txCurrency || reconCurrency,
+      currency: reconCurrency,
       ageDays: 0,
       owner: meta.label,
       assignee: meta.label,

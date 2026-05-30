@@ -103,14 +103,24 @@ export default function ReconciliationEngine() {
 
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
-  const [matches, setMatches] = useState<MatchRow[]>(usingDemo ? sampleMatches : []);
-  const [unmatched, setUnmatched] = useState<{ a: ParsedTxn[]; b: ParsedTxn[] }>({ a: [], b: [] });
-  const [hasResults, setHasResults] = useState(usingDemo);
+  // Hydrate from the per-recon engine results store so navigating away from
+  // the Matching Dashboard and back doesn't wipe the prior run.
+  const initialStored = activeReconId
+    ? useEngineStats.getState().resultsByRecon[activeReconId]
+    : undefined;
+  const [matches, setMatches] = useState<MatchRow[]>(
+    initialStored?.matches ?? (usingDemo ? sampleMatches : []),
+  );
+  const [unmatched, setUnmatched] = useState<{ a: ParsedTxn[]; b: ParsedTxn[] }>(
+    initialStored ? { a: initialStored.unmatchedA, b: initialStored.unmatchedB } : { a: [], b: [] },
+  );
+  const [hasResults, setHasResults] = useState(initialStored?.hasResults ?? usingDemo);
   const [selected, setSelected] = useState<MatchRow | null>(null);
   const [search, setSearch] = useState("");
   const [showUnmatched, setShowUnmatched] = useState(false);
   const [rolloverOpen, setRolloverOpen] = useState(false);
   const [rollingOver, setRollingOver] = useState(false);
+
 
   const reconExceptions = useExceptions((s) => s.items);
   const rolloverBreakdown = useMemo(() => {

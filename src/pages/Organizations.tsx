@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { entities as DEMO_ENTITIES } from "@/lib/mock/data";
 import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV } from "@/lib/stores/orgMetadata";
 
 interface OrgRow {
@@ -190,8 +189,12 @@ export default function Organizations() {
                       <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="none">— None (top-level) —</SelectItem>
-                        {DEMO_ENTITIES.map((e) => (
-                          <SelectItem key={e.code} value={e.code}>{e.flag} {e.name}</SelectItem>
+                        {rows.length === 0 ? (
+                          <div className="px-2 py-1.5 text-[12px] text-muted-foreground">No other organizations yet</div>
+                        ) : rows.map((r) => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.name} <span className="text-muted-foreground font-mono text-[11px]">/{r.slug}</span>
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>

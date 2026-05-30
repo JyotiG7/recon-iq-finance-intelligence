@@ -24,7 +24,12 @@ interface ExceptionState {
   approveLevel: (id: string, level: number, actor: { name: string; role: Role }) => void;
   setAnalysis: (id: string, a: RootCauseAnalysis) => void;
   setCategoryOverride: (id: string, category: ExceptionCategory | null, actor: { name: string; role: Role }) => void;
+  upsertItem: (item: ExceptionItem, actor?: { name: string; role: Role }) => void;
+  removeItem: (id: string) => void;
 }
+
+
+
 
 export const useExceptions = create<ExceptionState>((set) => ({
   items: seedExc,
@@ -95,4 +100,29 @@ export const useExceptions = create<ExceptionState>((set) => ({
         ...s.audit,
       ],
     })),
+  upsertItem: (item, actor) =>
+    set((s) => {
+      const exists = s.items.some((e) => e.id === item.id);
+      const items = exists
+        ? s.items.map((e) => (e.id === item.id ? { ...e, ...item } : e))
+        : [item, ...s.items];
+      return {
+        items,
+        audit: actor
+          ? [
+              {
+                id: `A-${Date.now()}`,
+                at: new Date().toISOString(),
+                actor,
+                action: exists ? `Updated exception ${item.id}` : `Raised exception ${item.id}`,
+                target: item.id,
+                category: "exception",
+              },
+              ...s.audit,
+            ]
+          : s.audit,
+      };
+    }),
+  removeItem: (id) => set((s) => ({ items: s.items.filter((e) => e.id !== id) })),
 }));
+

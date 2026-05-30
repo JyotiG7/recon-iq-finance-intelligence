@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import type { MatchRow, Transaction } from "@/lib/types";
-import { useRole, can } from "@/lib/stores/role";
+import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { useReconciliations } from "@/lib/stores/reconciliations";
@@ -252,6 +252,40 @@ export default function ReconciliationEngine() {
   const learnLog = useLearning((s) => s.log);
 
   const applyRunResult = useReconciliations((s) => s.applyRunResult);
+  const upsertException = useExceptions((s) => s.upsertItem);
+  const removeException = useExceptions((s) => s.removeItem);
+  const meta = roleMeta(role);
+
+  const buildExceptionFromMatch = (m: MatchRow): import("@/lib/types").ExceptionItem => {
+    const impact = Math.abs(m.variance) || m.aSide.reduce((s, t) => s + Math.abs(t.amount), 0) || m.bSide.reduce((s, t) => s + Math.abs(t.amount), 0);
+    const rootCause: import("@/lib/types").RootCause = m.variance !== 0 ? "amount_variance" : "reference_mismatch";
+    const priority: import("@/lib/types").ExceptionPriority =
+      impact >= 100_000 ? "critical" : impact >= 10_000 ? "high" : impact >= 1_000 ? "medium" : "low";
+    const refs = [...m.aSide, ...m.bSide].map((t) => t.reference).filter(Boolean).slice(0, 2).join(" ↔ ");
+    return {
+      id: `EXC-${m.id}`,
+      title: refs ? `Rejected match · ${refs}` : `Rejected match ${m.id}`,
+      entity: (reconItem?.entity as import("@/lib/types").EntityCode) ?? "ACME-US",
+      reconId: activeReconId ?? "",
+      reconName: reconItem?.name ?? "Reconciliation",
+      rootCause,
+      priority,
+      status: "open",
+      impact,
+      currency: reconCurrency,
+      ageDays: 0,
+      owner: meta.label,
+      assignee: meta.label,
+      aiConfidence: m.confidence,
+      suggestion: "Investigate rejected match",
+      suggestionDetail: m.reasoning?.join(" • ") || "User rejected this AI suggestion — review the underlying transactions and resolve manually.",
+      transactions: [...m.aSide, ...m.bSide],
+      comments: [],
+      approvalChain: [{ level: 1, role: "Analyst", user: meta.label, status: "pending" }],
+      attachments: [],
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+  };
 
   const syncToRecon = (nextMatches: MatchRow[]) => {
     if (!activeReconId) return;
@@ -275,17 +309,23 @@ export default function ReconciliationEngine() {
     recordLearning(m, "accept");
     const next = matches.map((x) => x.id === m.id ? { ...x, status: "accepted" as const } : x);
     setMatches(next); syncToRecon(next);
+    // If this match was previously rejected and surfaced as an exception, clear it.
+    removeException(`EXC-${m.id}`);
     toast.success(`Accepted ${m.id}`, { description: "Learned · dashboard updated" });
   };
   const reject = (m: MatchRow) => {
     recordLearning(m, "reject");
     const next = matches.map((x) => x.id === m.id ? { ...x, status: "rejected" as const } : x);
+    // Materialize a real exception in the store so the Exceptions list
+    // mirrors the KPI count instead of showing 0 items for a flagged recon.
+    upsertException(buildExceptionFromMatch(m), { name: meta.label, role });
     // Sync KPIs first so "Pending review" decrements before the rejection
     // toast announces the change.
     syncToRecon(next);
     setMatches(next);
     toast(`Rejected ${m.id} · sent to exceptions`);
   };
+
 
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">

@@ -15,6 +15,7 @@ import { validateAndBuildDataset } from "@/lib/recon/validate";
 import { useUploadStore, useActiveUploadSlot } from "@/lib/stores/upload";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { entities, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
+import { useDemoMode } from "@/lib/useDemoMode";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
 import { NewReconciliationDialog } from "@/components/recon/NewReconciliationDialog";

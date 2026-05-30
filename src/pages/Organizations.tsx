@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch, ChevronRight, ChevronDown, AlertCircle, RotateCcw } from "lucide-react";
+import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch, ChevronRight, ChevronDown, AlertCircle, RotateCcw, Clock } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole, type KycStatus } from "@/app/AuthProvider";
@@ -23,6 +24,7 @@ interface OrgRow {
   role: AppRole;
   member_count: number;
   kyc_tax_id?: string | null;
+  kyc_submitted_at?: string | null;
 }
 
 const kycTone: Record<KycStatus, string> = {
@@ -215,6 +217,7 @@ export default function Organizations() {
 
     const orgIds = ((memberships ?? []) as any[]).map((m) => m.organizations?.id).filter(Boolean);
     const taxByOrg: Record<string, string | null> = {};
+    const submittedByOrg: Record<string, string> = {};
     if (orgIds.length > 0) {
       const { data: kyc } = await supabase
         .from("org_kyc_submissions")
@@ -223,6 +226,7 @@ export default function Organizations() {
         .order("created_at", { ascending: false });
       for (const row of (kyc ?? []) as any[]) {
         if (!taxByOrg[row.organization_id]) taxByOrg[row.organization_id] = row.tax_id;
+        if (!submittedByOrg[row.organization_id]) submittedByOrg[row.organization_id] = row.created_at;
       }
       // Hydrate org_metadata into the zustand cache (source of truth = DB)
       const { data: meta } = await (supabase as any)
@@ -246,6 +250,7 @@ export default function Organizations() {
         id: o.id, name: o.name, slug: o.slug, kyc_status: o.kyc_status,
         created_at: o.created_at, role: m.role, member_count: count ?? 0,
         kyc_tax_id: taxByOrg[o.id] ?? null,
+        kyc_submitted_at: submittedByOrg[o.id] ?? null,
       });
       // Hydrate metadata store with KYC tax id when local is empty
       const cur = useOrgMetadata.getState().byOrg[o.id];
@@ -479,8 +484,11 @@ export default function Organizations() {
                 </>
               )}
               <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
-                <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
+                {activeOrg.kyc_status === "pending" ? <Clock className="size-3" /> : <ShieldCheck className="size-3" />}KYC {activeOrg.kyc_status}
               </span>
+              {activeOrg.kyc_status === "pending" && (
+                <span className="text-[11px] text-muted-foreground">Awaiting platform review</span>
+              )}
               <Popover>
                 <PopoverTrigger asChild>
                   <button className="text-muted-foreground hover:text-foreground" aria-label="What is KYC?"><HelpCircle className="size-3.5" /></button>
@@ -699,7 +707,30 @@ export default function Organizations() {
                     <td className="px-4 py-3"><span className="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-muted border border-border">{r.role}</span></td>
                     <td className="px-4 py-3 text-[12.5px]">{r.member_count}</td>
                     <td className="px-4 py-3">
-                      <span className={cn("text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border", kycTone[r.kyc_status])}>{r.kyc_status}</span>
+                      <TooltipProvider delayDuration={150}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className={cn("inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border cursor-help", kycTone[r.kyc_status])}>
+                              {r.kyc_status === "pending" && <Clock className="size-3" />}
+                              {r.kyc_status}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-xs text-xs">
+                            {r.kyc_status === "pending" ? (
+                              <>
+                                <div className="font-medium mb-1">Awaiting review</div>
+                                <p className="text-muted-foreground">Your KYC submission is in the queue for a platform admin to review. You can read data but cannot create transactions, matches or rules until it is verified.</p>
+                                {r.kyc_submitted_at && <p className="mt-1 text-muted-foreground">Submitted {new Date(r.kyc_submitted_at).toLocaleString()}</p>}
+                              </>
+                            ) : r.kyc_status === "verified" ? "Verified by platform admin."
+                              : r.kyc_status === "rejected" ? "Rejected — please resubmit from Onboarding › KYC."
+                              : "Not submitted yet."}
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                      {r.kyc_status === "pending" && (
+                        <div className="text-[10.5px] text-muted-foreground mt-1">Awaiting platform review</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {isActive ? (

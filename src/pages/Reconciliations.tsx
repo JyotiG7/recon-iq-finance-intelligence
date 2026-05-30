@@ -51,7 +51,35 @@ export default function Reconciliations() {
     (!q || r.name.toLowerCase().includes(q.toLowerCase()) || r.id.toLowerCase().includes(q.toLowerCase()))
   ), [q, status, visibleRecs]);
 
-  const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const [orgNames, setOrgNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const ids = Array.from(
+      new Set(
+        visibleRecs
+          .map((r) => r.entity as string)
+          .filter((v) => typeof v === "string" && UUID_RE.test(v) && !orgNames[v]),
+      ),
+    );
+    if (ids.length === 0) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.from("organizations").select("id, name").in("id", ids);
+      if (cancelled || !data) return;
+      setOrgNames((prev) => {
+        const next = { ...prev };
+        for (const o of data as { id: string; name: string }[]) next[o.id] = o.name;
+        return next;
+      });
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleRecs]);
+
+  const entityName = (code: string) => {
+    if (UUID_RE.test(code)) return orgNames[code] ?? "—";
+    return entities.find((e) => e.code === code)?.name ?? code;
+  };
 
   const confirmDelete = () => {
     if (!deleteTarget) return;

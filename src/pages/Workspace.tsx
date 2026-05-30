@@ -8,6 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { cn } from "@/lib/utils";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { useMatchingFilters, type ConfidenceFilter } from "@/lib/stores/matchingFilters";

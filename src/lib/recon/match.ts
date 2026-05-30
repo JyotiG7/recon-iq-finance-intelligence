@@ -17,6 +17,7 @@ function toTxn(p: ParsedTxn, side: "A" | "B"): Transaction {
     party: p.party,
     description: p.description,
     source: side,
+    currency: p.currency,
   };
 }
 

@@ -6,8 +6,8 @@ import type { Dataset } from "@/lib/recon/types";
  *
  *   1. Currency detected on the staged data sheet(s) — first row that
  *      carries a `currency` field wins.
-   *   2. The currency stored on the reconciliation record.
-   *   3. The organisation's configured default currency.
+ *   2. The organisation's configured default currency.
+ *   3. The currency stored on the reconciliation record.
  *   4. Caller-supplied fallback (defaults to "—").
  *
  * Keeping this in one place so ReconScopeBar, KPI cards, breakdown charts
@@ -25,5 +25,5 @@ export function resolveCurrency(opts: {
   for (const r of rows) {
     if (r.currency) return r.currency;
   }
-  return reconDefault || orgDefault || fallback;
+  return orgDefault || reconDefault || fallback;
 }

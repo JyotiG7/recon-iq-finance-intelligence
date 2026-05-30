@@ -90,6 +90,31 @@ export default function ReconciliationEngine() {
   const [rolloverOpen, setRolloverOpen] = useState(false);
   const [rollingOver, setRollingOver] = useState(false);
 
+  const reconExceptions = useExceptions((s) => s.items);
+  const rolloverBreakdown = useMemo(() => {
+    if (!reconItem) return null;
+    const open = reconExceptions.filter(
+      (e) => e.reconId === reconItem.id && e.status !== "resolved",
+    );
+    const byCause = new Map<string, { count: number; impact: number }>();
+    for (const e of open) {
+      const cur = byCause.get(e.rootCause) ?? { count: 0, impact: 0 };
+      cur.count += 1;
+      cur.impact += e.impact || 0;
+      byCause.set(e.rootCause, cur);
+    }
+    const topCategories = Array.from(byCause.entries())
+      .map(([cause, v]) => ({ cause, ...v }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3);
+    const exceptionsCount = open.length || reconItem.exceptions || 0;
+    const matched = reconItem.matched ?? 0;
+    const total = Math.max(reconItem.total ?? 0, matched + exceptionsCount);
+    const unmatched = Math.max(0, total - matched);
+    const matchedPct = total > 0 ? Math.round((matched / total) * 100) : 0;
+    return { matched, unmatched, total, matchedPct, exceptionsCount, topCategories };
+  }, [reconItem, reconExceptions]);
+
   // Reset results when staged sources change
   useEffect(() => {
     if (!usingDemo) {

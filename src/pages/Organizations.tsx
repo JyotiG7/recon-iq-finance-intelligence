@@ -704,7 +704,30 @@ export default function Organizations() {
                     <td className="px-4 py-3"><span className="text-[11px] uppercase tracking-wider px-2 py-0.5 rounded bg-muted border border-border">{r.role}</span></td>
                     <td className="px-4 py-3 text-[12.5px]">{r.member_count}</td>
                     <td className="px-4 py-3">
-                      <span className={cn("text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border", kycTone[r.kyc_status])}>{r.kyc_status}</span>
+                      <TooltipProvider delayDuration={150}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className={cn("inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border cursor-help", kycTone[r.kyc_status])}>
+                              {r.kyc_status === "pending" && <Clock className="size-3" />}
+                              {r.kyc_status}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="top" className="max-w-xs text-xs">
+                            {r.kyc_status === "pending" ? (
+                              <>
+                                <div className="font-medium mb-1">Awaiting review</div>
+                                <p className="text-muted-foreground">Your KYC submission is in the queue for a platform admin to review. You can read data but cannot create transactions, matches or rules until it is verified.</p>
+                                {r.kyc_submitted_at && <p className="mt-1 text-muted-foreground">Submitted {new Date(r.kyc_submitted_at).toLocaleString()}</p>}
+                              </>
+                            ) : r.kyc_status === "verified" ? "Verified by platform admin."
+                              : r.kyc_status === "rejected" ? "Rejected — please resubmit from Onboarding › KYC."
+                              : "Not submitted yet."}
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                      {r.kyc_status === "pending" && (
+                        <div className="text-[10.5px] text-muted-foreground mt-1">Awaiting platform review</div>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right">
                       {isActive ? (

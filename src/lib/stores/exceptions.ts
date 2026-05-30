@@ -26,6 +26,9 @@ interface ExceptionState {
   setCategoryOverride: (id: string, category: ExceptionCategory | null, actor: { name: string; role: Role }) => void;
   upsertItem: (item: ExceptionItem, actor?: { name: string; role: Role }) => void;
   removeItem: (id: string) => void;
+}
+
+
 
 
 export const useExceptions = create<ExceptionState>((set) => ({

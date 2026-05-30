@@ -514,6 +514,19 @@ export default function Organizations() {
                     >
                       {anyExpanded ? "Collapse all" : "Expand all"}
                     </button>
+                    <span
+                      className={cn(
+                        "text-[10.5px] inline-flex items-center gap-1 transition-opacity",
+                        syncStatus === "saving" ? "text-muted-foreground opacity-100" : "text-success opacity-70",
+                      )}
+                      aria-live="polite"
+                    >
+                      {syncStatus === "saving" ? (
+                        <><Loader2 className="size-3 animate-spin" /> Syncing…</>
+                      ) : (
+                        <><Check className="size-3" /> Synced</>
+                      )}
+                    </span>
                   </div>
                   {roots.map((r) => renderNode(r, 0, new Set()))}
                 </>

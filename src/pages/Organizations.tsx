@@ -75,6 +75,14 @@ export default function Organizations() {
       for (const row of (kyc ?? []) as any[]) {
         if (!taxByOrg[row.organization_id]) taxByOrg[row.organization_id] = row.tax_id;
       }
+      // Hydrate org_metadata into the zustand cache (source of truth = DB)
+      const { data: meta } = await (supabase as any)
+        .from("org_metadata")
+        .select("*")
+        .in("organization_id", orgIds);
+      for (const row of (meta ?? []) as any[]) {
+        useOrgMetadata.getState().set(row.organization_id, fromDbRow(row));
+      }
     }
 
     const list: OrgRow[] = [];

@@ -37,16 +37,18 @@ export default function SettingsPage() {
           </div>
         </Section>
 
-        <Section title="Default entity" icon={Building2}>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {entities.map((e) => (
-              <button key={e.code} className="text-left rounded-lg border border-border bg-surface-2 hover:bg-surface-3 p-3 transition-colors">
-                <div className="flex items-center gap-2"><span>{e.flag}</span><span className="font-medium text-sm">{e.name}</span></div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">{e.region} · {e.currency}</div>
-              </button>
-            ))}
-          </div>
-        </Section>
+        {isDemo && (
+          <Section title="Default entity" icon={Building2}>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              {entities.map((e) => (
+                <button key={e.code} className="text-left rounded-lg border border-border bg-surface-2 hover:bg-surface-3 p-3 transition-colors">
+                  <div className="flex items-center gap-2"><span>{e.flag}</span><span className="font-medium text-sm">{e.name}</span></div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">{e.region} · {e.currency}</div>
+                </button>
+              ))}
+            </div>
+          </Section>
+        )}
 
         <Section title="Role-based access (RBAC)" icon={Shield}>
           <div className="overflow-x-auto rounded-lg border border-border">

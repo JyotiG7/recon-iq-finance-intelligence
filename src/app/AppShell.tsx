@@ -14,6 +14,16 @@ export function AppShell() {
   const [cmdOpen, setCmdOpen] = useState(false);
   const navigate = useNavigate();
   const toggleTheme = useTheme((s) => s.toggle);
+  const { profile, org } = useAuth();
+  const setOrgContext = useReconciliations((s) => s.setOrgContext);
+  const hydrate = useReconciliations((s) => s.hydrate);
+
+  // Keep the reconciliations store synced to the active organization.
+  useEffect(() => {
+    setOrgContext({ orgId: org?.id ?? null, isDemo: !!profile?.is_demo });
+    void hydrate();
+  }, [org?.id, profile?.is_demo, setOrgContext, hydrate]);
+
 
   useShortcut("mod+k", useCallback(() => setCmdOpen((v) => !v), []));
   useShortcut("t", useCallback(() => toggleTheme(), [toggleTheme]));

@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-export function ExceptionGraphView() {
+export function ExceptionGraphView({ currency = "USD" }: { currency?: string }) {
   const items = useExceptions((s) => s.items);
   const open = useMemo(() => items.filter((e) => e.status !== "resolved"), [items]);
   const { nodes, edges, clusters } = useMemo(() => buildGraph(open), [open]);
@@ -48,7 +48,7 @@ export function ExceptionGraphView() {
     } catch (err: any) {
       toast.error("AI insight failed", { description: err.message });
       setInsight("AI service is currently unavailable. Showing the rule-based summary: this cluster groups " +
-        `${c.exceptionIds.length} exceptions in ${c.label}, totaling ~${fmtCurrency(c.totalImpact, "USD", true)}. Likely a recurring operational pattern that may benefit from a learned normalization or auto-resolve rule.`);
+        `${c.exceptionIds.length} exceptions in ${c.label}, totaling ~${fmtCurrency(c.totalImpact, currency, true)}. Likely a recurring operational pattern that may benefit from a learned normalization or auto-resolve rule.`);
     } finally {
       setLoading(false);
     }
@@ -81,7 +81,7 @@ export function ExceptionGraphView() {
                   <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-ai/10 text-ai">{c.exceptionIds.length}</span>
                 </div>
                 <div className="text-[11px] text-muted-foreground">
-                  ~{fmtCurrency(c.totalImpact, "USD", true)} exposure
+                  ~{fmtCurrency(c.totalImpact, currency, true)} exposure
                 </div>
               </button>
             </li>
@@ -135,7 +135,7 @@ export function ExceptionGraphView() {
                     </div>
                     <div>
                       <div className="text-muted-foreground">Exposure</div>
-                      <div className="font-mono font-semibold">{fmtCurrency(activeCluster.totalImpact, "USD", true)}</div>
+                      <div className="font-mono font-semibold">{fmtCurrency(activeCluster.totalImpact, currency, true)}</div>
                     </div>
                   </div>
                 </div>

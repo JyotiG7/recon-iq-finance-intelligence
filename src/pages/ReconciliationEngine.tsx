@@ -21,6 +21,8 @@ import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { runMatch, PHASES } from "@/lib/recon/match";
+import { buildExceptionFromMatch as buildExceptionFromMatchPure } from "@/lib/recon/buildException";
+
 import type { Dataset, ParsedTxn } from "@/lib/recon/types";
 import { trustFromConfidence } from "@/lib/recon/trust";
 import { MatchFactors } from "@/components/recon/MatchFactors";
@@ -296,37 +298,17 @@ export default function ReconciliationEngine() {
   const removeException = useExceptions((s) => s.removeItem);
   const meta = roleMeta(role);
 
-  const buildExceptionFromMatch = (m: MatchRow): import("@/lib/types").ExceptionItem => {
-    const impact = Math.abs(m.variance) || m.aSide.reduce((s, t) => s + Math.abs(t.amount), 0) || m.bSide.reduce((s, t) => s + Math.abs(t.amount), 0);
-    const rootCause: import("@/lib/types").RootCause = m.variance !== 0 ? "amount_variance" : "reference_mismatch";
-    const priority: import("@/lib/types").ExceptionPriority =
-      impact >= 100_000 ? "critical" : impact >= 10_000 ? "high" : impact >= 1_000 ? "medium" : "low";
-    const refs = [...m.aSide, ...m.bSide].map((t) => t.reference).filter(Boolean).slice(0, 2).join(" ↔ ");
-    const entityName = reconItem?.entity === org?.id ? org.name : (reconItem?.entity || org?.name || "Organization");
-    return {
-      id: `EXC-${m.id}`,
-      title: refs ? `Rejected match · ${refs}` : `Rejected match ${m.id}`,
-      entity: entityName,
-      reconId: activeReconId ?? "",
-      reconName: reconItem?.name ?? "Reconciliation",
-      rootCause,
-      priority,
-      status: "open",
-      impact,
-      currency: reconCurrency,
-      ageDays: 0,
-      owner: meta.label,
-      assignee: meta.label,
-      aiConfidence: m.confidence,
-      suggestion: "Investigate rejected match",
-      suggestionDetail: m.reasoning?.join(" • ") || "User rejected this AI suggestion — review the underlying transactions and resolve manually.",
-      transactions: [...m.aSide, ...m.bSide],
-      comments: [],
-      approvalChain: [{ level: 1, role: "Analyst", user: meta.label, status: "pending" }],
-      attachments: [],
-      createdAt: new Date().toISOString().slice(0, 10),
-    };
-  };
+  const buildExceptionFromMatch = (m: MatchRow): import("@/lib/types").ExceptionItem =>
+    buildExceptionFromMatchPure({
+      match: m,
+      reconCurrency,
+      reconItem,
+      org,
+      activeReconId,
+      roleLabel: meta.label,
+      role,
+    });
+
 
   const syncToRecon = (nextMatches: MatchRow[]) => {
     if (!activeReconId) return;

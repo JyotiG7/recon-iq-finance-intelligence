@@ -57,4 +57,36 @@ describe("resolveCurrency precedence", () => {
       }),
     ).toBe("JPY");
   });
+
+  // ---- Named regressions (do not remove) -------------------------------
+  // The bug kept reappearing: org currency (EUR) was leaking through even
+  // though the reconciliation was configured for INR. These tests lock the
+  // precedence so a future refactor of resolveCurrency cannot silently
+  // re-introduce it.
+  it("regression: recon INR must override org EUR when no staged currency", () => {
+    expect(
+      resolveCurrency({
+        sourceA: ds(),
+        sourceB: ds(),
+        orgDefault: "EUR",
+        reconDefault: "INR",
+      }),
+    ).toBe("INR");
+  });
+
+  it("regression: staged EUR still wins over recon INR and org USD", () => {
+    expect(
+      resolveCurrency({
+        sourceA: ds("EUR"),
+        sourceB: ds(),
+        orgDefault: "USD",
+        reconDefault: "INR",
+      }),
+    ).toBe("EUR");
+  });
+
+  it("regression: org EUR is only used when neither staged nor recon currency present", () => {
+    expect(resolveCurrency({ orgDefault: "EUR" })).toBe("EUR");
+  });
 });
+

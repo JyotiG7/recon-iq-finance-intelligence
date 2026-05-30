@@ -368,13 +368,13 @@ export default function ReconciliationEngine() {
 
       {/* Source previews */}
       <div className="grid grid-cols-12 gap-4 mb-4">
-        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} />
+        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} reconCurrency={reconCurrency} />
         <div className="col-span-12 md:col-span-1 hidden md:flex items-center justify-center">
           <div className="size-10 rounded-full border border-ai/30 bg-ai/5 grid place-items-center">
             <ArrowRightLeft className="size-4 text-ai" />
           </div>
         </div>
-        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} />
+        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} reconCurrency={reconCurrency} />
       </div>
 
       {/* Match table */}
@@ -423,13 +423,13 @@ export default function ReconciliationEngine() {
                       <div className="flex flex-wrap gap-1">
                         {m.aSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
-                      <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.aSide.reduce((a, t) => a + t.amount, 0))}</div>
+                      <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.aSide.reduce((a, t) => a + t.amount, 0), reconCurrency)}</div>
                     </td>
                     <td className="px-4 py-3 align-top">
                       <div className="flex flex-wrap gap-1">
                         {m.bSide.map((t) => (<RefChip key={t.id} t={t} />))}
                       </div>
-                      <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0))}</div>
+                      <div className="text-[11px] text-muted-foreground mt-1 font-mono tabular">{fmtCurrency(m.bSide.reduce((a, t) => a + t.amount, 0), reconCurrency)}</div>
                       <MatchFactors match={m} size="xs" className="mt-2" />
                       <div className="flex flex-wrap gap-1.5 mt-1.5">
                         <LearnedBadge insight={buildInsight(m, learnPatterns, learnLog)} />
@@ -437,7 +437,7 @@ export default function ReconciliationEngine() {
                       </div>
                     </td>
                     <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px] align-top", m.variance === 0 ? "text-muted-foreground" : "text-warning")}>
-                      {m.variance === 0 ? "—" : fmtCurrency(m.variance)}
+                      {m.variance === 0 ? "—" : fmtCurrency(m.variance, reconCurrency)}
                     </td>
                     <td className="px-4 py-3 align-top"><ConfidenceBar value={m.confidence} /></td>
                     <td className="px-4 py-3 align-top">
@@ -477,8 +477,8 @@ export default function ReconciliationEngine() {
             {showUnmatched && (
               <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-x divide-border">
-                  <UnmatchedList title="Source A" rows={unmatched.a} />
-                  <UnmatchedList title="Source B" rows={unmatched.b} />
+                  <UnmatchedList title="Source A" rows={unmatched.a} reconCurrency={reconCurrency} />
+                  <UnmatchedList title="Source B" rows={unmatched.b} reconCurrency={reconCurrency} />
                 </div>
               </motion.div>
             )}
@@ -513,7 +513,7 @@ export default function ReconciliationEngine() {
                     {selected.aSide.map((t) => (
                       <div key={t.id} className="mt-1.5 text-[12px]">
                         <div className="font-mono">{t.reference}{t.normalizedRef !== t.reference && <span className="text-ai"> → {t.normalizedRef}</span>}</div>
-                        <div className="font-mono tabular text-foreground/80">{fmtCurrency(t.amount)}</div>
+                        <div className="font-mono tabular text-foreground/80">{fmtCurrency(t.amount, reconCurrency)}</div>
                         <div className="text-muted-foreground">{t.party} · {t.date}</div>
                       </div>
                     ))}
@@ -523,7 +523,7 @@ export default function ReconciliationEngine() {
                     {selected.bSide.map((t) => (
                       <div key={t.id} className="mt-1.5 text-[12px]">
                         <div className="font-mono">{t.reference}{t.normalizedRef !== t.reference && <span className="text-ai"> → {t.normalizedRef}</span>}</div>
-                        <div className="font-mono tabular text-foreground/80">{fmtCurrency(t.amount)}</div>
+                        <div className="font-mono tabular text-foreground/80">{fmtCurrency(t.amount, reconCurrency)}</div>
                         <div className="text-muted-foreground">{t.party} · {t.date}</div>
                       </div>
                     ))}
@@ -683,7 +683,7 @@ function Chip({ label, value, tone }: { label: string; value: number; tone: "suc
   );
 }
 
-function SourcePanel({ title, dataset }: { title: string; dataset: Dataset }) {
+function SourcePanel({ title, dataset, reconCurrency }: { title: string; dataset: Dataset; reconCurrency: string }) {
   return (
     <div className="col-span-12 md:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden">
       <div className="px-4 py-3 border-b border-border flex items-center justify-between">
@@ -697,7 +697,7 @@ function SourcePanel({ title, dataset }: { title: string; dataset: Dataset }) {
               <tr key={t.id} className="border-b border-border last:border-0">
                 <td className="px-3 py-1.5 font-mono">{t.reference}</td>
                 <td className="px-3 py-1.5 text-muted-foreground truncate max-w-[140px]">{t.party}</td>
-                <td className="px-3 py-1.5 text-right font-mono tabular">{fmtCurrency(t.amount)}</td>
+                <td className="px-3 py-1.5 text-right font-mono tabular">{fmtCurrency(t.amount, reconCurrency)}</td>
               </tr>
             ))}
           </tbody>
@@ -707,7 +707,7 @@ function SourcePanel({ title, dataset }: { title: string; dataset: Dataset }) {
   );
 }
 
-function UnmatchedList({ title, rows }: { title: string; rows: ParsedTxn[] }) {
+function UnmatchedList({ title, rows, reconCurrency }: { title: string; rows: ParsedTxn[]; reconCurrency: string }) {
   return (
     <div>
       <div className="px-4 py-2 text-[11px] uppercase tracking-wider text-muted-foreground bg-surface-2/40">{title} · {rows.length}</div>
@@ -720,7 +720,7 @@ function UnmatchedList({ title, rows }: { title: string; rows: ParsedTxn[] }) {
                 <td className="px-3 py-1.5 font-mono">{t.reference}</td>
                 <td className="px-3 py-1.5 text-muted-foreground truncate max-w-[140px]">{t.party}</td>
                 <td className="px-3 py-1.5 font-mono tabular text-muted-foreground">{t.date}</td>
-                <td className="px-3 py-1.5 text-right font-mono tabular">{fmtCurrency(t.amount)}</td>
+                <td className="px-3 py-1.5 text-right font-mono tabular">{fmtCurrency(t.amount, reconCurrency)}</td>
               </tr>
             ))}
           </tbody>

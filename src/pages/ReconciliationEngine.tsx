@@ -602,7 +602,7 @@ export default function ReconciliationEngine() {
                       <li key={c.cause} className="flex items-center justify-between gap-3">
                         <span className="text-foreground capitalize">{c.cause.replace(/_/g, " ")}</span>
                         <span className="font-mono tabular text-muted-foreground">
-                          {c.count} · {fmtCurrency(c.impact, reconItem.currency, true)}
+                          {c.count} · {fmtCurrency(c.impact, reconCurrency, true)}
                         </span>
                       </li>
                     ))}

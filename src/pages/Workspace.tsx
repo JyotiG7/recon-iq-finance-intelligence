@@ -45,7 +45,7 @@ export default function Workspace() {
     const scoped = selectedReconId
       ? exceptions.filter((e) => e.reconId === selectedReconId)
       : [];
-    const reviewFromStore = scoped.filter((e) => e.status === "pending").length;
+    const reviewFromStore = scoped.filter((e) => e.status === "investigating" || e.status === "pending_approval").length;
     const openFromStore = scoped.filter((e) => e.status !== "resolved").length;
     const open = selectedRecon?.exceptions ?? openFromStore;
     return { total, autoPct, review: reviewFromStore, open };

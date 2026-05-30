@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV } from "@/lib/stores/orgMetadata";
+import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV, toDbRow, fromDbRow, type OrgExtras } from "@/lib/stores/orgMetadata";
 
 interface OrgRow {
   id: string;

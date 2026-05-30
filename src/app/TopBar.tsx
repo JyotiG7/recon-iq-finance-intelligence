@@ -45,7 +45,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           <DropdownMenuTrigger asChild>
             <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
               <Building2 className="size-3.5 text-muted-foreground" />
-              <span className="font-medium truncate max-w-[160px]">{org?.name ?? entity.name}</span>
+              <span className="font-medium truncate max-w-[160px]">{org?.name ?? (isDemo ? entity.name : "Select organization")}</span>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>

@@ -3,9 +3,9 @@ import { resolveCurrency } from "./currency";
 
 const ds = (currency?: string) => ({
   rows: [
-    { id: "1", reference: "r", normalizedRef: "r", date: "2026-05-01", amount: 100, party: "p", description: "", currency },
+    { id: "1", reference: "r", normalizedRef: "r", rowIndex: 0, date: "2026-05-01", amount: 100, party: "p", description: "", currency },
   ],
-});
+}) as any;
 
 describe("resolveCurrency precedence", () => {
   it("prefers currency detected on the staged data sheet", () => {

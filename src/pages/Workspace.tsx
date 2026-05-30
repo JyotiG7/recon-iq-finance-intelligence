@@ -28,6 +28,7 @@ export default function Workspace() {
   };
 
   const exceptions = useExceptions((s) => s.items);
+  const selectedReconId = useReconciliations((s) => s.selectedId);
 
   const kpis = useMemo(() => {
     const total = sampleTransactionsA.length + sampleTransactionsB.length;
@@ -35,9 +36,14 @@ export default function Workspace() {
     const review = sampleMatches.filter((m) => m.confidence >= 60 && m.confidence < 85).length;
     const matchedTx = sampleMatches.reduce((s, m) => s + m.aSide.length + m.bSide.length, 0);
     const autoPct = matchedTx > 0 ? Math.round((auto / sampleMatches.length) * 100) : 0;
-    const open = exceptions.filter((e) => e.status !== "resolved").length;
+    // Scope open exceptions to the currently active reconciliation so a fresh
+    // recon with no uploads shows 0 instead of the global demo count.
+    const scoped = selectedReconId
+      ? exceptions.filter((e) => e.reconId === selectedReconId)
+      : exceptions;
+    const open = scoped.filter((e) => e.status !== "resolved").length;
     return { total, autoPct, review, open };
-  }, [exceptions]);
+  }, [exceptions, selectedReconId]);
 
   return (
     <div className="px-4 sm:px-6 py-4 max-w-[1600px] mx-auto">

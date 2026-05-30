@@ -53,7 +53,31 @@ export default function Organizations() {
   const [editingDetails, setEditingDetails] = useState(false);
   const [savingDetails, setSavingDetails] = useState(false);
   const [draft, setDraft] = useState<OrgExtras>({});
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const collapseStorageKey = user ? `reconiq.org-tree-collapsed.${user.id}` : null;
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    if (typeof window === "undefined" || !collapseStorageKey) return new Set();
+    try {
+      const raw = window.localStorage.getItem(collapseStorageKey);
+      if (!raw) return new Set();
+      const arr = JSON.parse(raw);
+      return new Set(Array.isArray(arr) ? (arr as string[]) : []);
+    } catch { return new Set(); }
+  });
+  useEffect(() => {
+    if (!collapseStorageKey || typeof window === "undefined") return;
+    try {
+      window.localStorage.setItem(collapseStorageKey, JSON.stringify(Array.from(collapsed)));
+    } catch { /* ignore quota errors */ }
+  }, [collapsed, collapseStorageKey]);
+  // Re-hydrate when the signed-in user changes (key changes).
+  useEffect(() => {
+    if (!collapseStorageKey || typeof window === "undefined") return;
+    try {
+      const raw = window.localStorage.getItem(collapseStorageKey);
+      setCollapsed(new Set(raw ? (JSON.parse(raw) as string[]) : []));
+    } catch { setCollapsed(new Set()); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [collapseStorageKey]);
   const toggleCollapsed = (id: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);

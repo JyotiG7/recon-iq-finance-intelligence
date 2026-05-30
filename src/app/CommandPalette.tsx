@@ -5,6 +5,7 @@ import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldChe
 import { useTheme } from "@/lib/stores/theme";
 import { useRole, allRoles, roleMeta } from "@/lib/stores/role";
 import { reconciliations, exceptions } from "@/lib/mock/data";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { toast } from "sonner";
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {

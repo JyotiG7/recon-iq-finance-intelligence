@@ -217,7 +217,7 @@ const syncAudit = async (
       actor,
       action,
       target,
-      details,
+      details: details as never,
     });
     if (error) throw error;
   } catch (e) {

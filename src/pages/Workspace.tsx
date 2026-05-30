@@ -27,7 +27,7 @@ export default function Workspace() {
         icon={<Upload className="size-6" />}
         title="Your workspace is empty"
         description="Upload your reconciliation source files to start matching and reviewing exceptions."
-        action={{ label: "Go to upload", to: "/app/upload" }}
+        action={{ label: "Go to upload", to: "/upload" }}
       />
     );
   }

@@ -62,7 +62,7 @@ export default function ReconciliationEngine() {
         icon={<Sparkles className="size-6" />}
         title="The matching engine has nothing to match"
         description="Upload at least two datasets (e.g. a bank file and a ledger export) to run a reconciliation."
-        action={{ label: "Upload data", to: "/app/upload" }}
+        action={{ label: "Upload data", to: "/upload" }}
       />
     );
   }

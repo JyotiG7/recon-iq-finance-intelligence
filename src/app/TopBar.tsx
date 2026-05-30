@@ -36,7 +36,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const visibleEntities = isDemo ? entities : [];
   const orgExtras = useOrgMetadata((s) => s.get(org?.id));
   const close = getClosePeriod(orgExtras.closePeriodEnd);
-  const showClose = isDemo || close.configured;
+  const showClose = true;
   const nav = useNavigate();
 
   // Map real membership role → demo persona for permission-aware sidebar
@@ -86,7 +86,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           <button
             className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors"
             onClick={() => nav("/organizations")}
-            title={close.configured ? "Edit close period in organization settings" : undefined}
+            title={close.configured ? "Edit close period in organization settings" : "Set a close period end date in organization settings"}
           >
             <Calendar className="size-3.5 text-muted-foreground" />
             <span className="font-medium">{close.label} Close</span>

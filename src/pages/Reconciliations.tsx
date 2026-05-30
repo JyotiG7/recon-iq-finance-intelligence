@@ -34,7 +34,7 @@ export default function Reconciliations() {
         icon={<GitCompare className="size-6" />}
         title="No reconciliations yet"
         description="Create your first reconciliation by uploading source files. We'll match transactions and surface exceptions for you."
-        action={{ label: "Upload data", to: "/app/upload" }}
+        action={{ label: "Upload data", to: "/upload" }}
       />
     );
   }

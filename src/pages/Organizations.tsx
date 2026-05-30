@@ -49,6 +49,12 @@ export default function Organizations() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editName, setEditName] = useState<string | null>(null);
   const [editValue, setEditValue] = useState("");
+  // Inline edit state for org metadata fields
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [draft, setDraft] = useState<OrgExtras>({});
+
+  const canEditDetails = membership?.role === "owner" || membership?.role === "admin";
 
   const load = async () => {
     if (!user) return;

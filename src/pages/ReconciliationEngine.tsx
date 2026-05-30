@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import type { MatchRow, Transaction } from "@/lib/types";
-import { useRole, can } from "@/lib/stores/role";
+import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { useReconciliations } from "@/lib/stores/reconciliations";

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { ExceptionStatusBadge, PriorityBadge } from "@/components/shared/StatusBadges";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useExceptionRules } from "@/lib/stores/exceptionRules";
 import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { fmtCurrency } from "@/lib/format";
@@ -33,7 +34,15 @@ const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
 };
 
 export default function Exceptions() {
-  const items = useExceptions((s) => s.items);
+  const allItems = useExceptions((s) => s.items);
+  const selectedReconId = useReconciliations((s) => s.selectedId);
+  // Scope to the currently selected reconciliation so embedded views
+  // (e.g. Workspace) only show exceptions raised by the active recon.
+  // When no recon is selected (e.g. global /exceptions route), show all.
+  const items = useMemo(
+    () => (selectedReconId ? allItems.filter((e) => e.reconId === selectedReconId) : allItems),
+    [allItems, selectedReconId],
+  );
   const overrides = useExceptions((s) => s.manualCategoryOverrides);
   const setCategoryOverride = useExceptions((s) => s.setCategoryOverride);
   const approveLevel = useExceptions((s) => s.approveLevel);

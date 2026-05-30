@@ -173,10 +173,12 @@ export default function UploadCenter() {
         title="Upload Center"
         description="Drop your ledger or bank statements. AI maps columns, normalizes references, and validates the data — no manual cleanup."
         actions={
-          <>
-            <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("ledger")} className="gap-2"><FileSpreadsheet className="size-3.5" />Demo ledger</Button>
-            <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("bank")} className="gap-2"><Database className="size-3.5" />Demo bank</Button>
-          </>
+          isDemo ? (
+            <>
+              <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("ledger")} className="gap-2"><FileSpreadsheet className="size-3.5" />Demo ledger</Button>
+              <Button size="sm" variant="outline" disabled={!scoped} onClick={() => seedDemo("bank")} className="gap-2"><Database className="size-3.5" />Demo bank</Button>
+            </>
+          ) : null
         }
       />
 

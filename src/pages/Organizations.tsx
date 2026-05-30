@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch, ChevronRight, ChevronDown } from "lucide-react";
+import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch, ChevronRight, ChevronDown, AlertCircle, RotateCcw } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole, type KycStatus } from "@/app/AuthProvider";
@@ -93,6 +93,23 @@ export default function Organizations() {
     return () => { cancelled = true; };
   }, [user]);
 
+  // "idle" → nothing in flight; "saving" → upsert pending/running; "error" → last upsert failed.
+  const [syncStatus, setSyncStatus] = useState<"idle" | "saving" | "error">("idle");
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  // Tick every 30s so relative "Synced Xs ago" labels refresh.
+  const [, setNowTick] = useState(0);
+  useEffect(() => {
+    const i = setInterval(() => setNowTick((t) => t + 1), 30_000);
+    return () => clearInterval(i);
+  }, []);
+  // Reset sync UI when the signed-in user changes.
+  useEffect(() => {
+    setLastSyncedAt(null);
+    setSyncError(null);
+    setSyncStatus("idle");
+  }, [user?.id]);
+
   // Realtime: react to changes from other tabs / devices.
   useEffect(() => {
     if (!user) return;
@@ -106,6 +123,8 @@ export default function Organizations() {
           const arr = row?.prefs?.orgTreeCollapsed;
           if (!Array.isArray(arr)) return;
           const sig = sigOf(arr);
+          // Even echoes count as a successful sync — refresh the timestamp.
+          setLastSyncedAt(new Date());
           if (sig === lastWrittenSigRef.current) return; // echo of our own write
           lastWrittenSigRef.current = sig;
           setCollapsed(new Set(arr));
@@ -115,7 +134,7 @@ export default function Organizations() {
     return () => { supabase.removeChannel(channel); };
   }, [user]);
 
-  // Persist locally (fast cache) + remotely (cross-device, debounced).
+  // Persist locally (fast cache).
   useEffect(() => {
     if (!collapseStorageKey || typeof window === "undefined") return;
     try {
@@ -123,33 +142,59 @@ export default function Organizations() {
     } catch { /* ignore quota errors */ }
   }, [collapsed, collapseStorageKey]);
 
-  // "idle" → nothing in flight; "saving" → debounced upsert pending or running.
-  const [syncStatus, setSyncStatus] = useState<"idle" | "saving">("idle");
+  // Stable flush: writes the given array to the backend. On failure leaves
+  // lastWrittenSigRef untouched so the next change (or retry) reattempts it.
+  const flushPrefs = async (arr: string[], sig: string) => {
+    if (!user) return;
+    setSyncStatus("saving");
+    try {
+      const { data, error: readErr } = await (supabase as any)
+        .from("user_ui_prefs")
+        .select("prefs")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (readErr) throw readErr;
+      const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
+      const { error: writeErr } = await (supabase as any)
+        .from("user_ui_prefs")
+        .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });
+      if (writeErr) throw writeErr;
+      lastWrittenSigRef.current = sig;
+      setLastSyncedAt(new Date());
+      setSyncError(null);
+      setSyncStatus("idle");
+    } catch (e: any) {
+      setSyncError(e?.message ?? "Unknown error");
+      setSyncStatus("error");
+    }
+  };
 
+  // Debounced auto-flush when collapsed changes.
   useEffect(() => {
     if (!user || !prefsLoadedRef.current) return;
     const arr = Array.from(collapsed);
     const sig = sigOf(arr);
-    if (sig === lastWrittenSigRef.current) return; // nothing new to push
-    setSyncStatus("saving");
-    const handle = setTimeout(async () => {
-      try {
-        const { data } = await (supabase as any)
-          .from("user_ui_prefs")
-          .select("prefs")
-          .eq("user_id", user.id)
-          .maybeSingle();
-        const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
-        lastWrittenSigRef.current = sig;
-        await (supabase as any)
-          .from("user_ui_prefs")
-          .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });
-      } finally {
-        setSyncStatus("idle");
-      }
-    }, 400);
+    if (sig === lastWrittenSigRef.current) return;
+    const handle = setTimeout(() => { flushPrefs(arr, sig); }, 400);
     return () => clearTimeout(handle);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [collapsed, user]);
+
+  const retrySync = () => {
+    const arr = Array.from(collapsed);
+    flushPrefs(arr, sigOf(arr));
+  };
+
+  const formatRelative = (d: Date) => {
+    const s = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
+    if (s < 10) return "just now";
+    if (s < 60) return `${s}s ago`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}m ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}h ago`;
+    return d.toLocaleTimeString();
+  };
 
   const toggleCollapsed = (id: string) =>
     setCollapsed((prev) => {
@@ -514,19 +559,36 @@ export default function Organizations() {
                     >
                       {anyExpanded ? "Collapse all" : "Expand all"}
                     </button>
-                    <span
-                      className={cn(
-                        "text-[10.5px] inline-flex items-center gap-1 transition-opacity",
-                        syncStatus === "saving" ? "text-muted-foreground opacity-100" : "text-success opacity-70",
-                      )}
-                      aria-live="polite"
-                    >
-                      {syncStatus === "saving" ? (
-                        <><Loader2 className="size-3 animate-spin" /> Syncing…</>
-                      ) : (
-                        <><Check className="size-3" /> Synced</>
-                      )}
-                    </span>
+                    {syncStatus === "saving" ? (
+                      <span className="text-[10.5px] inline-flex items-center gap-1 text-muted-foreground" aria-live="polite">
+                        <Loader2 className="size-3 animate-spin" /> Syncing…
+                      </span>
+                    ) : syncStatus === "error" ? (
+                      <span className="text-[10.5px] inline-flex items-center gap-1.5 text-danger" aria-live="polite">
+                        <AlertCircle className="size-3" />
+                        <span title={syncError ?? undefined}>Sync failed</span>
+                        <button
+                          type="button"
+                          onClick={retrySync}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-danger/30 bg-danger/10 hover:bg-danger/20 text-danger transition-colors"
+                          title={syncError ?? "Retry sync"}
+                        >
+                          <RotateCcw className="size-2.5" /> Retry
+                        </button>
+                      </span>
+                    ) : lastSyncedAt ? (
+                      <span
+                        className="text-[10.5px] inline-flex items-center gap-1 text-success opacity-70"
+                        title={lastSyncedAt.toLocaleString()}
+                        aria-live="polite"
+                      >
+                        <Check className="size-3" /> Synced {formatRelative(lastSyncedAt)}
+                      </span>
+                    ) : (
+                      <span className="text-[10.5px] inline-flex items-center gap-1 text-muted-foreground">
+                        Not yet synced
+                      </span>
+                    )}
                   </div>
                   {roots.map((r) => renderNode(r, 0, new Set()))}
                 </>

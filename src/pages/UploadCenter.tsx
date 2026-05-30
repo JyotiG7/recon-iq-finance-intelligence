@@ -33,6 +33,7 @@ interface Pending {
 export default function UploadCenter() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const isDemo = useDemoMode();
 
   // ── Reconciliation scoping ─────────────────────────────────────────────
   const reconItems = useReconciliations((s) => s.items);

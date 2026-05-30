@@ -12,7 +12,6 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { entities as DEMO_ENTITIES } from "@/lib/mock/data";
 import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV } from "@/lib/stores/orgMetadata";
 
 interface OrgRow {

@@ -68,7 +68,16 @@ export default function ReconciliationEngine() {
 
   const urlReconId = searchParams.get("reconId");
   const selectedReconId = useReconciliations((s) => s.selectedId);
+  const selectRecon = useReconciliations((s) => s.select);
+  const allRecons = useReconciliations((s) => s.items);
   const activeReconId = urlReconId || selectedReconId || null;
+  // If we arrived without any active reconciliation, auto-select the first
+  // non-complete one so engine runs update its status instead of being orphaned.
+  useEffect(() => {
+    if (activeReconId) return;
+    const first = allRecons.find((r) => r.status !== "complete") ?? allRecons[0];
+    if (first) selectRecon(first.id);
+  }, [activeReconId, allRecons, selectRecon]);
   const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
 

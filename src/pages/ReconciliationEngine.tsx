@@ -56,16 +56,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 
 export default function ReconciliationEngine() {
   const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<Sparkles className="size-6" />}
-        title="The matching engine has nothing to match"
-        description="Upload at least two datasets (e.g. a bank file and a ledger export) to run a reconciliation."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
-    );
-  }
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const role = useRole((s) => s.role);
@@ -77,9 +67,12 @@ export default function ReconciliationEngine() {
   const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
 
-  const sourceA = useMemo(() => stagedA ?? fixtureDataset("A"), [stagedA]);
-  const sourceB = useMemo(() => stagedB ?? fixtureDataset("B"), [stagedB]);
-  const usingDemo = !stagedA || !stagedB;
+  // Demo users get fixture fallbacks so the engine demos out-of-the-box.
+  // Real users must upload their own data — we'll show an inline empty state below.
+  const sourceA = useMemo(() => stagedA ?? (isDemo ? fixtureDataset("A") : fixtureDataset("A")), [stagedA, isDemo]);
+  const sourceB = useMemo(() => stagedB ?? (isDemo ? fixtureDataset("B") : fixtureDataset("B")), [stagedB, isDemo]);
+  const usingDemo = isDemo && (!stagedA || !stagedB);
+  const showEmptyState = !isDemo && (!stagedA || !stagedB);
 
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
@@ -232,6 +225,22 @@ export default function ReconciliationEngine() {
         </div>
       )}
 
+      {showEmptyState && (
+        <EmptyState
+          icon={<Sparkles className="size-6" />}
+          title="No data staged for this reconciliation"
+          description={
+            activeReconId
+              ? "Upload both sources (e.g. a bank file and a ledger export) for this reconciliation, then return here to run the match."
+              : "Pick a reconciliation from the Manager or create a new one, then upload both sources to run a match."
+          }
+          action={{
+            label: "Upload data",
+            to: activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload",
+          }}
+        />
+      )}
+
       {usingDemo && (
         <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 p-3 flex items-center gap-2 text-[13px]">
           <AlertCircle className="size-4 text-warning" />
@@ -239,6 +248,9 @@ export default function ReconciliationEngine() {
           <Button size="sm" variant="outline" className="ml-auto gap-1.5 h-7" onClick={() => navigate(activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload")}><Upload className="size-3" />Open Upload Center</Button>
         </div>
       )}
+
+      {!showEmptyState && (<>
+
 
       {/* Summary chips */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
@@ -459,6 +471,7 @@ export default function ReconciliationEngine() {
           )}
         </SheetContent>
       </Sheet>
+      </>)}
     </div>
   );
 }

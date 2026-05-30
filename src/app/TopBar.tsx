@@ -86,18 +86,53 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
         </DropdownMenu>
 
         {showClose && (
-          <button
-            className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors"
-            onClick={() => nav("/organizations")}
-            title={close.configured ? "Edit close period in organization settings" : "Set a close period end date in organization settings"}
-          >
-            <Calendar className="size-3.5 text-muted-foreground" />
-            <span className="font-medium">{close.label} Close</span>
-            <span className={cn(
-              "text-[10px] font-semibold px-1.5 py-0.5 rounded",
-              close.daysLeft <= 3 ? "text-danger bg-danger/10" : "text-warning bg-warning/10",
-            )}>{close.daysLeft}d left</span>
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors"
+                title="Switch close period"
+              >
+                <Calendar className="size-3.5 text-muted-foreground" />
+                <span className="font-medium">{close.label} Close</span>
+                <span className={cn(
+                  "text-[10px] font-semibold px-1.5 py-0.5 rounded",
+                  close.daysLeft <= 3 ? "text-danger bg-danger/10" : "text-warning bg-warning/10",
+                )}>{close.daysLeft}d left</span>
+                <ChevronDown className="size-3 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel>Close period</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {periodLOV().map((p) => {
+                const d = new Date(`${p} 01`);
+                const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+                const iso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+                const active = close.label === p;
+                return (
+                  <DropdownMenuItem
+                    key={p}
+                    className="gap-2"
+                    onClick={() => {
+                      if (!org?.id) {
+                        toast.error("Select an organization first");
+                        return;
+                      }
+                      setOrgExtras(org.id, { closePeriodEnd: iso });
+                      toast.success(`Close period set to ${p}`);
+                    }}
+                  >
+                    <span className="flex-1 text-sm">{p}</span>
+                    {active && <Check className="size-3.5 text-ai" />}
+                  </DropdownMenuItem>
+                );
+              })}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => nav("/organizations")} className="text-xs text-muted-foreground">
+                Manage in organization settings…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
 
         {isSuperAdmin && (

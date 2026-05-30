@@ -24,7 +24,7 @@ const CAT_TONE: Record<string, string> = {
 
 interface AuditRow {
   id: string;
-  actor: { name: string; role: "human" | "ai" | "system" };
+  actor: { name: string; role: string };
   action: string;
   target: string;
   category: string;

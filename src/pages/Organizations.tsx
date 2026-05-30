@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch, ChevronRight, ChevronDown } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -54,30 +54,65 @@ export default function Organizations() {
   const [savingDetails, setSavingDetails] = useState(false);
   const [draft, setDraft] = useState<OrgExtras>({});
   const collapseStorageKey = user ? `reconiq.org-tree-collapsed.${user.id}` : null;
+  // Local cache hydrates instantly from localStorage; the backend then overrides
+  // it once we've fetched the cross-device pref row.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     if (typeof window === "undefined" || !collapseStorageKey) return new Set();
     try {
       const raw = window.localStorage.getItem(collapseStorageKey);
-      if (!raw) return new Set();
-      const arr = JSON.parse(raw);
+      const arr = raw ? JSON.parse(raw) : [];
       return new Set(Array.isArray(arr) ? (arr as string[]) : []);
     } catch { return new Set(); }
   });
+  const prefsLoadedRef = useRef(false);
+
+  // Fetch cross-device pref on user change.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    prefsLoadedRef.current = false;
+    (async () => {
+      const { data } = await (supabase as any)
+        .from("user_ui_prefs")
+        .select("prefs")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (cancelled) return;
+      const remote = (data?.prefs as { orgTreeCollapsed?: string[] } | null) ?? null;
+      if (remote && Array.isArray(remote.orgTreeCollapsed)) {
+        setCollapsed(new Set(remote.orgTreeCollapsed));
+      }
+      prefsLoadedRef.current = true;
+    })();
+    return () => { cancelled = true; };
+  }, [user]);
+
+  // Persist locally (fast cache) + remotely (cross-device, debounced).
   useEffect(() => {
     if (!collapseStorageKey || typeof window === "undefined") return;
     try {
       window.localStorage.setItem(collapseStorageKey, JSON.stringify(Array.from(collapsed)));
     } catch { /* ignore quota errors */ }
   }, [collapsed, collapseStorageKey]);
-  // Re-hydrate when the signed-in user changes (key changes).
+
   useEffect(() => {
-    if (!collapseStorageKey || typeof window === "undefined") return;
-    try {
-      const raw = window.localStorage.getItem(collapseStorageKey);
-      setCollapsed(new Set(raw ? (JSON.parse(raw) as string[]) : []));
-    } catch { setCollapsed(new Set()); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [collapseStorageKey]);
+    if (!user || !prefsLoadedRef.current) return;
+    const handle = setTimeout(async () => {
+      const arr = Array.from(collapsed);
+      // Fetch existing prefs so we don't clobber other keys.
+      const { data } = await (supabase as any)
+        .from("user_ui_prefs")
+        .select("prefs")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
+      await (supabase as any)
+        .from("user_ui_prefs")
+        .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });
+    }, 400);
+    return () => clearTimeout(handle);
+  }, [collapsed, user]);
+
   const toggleCollapsed = (id: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);

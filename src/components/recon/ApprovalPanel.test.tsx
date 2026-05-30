@@ -63,7 +63,7 @@ describe("ApprovalPanel + reconciliation SLA — live UI updates", () => {
     expect(within(header).queryByText("Pending")).not.toBeInTheDocument();
 
     // Reviewed stamp + audit log appear immediately
-    expect(screen.getByText(/Reviewed/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Reviewed/i).length).toBeGreaterThanOrEqual(2); // chip + stamp
     expect(screen.getByText(/Audit log · 1/)).toBeInTheDocument();
     expect(screen.getByText("pending → reviewed")).toBeInTheDocument();
 

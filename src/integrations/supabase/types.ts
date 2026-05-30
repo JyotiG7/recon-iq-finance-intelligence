@@ -646,6 +646,84 @@ export type Database = {
           },
         ]
       }
+      reconciliations: {
+        Row: {
+          approval_hierarchy: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          display_id: string
+          entity: string
+          exceptions: number
+          hours_to_sla: number
+          id: string
+          last_run: string
+          matched: number
+          name: string
+          organization_id: string
+          owner: string
+          parent_entity: string | null
+          period: string
+          sla_hours: number
+          status: string
+          tax_id: string | null
+          total: number
+          type: string
+          updated_at: string
+          value: number
+        }
+        Insert: {
+          approval_hierarchy?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          display_id: string
+          entity: string
+          exceptions?: number
+          hours_to_sla?: number
+          id?: string
+          last_run?: string
+          matched?: number
+          name: string
+          organization_id: string
+          owner: string
+          parent_entity?: string | null
+          period: string
+          sla_hours?: number
+          status?: string
+          tax_id?: string | null
+          total?: number
+          type: string
+          updated_at?: string
+          value?: number
+        }
+        Update: {
+          approval_hierarchy?: string | null
+          created_at?: string
+          created_by?: string | null
+          currency?: string
+          display_id?: string
+          entity?: string
+          exceptions?: number
+          hours_to_sla?: number
+          id?: string
+          last_run?: string
+          matched?: number
+          name?: string
+          organization_id?: string
+          owner?: string
+          parent_entity?: string | null
+          period?: string
+          sla_hours?: number
+          status?: string
+          tax_id?: string | null
+          total?: number
+          type?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: []
+      }
       rule_logs: {
         Row: {
           actor: string | null

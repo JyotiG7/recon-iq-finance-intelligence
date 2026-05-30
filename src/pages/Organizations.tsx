@@ -377,15 +377,51 @@ export default function Organizations() {
                 if (seen.has(node.id)) return null;
                 const nextSeen = new Set(seen); nextSeen.add(node.id);
                 const kids = childrenOf(node.id).filter((k) => !nextSeen.has(k.id));
-                const prefix = depth === 0 ? "▸ " : "└── ";
+                const hasKids = kids.length > 0;
+                const isCollapsed = collapsed.has(node.id);
                 return (
                   <div key={node.id} style={{ paddingLeft: depth * 20 }}>
-                    <div><span className="text-foreground">{prefix}{node.name}</span> <span className="text-[10.5px]">/{node.slug}</span></div>
-                    {kids.map((k) => renderNode(k, depth + 1, nextSeen))}
+                    <div className="flex items-center gap-1">
+                      {hasKids ? (
+                        <button
+                          type="button"
+                          onClick={() => toggleCollapsed(node.id)}
+                          aria-label={isCollapsed ? "Expand" : "Collapse"}
+                          aria-expanded={!isCollapsed}
+                          className="inline-flex items-center justify-center size-4 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {isCollapsed ? <ChevronRight className="size-3" /> : <ChevronDown className="size-3" />}
+                        </button>
+                      ) : (
+                        <span className="inline-block size-4" />
+                      )}
+                      <span className="text-foreground">{node.name}</span>
+                      <span className="text-[10.5px]">/{node.slug}</span>
+                      {hasKids && isCollapsed && (
+                        <span className="text-[10.5px] text-muted-foreground">({kids.length})</span>
+                      )}
+                    </div>
+                    {hasKids && !isCollapsed && kids.map((k) => renderNode(k, depth + 1, nextSeen))}
                   </div>
                 );
               };
-              return roots.map((r) => renderNode(r, 0, new Set()));
+              const allIds = rows.map((r) => r.id);
+              const anyExpanded = allIds.some((id) => !collapsed.has(id));
+              return (
+                <>
+                  <div className="flex items-center gap-2 mb-1.5 font-sans">
+                    <button
+                      type="button"
+                      onClick={() => setCollapsed(anyExpanded ? new Set(allIds) : new Set())}
+                      className="text-[11px] text-primary hover:underline"
+                    >
+                      {anyExpanded ? "Collapse all" : "Expand all"}
+                    </button>
+                  </div>
+                  {roots.map((r) => renderNode(r, 0, new Set()))}
+                </>
+              );
+            })()}
             })()}
           </div>
 

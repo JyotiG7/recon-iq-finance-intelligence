@@ -88,12 +88,5 @@ describe("resolveCurrency precedence", () => {
   it("regression: org EUR is only used when neither staged nor recon currency present", () => {
     expect(resolveCurrency({ orgDefault: "EUR" })).toBe("EUR");
   });
-
-      resolveCurrency({
-        sourceA: { rows: [] },
-        sourceB: null,
-        orgDefault: "JPY",
-      }),
-    ).toBe("JPY");
-  });
 });
+

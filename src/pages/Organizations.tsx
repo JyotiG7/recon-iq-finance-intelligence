@@ -65,6 +65,11 @@ export default function Organizations() {
     } catch { return new Set(); }
   });
   const prefsLoadedRef = useRef(false);
+  // Signature of the last value we wrote remotely — used to ignore the realtime
+  // echo of our own upserts so we don't fight ourselves.
+  const lastWrittenSigRef = useRef<string | null>(null);
+
+  const sigOf = (arr: string[]) => JSON.stringify([...arr].sort());
 
   // Fetch cross-device pref on user change.
   useEffect(() => {
@@ -81,10 +86,33 @@ export default function Organizations() {
       const remote = (data?.prefs as { orgTreeCollapsed?: string[] } | null) ?? null;
       if (remote && Array.isArray(remote.orgTreeCollapsed)) {
         setCollapsed(new Set(remote.orgTreeCollapsed));
+        lastWrittenSigRef.current = sigOf(remote.orgTreeCollapsed);
       }
       prefsLoadedRef.current = true;
     })();
     return () => { cancelled = true; };
+  }, [user]);
+
+  // Realtime: react to changes from other tabs / devices.
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`user_ui_prefs:${user.id}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "user_ui_prefs", filter: `user_id=eq.${user.id}` },
+        (payload) => {
+          const row = (payload.new ?? payload.old) as { prefs?: { orgTreeCollapsed?: string[] } } | undefined;
+          const arr = row?.prefs?.orgTreeCollapsed;
+          if (!Array.isArray(arr)) return;
+          const sig = sigOf(arr);
+          if (sig === lastWrittenSigRef.current) return; // echo of our own write
+          lastWrittenSigRef.current = sig;
+          setCollapsed(new Set(arr));
+        },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
   }, [user]);
 
   // Persist locally (fast cache) + remotely (cross-device, debounced).
@@ -97,15 +125,17 @@ export default function Organizations() {
 
   useEffect(() => {
     if (!user || !prefsLoadedRef.current) return;
+    const arr = Array.from(collapsed);
+    const sig = sigOf(arr);
+    if (sig === lastWrittenSigRef.current) return; // nothing new to push
     const handle = setTimeout(async () => {
-      const arr = Array.from(collapsed);
-      // Fetch existing prefs so we don't clobber other keys.
       const { data } = await (supabase as any)
         .from("user_ui_prefs")
         .select("prefs")
         .eq("user_id", user.id)
         .maybeSingle();
       const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
+      lastWrittenSigRef.current = sig;
       await (supabase as any)
         .from("user_ui_prefs")
         .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });

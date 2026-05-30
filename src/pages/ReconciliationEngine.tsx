@@ -683,7 +683,7 @@ function Chip({ label, value, tone }: { label: string; value: number; tone: "suc
   );
 }
 
-function SourcePanel({ title, dataset }: { title: string; dataset: Dataset }) {
+function SourcePanel({ title, dataset, reconCurrency }: { title: string; dataset: Dataset; reconCurrency: string }) {
   return (
     <div className="col-span-12 md:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden">
       <div className="px-4 py-3 border-b border-border flex items-center justify-between">
@@ -707,7 +707,7 @@ function SourcePanel({ title, dataset }: { title: string; dataset: Dataset }) {
   );
 }
 
-function UnmatchedList({ title, rows }: { title: string; rows: ParsedTxn[] }) {
+function UnmatchedList({ title, rows, reconCurrency }: { title: string; rows: ParsedTxn[]; reconCurrency: string }) {
   return (
     <div>
       <div className="px-4 py-2 text-[11px] uppercase tracking-wider text-muted-foreground bg-surface-2/40">{title} · {rows.length}</div>

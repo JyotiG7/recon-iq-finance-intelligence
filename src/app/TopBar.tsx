@@ -12,10 +12,12 @@ import { useOrgMetadata } from "@/lib/stores/orgMetadata";
 // or fall back to the end of the current month when none is set.
 function getClosePeriod(closePeriodEnd?: string) {
   const now = new Date();
+  // The close label always reflects the period currently being closed
+  // (i.e. the current calendar month), not the deadline date.
+  const label = now.toLocaleString("en-US", { month: "short", year: "numeric" });
   const end = closePeriodEnd
     ? new Date(`${closePeriodEnd}T23:59:59`)
     : new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
-  const label = end.toLocaleString("en-US", { month: "short", year: "numeric" });
   const daysLeft = Math.max(0, Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
   return { label, daysLeft, configured: !!closePeriodEnd };
 }

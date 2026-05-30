@@ -2,12 +2,12 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 /**
- * Extended organisation metadata that the backend `organizations` table doesn't
- * currently model. Persisted locally and keyed by org id so the Organizations
- * page, NewReconciliationDialog and workspace summaries can all read it back.
+ * Extended organisation metadata. Persisted both locally (zustand) and in the
+ * `public.org_metadata` Supabase table; the local cache makes synchronous reads
+ * possible across the app while the table is the source of truth.
  */
 export interface OrgExtras {
-  parentEntity?: string;          // e.g. "ACME-HOLD" or free-text
+  parentEntity?: string;          // org id (uuid) of parent organisation
   reconOwner?: string;            // primary reconciliation owner full name
   taxId?: string;                 // PAN / VAT / EIN etc.
   approvalHierarchy?: "single" | "two_level" | "three_level";
@@ -45,6 +45,64 @@ export const useOrgMetadata = create<State>()(
     { name: "reconiq.org-metadata.v1" },
   ),
 );
+
+/** Mapping between camelCase OrgExtras keys and snake_case DB columns. */
+export const ORG_EXTRAS_FIELDS = {
+  parentEntity: "parent_entity",
+  reconOwner: "recon_owner",
+  taxId: "tax_id",
+  defaultCurrency: "default_currency",
+  approvalHierarchy: "approval_hierarchy",
+  defaultEntity: "default_entity",
+} as const;
+
+export type OrgExtrasDbRow = {
+  organization_id: string;
+  parent_entity?: string | null;
+  recon_owner?: string | null;
+  tax_id?: string | null;
+  default_currency?: string | null;
+  approval_hierarchy?: string | null;
+  default_entity?: string | null;
+};
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Convert a UI OrgExtras object to the snake_case row payload for the DB. */
+export function toDbRow(orgId: string, extras: OrgExtras): OrgExtrasDbRow {
+  const row: OrgExtrasDbRow = { organization_id: orgId };
+  // parent_entity must be a valid uuid (it references another org id) — drop
+  // legacy free-text values so the insert doesn't fail.
+  row.parent_entity = extras.parentEntity && UUID_RE.test(extras.parentEntity) ? extras.parentEntity : null;
+  row.recon_owner = extras.reconOwner?.trim() || null;
+  row.tax_id = extras.taxId?.trim() || null;
+  row.default_currency = extras.defaultCurrency || null;
+  row.approval_hierarchy = extras.approvalHierarchy || null;
+  row.default_entity = extras.defaultEntity || null;
+  return row;
+}
+
+/** Convert a DB row to the camelCase OrgExtras shape used in UI/store. */
+export function fromDbRow(row: OrgExtrasDbRow): OrgExtras {
+  return {
+    parentEntity: row.parent_entity ?? undefined,
+    reconOwner: row.recon_owner ?? undefined,
+    taxId: row.tax_id ?? undefined,
+    defaultCurrency: row.default_currency ?? undefined,
+    approvalHierarchy: (row.approval_hierarchy as OrgExtras["approvalHierarchy"]) ?? undefined,
+    defaultEntity: row.default_entity ?? undefined,
+  };
+}
+
+/** Human-readable labels for snake_case audit field keys. */
+export const FIELD_LABELS: Record<string, string> = {
+  parent_entity: "Parent entity",
+  recon_owner: "Reconciliation owner",
+  tax_id: "Tax ID",
+  default_currency: "Default currency",
+  approval_hierarchy: "Approval hierarchy",
+  default_entity: "Default entity",
+};
 
 /** Currency LOV used across the app. */
 export const CURRENCY_LOV: { code: string; label: string }[] = [

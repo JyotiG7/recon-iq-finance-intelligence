@@ -7,10 +7,12 @@ export function ImpactSplit({
   items,
   view,
   onChangeView,
+  currency,
 }: {
   items: EnrichedException[];
   view: "impact" | "non_impact" | "both";
   onChangeView: (v: "impact" | "non_impact" | "both") => void;
+  currency: string;
 }) {
   const impact = items.filter((e) => e.classification.isImpact);
   const non = items.filter((e) => !e.classification.isImpact);
@@ -25,7 +27,7 @@ export function ImpactSplit({
         icon={AlertCircle}
         label="Impact on reconciliation"
         sub={`${impact.length} items · need action`}
-        amount={fmtCurrency(sum(impact), "USD", true)}
+        amount={fmtCurrency(sum(impact), currency, true)}
       />
       <SplitCard
         active={view !== "impact"}
@@ -34,7 +36,7 @@ export function ImpactSplit({
         icon={EyeOff}
         label="Non-impact items"
         sub={`${non.length} items · suppressed / accepted`}
-        amount={fmtCurrency(sum(non), "USD", true)}
+        amount={fmtCurrency(sum(non), currency, true)}
       />
     </div>
   );

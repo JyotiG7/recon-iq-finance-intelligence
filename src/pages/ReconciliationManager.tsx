@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2, PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
+import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2, PanelLeftClose, PanelLeftOpen, Settings2, CalendarCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -46,6 +46,9 @@ export default function ReconciliationManager() {
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
   const [editTarget, setEditTarget] = useState<ReconciliationSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ReconciliationSummary | null>(null);
+  const [rolloverTarget, setRolloverTarget] = useState<ReconciliationSummary | null>(null);
+  const [rollingOver, setRollingOver] = useState(false);
+  const closeAndRollover = useReconciliations((s) => s.closeAndRollover);
 
   // Resolve org UUIDs → org names so entity codes that are actually org ids show readable labels.
   const [userOrgs, setUserOrgs] = useState<{ id: string; name: string }[]>([]);
@@ -226,6 +229,16 @@ export default function ReconciliationManager() {
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/engine")}>
                   <Play className="size-3.5" /> Open in engine
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={selected.status === "complete"}
+                  onClick={() => setRolloverTarget(selected)}
+                >
+                  <CalendarCheck className="size-3.5" />
+                  {selected.status === "complete" ? "Closed" : "Close & roll over"}
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => navigate("/reconciliations")}>
                   See all in table view
                 </Button>
@@ -262,7 +275,56 @@ export default function ReconciliationManager() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={!!rolloverTarget} onOpenChange={(o) => { if (!o && !rollingOver) setRolloverTarget(null); }}>
+        <AlertDialogContent className="rounded-xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">Close & roll over this period?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {rolloverTarget ? (
+                <>
+                  Mark <span className="font-semibold text-foreground">{rolloverTarget.id} · {rolloverTarget.name}</span>{" "}
+                  ({rolloverTarget.period}) as <span className="font-semibold text-foreground">complete</span> and open
+                  a new reconciliation for the next period.
+                  {rolloverTarget.exceptions > 0 && (
+                    <> {rolloverTarget.exceptions} open exception(s) will carry over.</>
+                  )}
+                </>
+              ) : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={rollingOver || !rolloverTarget}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!rolloverTarget) return;
+                setRollingOver(true);
+                try {
+                  const next = closeAndRollover(rolloverTarget.id);
+                  if (!next) throw new Error("Roll-over failed");
+                  toast.success(`Period closed · rolled into ${next.period}`, {
+                    description: `${rolloverTarget.id} marked complete · new ${next.id}`,
+                  });
+                  select(next.id);
+                  setRolloverTarget(null);
+                } catch (err) {
+                  toast.error("Could not close & roll over", {
+                    description: err instanceof Error ? err.message : "Please try again.",
+                  });
+                } finally {
+                  setRollingOver(false);
+                }
+              }}
+            >
+              {rollingOver ? "Closing…" : "Close & roll over"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+
   );
 }
 

@@ -140,6 +140,21 @@ export default function ReconciliationEngine() {
       setMatches(result.matches);
       setUnmatched({ a: result.unmatchedA, b: result.unmatchedB });
       setHasResults(true);
+      // Push run results back to the reconciliation summary so the status
+      // moves off "not_started" and the manager/list views reflect progress.
+      if (activeReconId) {
+        const total = sourceA.rows.length + sourceB.rows.length;
+        const matched = result.matches
+          .filter((x) => x.status === "accepted" || x.status === "auto")
+          .reduce((s, x) => s + x.aSide.length + x.bSide.length, 0);
+        const exceptions =
+          result.matches.filter((x) => x.status === "rejected").length +
+          result.unmatchedA.length +
+          result.unmatchedB.length;
+        const value =
+          Math.abs(sourceA.stats?.sumAmount ?? 0) + Math.abs(sourceB.stats?.sumAmount ?? 0);
+        applyRunResult(activeReconId, { matched, total, exceptions, value, status: "in_progress" });
+      }
       toast.success(`AI match complete · ${result.matches.length} matches`, {
         description: `${result.stats.exact} exact · ${result.stats.fuzzy} fuzzy · ${result.stats.mm} M:M · avg confidence ${result.stats.avgConfidence}%`,
       });

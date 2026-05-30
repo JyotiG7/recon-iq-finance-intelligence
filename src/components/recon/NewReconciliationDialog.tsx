@@ -6,9 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { entities, currentPeriod, reconciliations as seedRecons } from "@/lib/mock/data";
+import { entities, reconciliations as seedRecons } from "@/lib/mock/data";
 import { useReconciliations } from "@/lib/stores/reconciliations";
-import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV, periodLOV } from "@/lib/stores/orgMetadata";
+import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV, periodLOV, currentMonthPeriod } from "@/lib/stores/orgMetadata";
 import { useAuth } from "@/app/AuthProvider";
 import { useDemoMode } from "@/lib/useDemoMode";
 import { supabase } from "@/integrations/supabase/client";
@@ -188,7 +188,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
     name: "",
     entity: defaultEntity(),
     type: "AR",
-    period: currentPeriod,
+    period: currentMonthPeriod(),
     owner: defaultOwner(),
     currency: defaultCurrency(),
     slaHours: 36,
@@ -209,7 +209,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
         name: "",
         entity: defaultEntity(),
         type: "AR",
-        period: currentPeriod,
+        period: currentMonthPeriod(),
         owner: defaultOwner(),
         currency: defaultCurrency(),
         slaHours: 36,
@@ -283,7 +283,7 @@ export function EditReconciliationDialog({ open, onOpenChange, recon }: EditProp
   const { userOrgs, ownerOptions, periods, orgExtras, isDemo } = useReconFormHelpers(open);
 
   const [state, setStateRaw] = useState<FormState>({
-    name: "", entity: entities[0].code, type: "AR", period: currentPeriod,
+    name: "", entity: entities[0].code, type: "AR", period: currentMonthPeriod(),
     owner: entities[0].owner, currency: entities[0].currency, slaHours: 36, approval: "two_level",
   });
   const setState = (patch: Partial<FormState>) => setStateRaw((s) => ({ ...s, ...patch }));

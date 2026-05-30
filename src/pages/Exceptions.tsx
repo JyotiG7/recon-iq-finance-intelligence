@@ -10,6 +10,7 @@ import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useExceptionRules } from "@/lib/stores/exceptionRules";
 import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { fmtCurrency } from "@/lib/format";
+import { resolveCurrency } from "@/lib/recon/currency";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { ExceptionItem, RootCause } from "@/lib/types";
@@ -36,6 +37,7 @@ const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
 export default function Exceptions() {
   const allItems = useExceptions((s) => s.items);
   const selectedReconId = useReconciliations((s) => s.selectedId);
+  const selectedRecon = useReconciliations((s) => s.items.find((r) => r.id === s.selectedId));
   // Scope to the currently selected reconciliation so embedded views
   // (e.g. Workspace) only show exceptions raised by the active recon.
   // When no recon is selected (e.g. global /exceptions route), show all.
@@ -87,6 +89,11 @@ export default function Exceptions() {
       const score = (e: ExceptionItem) => (e.priority === "critical" ? 4 : e.priority === "high" ? 3 : e.priority === "medium" ? 2 : 1) * 100 + e.ageDays;
       return score(b) - score(a);
     }), [enriched, impactView, categoryFilter, q, drillEntity, drillRootCause, drillPriority]);
+
+  const impactSplitCurrency = resolveCurrency({
+    reconDefault: selectedRecon?.currency,
+    fallback: filtered[0]?.currency || enriched[0]?.currency || "USD",
+  });
 
   const [activeId, setActiveId] = useState<string>(items[0]?.id ?? "");
   const active = filtered.find((e) => e.id === activeId) ?? filtered[0];
@@ -148,7 +155,7 @@ export default function Exceptions() {
           </button>
         </div>
       )}
-      <ImpactSplit items={enriched} view={impactView} onChangeView={setImpactView} />
+      <ImpactSplit items={enriched} view={impactView} onChangeView={setImpactView} currency={impactSplitCurrency} />
 
       {view === "graph" ? <ExceptionGraphView /> : (
       <div className="grid grid-cols-12 gap-4 min-h-[640px]">

@@ -196,7 +196,7 @@ export default function AuditTrail() {
                     <div className="mt-0.5 flex items-center gap-2 text-[11px] text-muted-foreground">
                       <span className={cn("px-1.5 py-0.5 rounded uppercase tracking-wider font-medium", CAT_TONE[e.category] ?? CAT_TONE.auth)}>{e.category}</span>
                       {e.entity && <span>· {e.entity}</span>}
-                      <span>· {fmtDateTime(e.at)}</span>
+                      <span>· {fmtDateTime(typeof e.at === "string" ? e.at : e.at.toISOString())}</span>
                     </div>
                   </div>
                   <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", isOpen && "rotate-180")} />

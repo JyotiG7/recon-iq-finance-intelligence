@@ -341,8 +341,27 @@ export default function Organizations() {
     setEditingDetails(true);
   };
 
+  // Validate the close-period end date. Returns an error string, or null when valid.
+  const validateClosePeriodEnd = (v: string | undefined): string | null => {
+    if (!v) return "Close period end date is required.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return "Enter a valid date (YYYY-MM-DD).";
+    const d = new Date(`${v}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return "Enter a valid date.";
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const minDate = new Date(today); minDate.setFullYear(minDate.getFullYear() - 1);
+    const maxDate = new Date(today); maxDate.setFullYear(maxDate.getFullYear() + 2);
+    if (d < minDate) return "Date can't be more than 1 year in the past.";
+    if (d > maxDate) return "Date can't be more than 2 years in the future.";
+    return null;
+  };
+  const closePeriodError = validateClosePeriodEnd(draft.closePeriodEnd);
+
   const saveDetails = async () => {
     if (!activeOrg) return;
+    if (closePeriodError) {
+      toast.error(closePeriodError);
+      return;
+    }
     setSavingDetails(true);
     try {
       const payload = toDbRow(activeOrg.id, draft);

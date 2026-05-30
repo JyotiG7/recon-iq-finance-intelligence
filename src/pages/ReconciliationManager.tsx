@@ -16,9 +16,10 @@ import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { NewReconciliationDialog, RenameReconciliationDialog, EditReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/app/AuthProvider";
-import { useOrgMetadata } from "@/lib/stores/orgMetadata";
+import { useOrgMetadata, periodLOV } from "@/lib/stores/orgMetadata";
 import type { ReconciliationSummary } from "@/lib/types";
 
 import { useDemoMode } from "@/lib/useDemoMode";

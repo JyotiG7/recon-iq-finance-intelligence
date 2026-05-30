@@ -219,7 +219,7 @@ function buildMatch(
     variance: +variance.toFixed(2),
     reasoning,
     features,
-    status: type === "suggested" ? "review" : "auto",
+    status: type === "suggested" || confidence < 85 ? "review" : "auto",
   };
 }
 

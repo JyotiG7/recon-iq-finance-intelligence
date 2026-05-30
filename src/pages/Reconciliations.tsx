@@ -37,6 +37,7 @@ export default function Reconciliations() {
 
   const reconciliations = useReconciliations((s) => s.items);
   const remove = useReconciliations((s) => s.remove);
+  const closeAndRollover = useReconciliations((s) => s.closeAndRollover);
 
   // Hide demo seed rows (REC-2611-### tied to ACME-* entities) from real users.
   const visibleRecs = useMemo(() => {

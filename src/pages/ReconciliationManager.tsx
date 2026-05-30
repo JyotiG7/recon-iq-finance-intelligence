@@ -187,7 +187,26 @@ export default function ReconciliationManager() {
             <div className="p-5 space-y-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">{selected.id} · {selected.period}</div>
+                  <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+                    <span>{selected.id}</span>
+                    <span>·</span>
+                    <Select
+                      value={selected.period}
+                      onValueChange={(v) => {
+                        updateRecon(selected.id, { period: v });
+                        toast.success(`Period updated · ${v}`);
+                      }}
+                    >
+                      <SelectTrigger className="h-6 px-2 py-0 text-[11px] uppercase tracking-wider w-auto gap-1 border-border bg-surface-2/60">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {Array.from(new Set([selected.period, ...periodLOV()])).map((p) => (
+                          <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <h2 className="font-display text-2xl font-semibold mt-0.5 truncate">{selected.name}</h2>
                   <div className="flex items-center gap-2 mt-2 flex-wrap">
                     <ReconStatusBadge status={selected.status} />

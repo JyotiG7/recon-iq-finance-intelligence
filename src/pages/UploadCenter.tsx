@@ -190,6 +190,12 @@ export default function UploadCenter() {
         items={reconItems}
         onPick={pickRecon}
         onCreate={() => setCreateReconOpen(true)}
+        onPeriodChange={(period) => {
+          if (activeRecon) {
+            updateRecon(activeRecon.id, { period });
+            toast.success(`Period set to ${period}`);
+          }
+        }}
       />
 
       {!scoped ? (

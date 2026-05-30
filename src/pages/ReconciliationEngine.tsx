@@ -147,14 +147,31 @@ export default function ReconciliationEngine() {
     return { matched, unmatched, total, matchedPct, exceptionsCount, topCategories };
   }, [reconItem, reconExceptions]);
 
-  // Reset results when staged sources change
+  // Hydrate / reset results when the active reconciliation or staged sources
+  // change. Re-hydrate from the engine results store so navigating away and
+  // back to the Matching Dashboard restores the prior run instead of wiping
+  // it.
   useEffect(() => {
-    if (!usingDemo) {
-      setMatches([]); setUnmatched({ a: [], b: [] }); setHasResults(false);
-    } else {
-      setMatches(sampleMatches); setHasResults(true);
+    if (usingDemo) {
+      setMatches(sampleMatches);
+      setUnmatched({ a: [], b: [] });
+      setHasResults(true);
+      return;
     }
-  }, [usingDemo]);
+    const stored = activeReconId
+      ? useEngineStats.getState().resultsByRecon[activeReconId]
+      : undefined;
+    if (stored) {
+      setMatches(stored.matches);
+      setUnmatched({ a: stored.unmatchedA, b: stored.unmatchedB });
+      setHasResults(stored.hasResults);
+    } else {
+      setMatches([]);
+      setUnmatched({ a: [], b: [] });
+      setHasResults(false);
+    }
+  }, [usingDemo, activeReconId]);
+
 
   const summary = useMemo(() => ({
     exact: matches.filter((m) => m.type === "exact").length,

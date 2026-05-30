@@ -182,6 +182,31 @@ export default function Organizations() {
     }
   };
 
+  const startEditDetails = () => {
+    setDraft(orgExtras ?? {});
+    setEditingDetails(true);
+  };
+
+  const saveDetails = async () => {
+    if (!activeOrg) return;
+    setSavingDetails(true);
+    try {
+      const payload = toDbRow(activeOrg.id, draft);
+      const { error } = await (supabase as any)
+        .from("org_metadata")
+        .upsert(payload, { onConflict: "organization_id" });
+      if (error) throw error;
+      setOrgExtras(activeOrg.id, draft);
+      toast.success("Organization details updated");
+      setEditingDetails(false);
+    } catch (err) {
+      toast.error((err as Error).message || "Failed to save details");
+    } finally {
+      setSavingDetails(false);
+    }
+  };
+
+
   return (
     <div className="px-6 py-6 max-w-[1200px] mx-auto">
       <PageHeader

@@ -1,4 +1,5 @@
 import type { Entity, ReconciliationSummary, ExceptionItem, AuditEvent, MatchRow, Transaction } from "../types";
+import { currentMonthPeriod } from "../stores/orgMetadata";
 
 export const entities: Entity[] = [
   { code: "ACME-HOLD", name: "Acme Holdings Ltd", region: "Global", currency: "USD", flag: "🌐", owner: "P. Mehta" },
@@ -9,8 +10,14 @@ export const entities: Entity[] = [
   { code: "ACME-LATAM", name: "Acme LatAm S.A.", region: "LATAM", currency: "BRL", flag: "🇧🇷", owner: "R. Silva" },
 ];
 
-export const currentPeriod = "Nov 2026";
-export const closeDeadline = "2026-12-05";
+/** Current period label ("Mon YYYY"), evaluated at module load so demos always reflect today. */
+export const currentPeriod = currentMonthPeriod();
+/** Close deadline = 5th of next month, computed from today. */
+export const closeDeadline = (() => {
+  const d = new Date();
+  const next = new Date(d.getFullYear(), d.getMonth() + 1, 5);
+  return next.toISOString().slice(0, 10);
+})();
 
 export const reconciliations: ReconciliationSummary[] = [
   { id: "REC-2611-001", name: "AR – Top 50 customers", entity: "ACME-US", type: "AR", period: currentPeriod, status: "in_progress", owner: "S. Reynolds", exceptions: 12, matched: 1842, total: 1980, value: 14_280_400, currency: "USD", lastRun: "2h ago", slaHours: 48, hoursToSla: 22 },

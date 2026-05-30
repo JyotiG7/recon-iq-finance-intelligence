@@ -377,11 +377,57 @@ export default function Organizations() {
               {activeOrg.kyc_status !== "verified" && <> · <Link to="/onboarding/kyc" className="text-primary hover:underline">submit</Link></>}
             </div>
             <div className="pl-4">├── <span className="text-foreground">Slug:</span> {activeOrg.slug}</div>
-            <div className="pl-4">├── <span className="text-foreground">Parent entity:</span> {orgExtras?.parentEntity ?? "—"}</div>
-            <div className="pl-4">├── <span className="text-foreground">Recon owner:</span> {orgExtras?.reconOwner ?? "—"}</div>
-            <div className="pl-4">├── <span className="text-foreground">Tax ID:</span> {orgExtras?.taxId ?? "—"}</div>
-            <div className="pl-4">├── <span className="text-foreground">Default currency:</span> {orgExtras?.defaultCurrency ?? "—"}</div>
-            <div className="pl-4">└── <span className="text-foreground">Approval hierarchy:</span> {orgExtras?.approvalHierarchy ?? "—"}</div>
+            {editingDetails ? (
+              <div className="font-sans grid grid-cols-2 gap-3 pl-4 mt-1">
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Parent entity</Label>
+                  <Select value={draft.parentEntity ?? "none"} onValueChange={(v) => setDraft({ ...draft, parentEntity: v === "none" ? undefined : v })}>
+                    <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">— None —</SelectItem>
+                      {rows.filter((r) => r.id !== activeOrg.id).map((r) => (
+                        <SelectItem key={r.id} value={r.id}>{r.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Recon owner</Label>
+                  <Input className="h-8" value={draft.reconOwner ?? ""} onChange={(e) => setDraft({ ...draft, reconOwner: e.target.value })} placeholder="e.g. Vishal Saxena" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Tax ID</Label>
+                  <Input className="h-8" value={draft.taxId ?? ""} onChange={(e) => setDraft({ ...draft, taxId: e.target.value })} placeholder="PAN / VAT / EIN" />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Default currency</Label>
+                  <Select value={draft.defaultCurrency ?? ""} onValueChange={(v) => setDraft({ ...draft, defaultCurrency: v })}>
+                    <SelectTrigger className="h-8"><SelectValue placeholder="—" /></SelectTrigger>
+                    <SelectContent>
+                      {CURRENCY_LOV.map((c) => <SelectItem key={c.code} value={c.code}>{c.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1 col-span-2">
+                  <Label className="text-[11px]">Approval hierarchy</Label>
+                  <Select value={draft.approvalHierarchy ?? ""} onValueChange={(v) => setDraft({ ...draft, approvalHierarchy: v as OrgExtras["approvalHierarchy"] })}>
+                    <SelectTrigger className="h-8"><SelectValue placeholder="—" /></SelectTrigger>
+                    <SelectContent>
+                      {APPROVAL_HIERARCHY_LOV.map((a) => <SelectItem key={a.value} value={a.value}>{a.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="pl-4">├── <span className="text-foreground">Parent entity:</span> {orgExtras?.parentEntity ? (rows.find((r) => r.id === orgExtras.parentEntity)?.name ?? orgExtras.parentEntity) : "—"}</div>
+                <div className="pl-4">├── <span className="text-foreground">Recon owner:</span> {orgExtras?.reconOwner ?? "—"}</div>
+                <div className="pl-4">├── <span className="text-foreground">Tax ID:</span> {orgExtras?.taxId ?? "—"}</div>
+                <div className="pl-4">├── <span className="text-foreground">Default currency:</span> {orgExtras?.defaultCurrency ?? "—"}</div>
+                <div className="pl-4">└── <span className="text-foreground">Approval hierarchy:</span> {orgExtras?.approvalHierarchy ? (APPROVAL_HIERARCHY_LOV.find((a) => a.value === orgExtras.approvalHierarchy)?.label ?? orgExtras.approvalHierarchy) : "—"}</div>
+              </>
+            )}
+
           </div>
         </div>
       )}

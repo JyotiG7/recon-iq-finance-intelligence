@@ -31,6 +31,10 @@ import { ApprovalChip } from "@/components/recon/ApprovalChip";
 import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
 import { useApprovals } from "@/lib/stores/approvals";
 import { ReconBreakdownChart } from "@/components/recon/ReconBreakdownChart";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
@@ -82,6 +86,8 @@ export default function ReconciliationEngine() {
   const [selected, setSelected] = useState<MatchRow | null>(null);
   const [search, setSearch] = useState("");
   const [showUnmatched, setShowUnmatched] = useState(false);
+  const [rolloverOpen, setRolloverOpen] = useState(false);
+  const [rollingOver, setRollingOver] = useState(false);
 
   // Reset results when staged sources change
   useEffect(() => {
@@ -192,13 +198,16 @@ export default function ReconciliationEngine() {
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>
             {reconItem && (
-              <Button variant="outline" size="sm" className="gap-2" onClick={() => {
-                const next = useReconciliations.getState().closeAndRollover(reconItem.id);
-                if (next) {
-                  toast.success(`Period closed · rolled into ${next.period}`, { description: `New: ${next.id}` });
-                  navigate(`/engine?reconId=${encodeURIComponent(next.id)}`);
-                }
-              }}><CalendarCheck className="size-3.5" />Close & roll over</Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                disabled={rollingOver || reconItem.status === "complete"}
+                onClick={() => setRolloverOpen(true)}
+              >
+                <CalendarCheck className="size-3.5" />
+                {reconItem.status === "complete" ? "Closed" : "Close & roll over"}
+              </Button>
             )}
             <LearningDialog />
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
@@ -472,6 +481,52 @@ export default function ReconciliationEngine() {
         </SheetContent>
       </Sheet>
       </>)}
+
+      <AlertDialog open={rolloverOpen} onOpenChange={(o) => { if (!rollingOver) setRolloverOpen(o); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close & roll over this period?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {reconItem ? (
+                <>
+                  This will mark <span className="font-semibold text-foreground">{reconItem.id} · {reconItem.name}</span>{" "}
+                  ({reconItem.period}) as <span className="font-semibold text-foreground">complete</span> and
+                  create a new reconciliation for the next period, carrying over{" "}
+                  <span className="font-semibold text-foreground">{reconItem.exceptions ?? 0}</span> open exception(s).
+                </>
+              ) : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={rollingOver || !reconItem}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!reconItem) return;
+                setRollingOver(true);
+                try {
+                  const next = useReconciliations.getState().closeAndRollover(reconItem.id);
+                  if (!next) throw new Error("Roll-over failed");
+                  toast.success(`Period closed · rolled into ${next.period}`, {
+                    description: `${reconItem.id} marked complete · new ${next.id}`,
+                  });
+                  setRolloverOpen(false);
+                  navigate(`/engine?reconId=${encodeURIComponent(next.id)}`);
+                } catch (err) {
+                  toast.error("Could not close & roll over", {
+                    description: err instanceof Error ? err.message : "Please try again.",
+                  });
+                } finally {
+                  setRollingOver(false);
+                }
+              }}
+            >
+              {rollingOver ? "Closing…" : "Close & roll over"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

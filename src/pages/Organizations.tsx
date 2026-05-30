@@ -353,17 +353,32 @@ export default function Organizations() {
             <div className="flex items-center gap-1.5 text-foreground font-sans font-medium mb-1"><GitBranch className="size-3.5" /> Organisation tree</div>
             {(() => {
               const extras = useOrgMetadata.getState().byOrg;
-              const children = rows.filter((r) => extras[r.id]?.parentEntity);
-              const parents = rows.filter((r) => !extras[r.id]?.parentEntity);
-              if (parents.length === 0) return <div>No organisations.</div>;
-              return parents.map((p) => (
-                <div key={p.id}>
-                  <div><span className="text-foreground">▸ {p.name}</span> <span className="text-[10.5px]">/{p.slug}</span></div>
-                  {children.filter((c) => extras[c.id]?.parentEntity === p.name || extras[c.id]?.parentEntity === p.id).map((c) => (
-                    <div key={c.id} className="pl-5">└── {c.name} <span className="text-[10.5px]">/{c.slug}</span></div>
-                  ))}
-                </div>
-              ));
+              const parentOf = (id: string) => extras[id]?.parentEntity;
+              const childrenOf = (parentId: string | null) =>
+                rows.filter((r) => {
+                  const p = parentOf(r.id);
+                  if (parentId === null) {
+                    // root: no parent, or parent points to an unknown/non-row id
+                    return !p || !rows.some((rr) => rr.id === p || rr.name === p);
+                  }
+                  const parentRow = rows.find((rr) => rr.id === parentId);
+                  return p === parentId || (parentRow && p === parentRow.name);
+                });
+              const roots = childrenOf(null);
+              if (roots.length === 0) return <div>No organisations.</div>;
+              const renderNode = (node: typeof rows[number], depth: number, seen: Set<string>): JSX.Element | null => {
+                if (seen.has(node.id)) return null;
+                const nextSeen = new Set(seen); nextSeen.add(node.id);
+                const kids = childrenOf(node.id).filter((k) => !nextSeen.has(k.id));
+                const prefix = depth === 0 ? "▸ " : "└── ";
+                return (
+                  <div key={node.id} style={{ paddingLeft: depth * 20 }}>
+                    <div><span className="text-foreground">{prefix}{node.name}</span> <span className="text-[10.5px]">/{node.slug}</span></div>
+                    {kids.map((k) => renderNode(k, depth + 1, nextSeen))}
+                  </div>
+                );
+              };
+              return roots.map((r) => renderNode(r, 0, new Set()));
             })()}
           </div>
 

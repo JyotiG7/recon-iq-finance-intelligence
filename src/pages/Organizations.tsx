@@ -484,8 +484,11 @@ export default function Organizations() {
                 </>
               )}
               <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
-                <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
+                {activeOrg.kyc_status === "pending" ? <Clock className="size-3" /> : <ShieldCheck className="size-3" />}KYC {activeOrg.kyc_status}
               </span>
+              {activeOrg.kyc_status === "pending" && (
+                <span className="text-[11px] text-muted-foreground">Awaiting platform review</span>
+              )}
               <Popover>
                 <PopoverTrigger asChild>
                   <button className="text-muted-foreground hover:text-foreground" aria-label="What is KYC?"><HelpCircle className="size-3.5" /></button>

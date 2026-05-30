@@ -29,7 +29,8 @@ interface FormState {
 
 function useReconFormHelpers(open: boolean) {
   const items = useReconciliations((s) => s.items);
-  const { user, org: activeOrg } = useAuth();
+  const { user, profile, org: activeOrg } = useAuth();
+  const isDemo = useDemoMode();
   const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
 
   const [userOrgs, setUserOrgs] = useState<{ id: string; name: string }[]>([]);
@@ -53,15 +54,18 @@ function useReconFormHelpers(open: boolean) {
 
   const ownerOptions = useMemo(() => {
     const s = new Set<string>();
-    entities.forEach((e) => s.add(e.owner));
+    if (isDemo) {
+      entities.forEach((e) => s.add(e.owner));
+      seedRecons.forEach((r) => s.add(r.owner));
+    }
     items.forEach((r) => r.owner && s.add(r.owner));
-    seedRecons.forEach((r) => s.add(r.owner));
     if (orgExtras?.reconOwner) s.add(orgExtras.reconOwner);
+    if (!isDemo && profile?.full_name) s.add(profile.full_name);
     return Array.from(s).sort();
-  }, [items, orgExtras]);
+  }, [items, orgExtras, isDemo, profile?.full_name]);
 
   const periods = useMemo(() => periodLOV(), []);
-  return { userOrgs, ownerOptions, periods, orgExtras, activeOrg };
+  return { userOrgs, ownerOptions, periods, orgExtras, activeOrg, isDemo };
 }
 
 function ReconFormFields({

@@ -17,7 +17,7 @@ export type ReconStatus = "not_started" | "in_progress" | "review" | "blocked" |
 export interface ReconciliationSummary {
   id: string;
   name: string;
-  entity: EntityCode;
+  entity: EntityCode | string;
   type: ReconType;
   period: string;
   status: ReconStatus;
@@ -41,6 +41,7 @@ export interface Transaction {
   party: string;
   description: string;
   source: "A" | "B";
+  currency?: string;
 }
 
 export type MatchType = "exact" | "fuzzy" | "many_to_one" | "one_to_many" | "many_to_many" | "suggested";
@@ -64,7 +65,7 @@ export type RootCause = "timing" | "missing_entry" | "fx_revaluation" | "duplica
 export interface ExceptionItem {
   id: string;
   title: string;
-  entity: EntityCode;
+  entity: EntityCode | string;
   reconId: string;
   reconName: string;
   rootCause: RootCause;

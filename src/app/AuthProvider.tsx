@@ -18,6 +18,7 @@ export interface ProfileCtx {
   avatar_url: string | null;
   email_verified_for_kyc: boolean;
   active_organization_id: string | null;
+  is_demo: boolean;
 }
 export interface MembershipCtx {
   role: AppRole;

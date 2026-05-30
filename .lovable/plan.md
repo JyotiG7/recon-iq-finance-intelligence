@@ -1,49 +1,55 @@
-## Problem
+## Goal
 
-Vishal (a real, non-demo user) reports two symptoms:
+Lock in the currency precedence rule — **staged file → reconciliation currency → organization currency** — with automated tests so the INR-recon-over-EUR-org regression cannot reappear silently.
 
-1. **Cannot create a reconciliation.**
-2. **Old reconciliations he created have disappeared** after demo data was removed.
+## Where the rule lives today
 
-### Root cause
+- `src/lib/recon/currency.ts` → `resolveCurrency()` returns `reconDefault || orgDefault || fallback` when no row carries a currency.
+- `src/pages/ReconciliationEngine.tsx` →
+  - Line ~89: computes `reconCurrency` via `resolveCurrency` for the whole page (KPIs, tables, breakdown chart).
+  - Line ~299 `buildExceptionFromMatch`: stamps `currency: reconCurrency` on each `ExceptionItem` pushed into the exceptions store.
 
-`src/pages/Reconciliations.tsx` (and several siblings: `Workspace.tsx`, `ReconciliationManager.tsx`, `Dashboard.tsx`, `ReconciliationEngine.tsx`, `RuleEngine.tsx`) currently does this at the very top of the component:
+Existing `src/lib/recon/currency.test.ts` covers the pure helper. There is no test guarding the engine→exceptions wiring, which is exactly where the bug kept reappearing.
 
-```tsx
-const isDemo = useDemoMode();
-if (!isDemo) {
-  return <EmptyState ... action={{ label: "Upload data", to: "/upload" }} />;
-}
-```
+## Plan
 
-For a non-demo user this short-circuits the entire page — so:
-- The "New reconciliation" button is never rendered → can't create.
-- Any reconciliations the user previously created (persisted under the `reconiq-reconciliations` zustand-persist key) are never read or rendered → "missing".
+### 1. Strengthen `currency.test.ts` (pure helper regression)
 
-Additionally, `useReconciliations` is seeded with `reconciliations` from `src/lib/mock/data.ts` (13 demo `REC-2611-*` rows tied to ACME entities). Without filtering, the moment we un-gate the page a non-demo user would see those demo rows mixed in with their own.
+Add an explicit, named regression case so the intent is unmissable in diffs:
 
-## Fix (scoped to the Reconciliations flow only)
+- `"regression: recon INR must override org EUR when no staged currency"` → `resolveCurrency({ sourceA: ds(), sourceB: ds(), orgDefault: "EUR", reconDefault: "INR" })` → `"INR"`.
+- `"regression: staged EUR still wins over recon INR and org USD"` → confirms staged data is still top priority (so a future "fix" doesn't over-rotate).
+- `"regression: org EUR only used when neither staged nor recon currency present"` → `orgDefault: "EUR"` alone → `"EUR"`.
 
-### 1. `src/pages/Reconciliations.tsx`
-- Remove the early-return EmptyState for non-demo users.
-- Always render the page header (including the **New reconciliation** button) and the table.
-- For non-demo users, filter out the seed demo rows before the existing search/status filter runs. Treat a row as a demo seed when its `id` matches `^REC-2611-\d+$` **and** its `entity` starts with `ACME-`. Real user-created recs use `nextId()` → `REC-YYMM-NNN` for the current month, so they will not collide.
-- When the filtered list is empty for a non-demo user, render an inline empty state inside the table area (keeping the New reconciliation button visible at the top) rather than replacing the whole page.
+### 2. Extract the exception-currency wiring into a pure helper
 
-### 2. `src/pages/Workspace.tsx`
-- Same pattern: drop the early-return EmptyState. Real users should be able to land on `/workspace?tab=upload&reconId=…` after creating a recon (this is exactly what `NewReconciliationDialog.submit(true)` navigates to). Today that route just shows the EmptyState and the upload form is unreachable.
-- Keep the tab UI; rely on `UploadCenter`'s own demo/non-demo handling (it already branches at line 176).
+Move `buildExceptionFromMatch` out of `ReconciliationEngine.tsx` into a new pure module so it is testable without rendering the page.
 
-### 3. `src/lib/stores/reconciliations.ts`
-- No schema change. The persist key stays `reconiq-reconciliations`. We will not wipe the existing local-storage entries (so any recs Vishal had locally still load), we just stop hiding them in the UI.
+- New file: `src/lib/recon/buildException.ts`
+  - Export `buildExceptionFromMatch(input: { match: MatchRow; reconCurrency: string; reconItem; org; activeReconId; roleLabel })` returning `ExceptionItem`.
+  - Logic copied verbatim — no behavior change.
+- Update `ReconciliationEngine.tsx` to import and call the helper (thin wrapper preserving the current closure values).
 
-### Out of scope (not changing in this fix)
-- `Dashboard.tsx`, `ReconciliationManager.tsx`, `ReconciliationEngine.tsx`, `RuleEngine.tsx` — these have the same gating pattern but the user's report is specifically about creating and seeing reconciliations. We can revisit those in a follow-up; touching them now would expand scope beyond the reported bug.
-- Per-user / per-org persistence of `useReconciliations`. Today the store is global per browser; making it org-scoped is a larger change and isn't required to unblock Vishal.
+### 3. Add `src/lib/recon/buildException.test.ts` (engine→exception regression)
 
-## Verification
+Cover the exact scenario the user reported:
 
-- Sign in as a non-demo user → `/reconciliations` shows the page header, **New reconciliation** button, and either previously-created rows or an inline "No reconciliations yet" row (not a full-page empty state).
-- Click **New reconciliation** → dialog opens, can submit, the new row appears in the table.
-- Demo `REC-2611-*` / `ACME-*` rows are not shown to the non-demo user.
-- Existing Vitest suites (`NewReconciliationDialog.test.tsx`, `ApprovalPanel.test.tsx`, `approvals.test.ts`) still pass.
+- Given a `MatchRow` with two transactions, `reconItem.currency = "INR"`, `org.defaultCurrency = "EUR"`, no staged currency on the rows → `buildExceptionFromMatch(...)` returns `currency: "INR"`.
+- Given staged rows that carry `"USD"`, recon `"INR"`, org `"EUR"` → exception currency is `"USD"` (staged wins). This catches a future regression in the opposite direction.
+- Entity-name regression: when `reconItem.entity === org.id`, exception's `entity` resolves to `org.name`, not the UUID. (Pairs with prior fix from earlier in the thread.)
+
+### 4. Run vitest
+
+Run the existing test command (`bunx vitest run`) to confirm all currency + exception tests pass and no other suites regress.
+
+## Out of scope
+
+- No UI changes, no styling changes, no edge-function changes.
+- No change to `resolveCurrency` precedence — it's already correct; the tests just lock it down.
+
+## Files touched
+
+- edit `src/lib/recon/currency.test.ts` (add regression cases)
+- add `src/lib/recon/buildException.ts` (extract pure helper)
+- edit `src/pages/ReconciliationEngine.tsx` (call extracted helper)
+- add `src/lib/recon/buildException.test.ts` (new regression suite)

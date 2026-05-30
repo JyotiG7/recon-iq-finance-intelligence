@@ -19,7 +19,7 @@ describe("resolveCurrency precedence", () => {
     ).toBe("EUR");
   });
 
-  it("falls back to org default when no staged currency", () => {
+  it("falls back to recon currency when no staged currency", () => {
     expect(
       resolveCurrency({
         sourceA: ds(),
@@ -27,11 +27,11 @@ describe("resolveCurrency precedence", () => {
         orgDefault: "INR",
         reconDefault: "USD",
       }),
-    ).toBe("INR");
+    ).toBe("USD");
   });
 
-  it("falls back to recon currency when no staged data and no org default", () => {
-    expect(resolveCurrency({ reconDefault: "SGD" })).toBe("SGD");
+  it("falls back to org default when no staged data and no recon currency", () => {
+    expect(resolveCurrency({ orgDefault: "INR" })).toBe("INR");
   });
 
   it("uses fallback when nothing is available", () => {

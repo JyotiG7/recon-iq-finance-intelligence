@@ -368,13 +368,13 @@ export default function ReconciliationEngine() {
 
       {/* Source previews */}
       <div className="grid grid-cols-12 gap-4 mb-4">
-        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} />
+        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} reconCurrency={reconCurrency} />
         <div className="col-span-12 md:col-span-1 hidden md:flex items-center justify-center">
           <div className="size-10 rounded-full border border-ai/30 bg-ai/5 grid place-items-center">
             <ArrowRightLeft className="size-4 text-ai" />
           </div>
         </div>
-        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} />
+        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} reconCurrency={reconCurrency} />
       </div>
 
       {/* Match table */}
@@ -477,8 +477,8 @@ export default function ReconciliationEngine() {
             {showUnmatched && (
               <motion.div initial={{ height: 0 }} animate={{ height: "auto" }} exit={{ height: 0 }} className="overflow-hidden">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-0 divide-x divide-border">
-                  <UnmatchedList title="Source A" rows={unmatched.a} />
-                  <UnmatchedList title="Source B" rows={unmatched.b} />
+                  <UnmatchedList title="Source A" rows={unmatched.a} reconCurrency={reconCurrency} />
+                  <UnmatchedList title="Source B" rows={unmatched.b} reconCurrency={reconCurrency} />
                 </div>
               </motion.div>
             )}

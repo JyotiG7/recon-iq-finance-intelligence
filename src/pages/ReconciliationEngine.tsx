@@ -260,8 +260,14 @@ export default function ReconciliationEngine() {
       .filter((x) => x.status === "accepted" || x.status === "auto")
       .reduce((s, x) => s + x.aSide.length + x.bSide.length, 0);
     const exceptions = nextMatches.filter((x) => x.status === "rejected").length + unmatched.a.length + unmatched.b.length;
+    const pendingReview = nextMatches.filter((x) => x.status === "review").length;
     const value =
       Math.abs(sourceA.stats?.sumAmount ?? 0) + Math.abs(sourceB.stats?.sumAmount ?? 0);
+    // Push live stats synchronously so any KPI bar reading from engineStats
+    // reflects the change *before* the toast / downstream effects fire.
+    setEngineStats(activeReconId, {
+      total, matched, pendingReview, exceptions, hasResults: true,
+    });
     applyRunResult(activeReconId, { matched, total, exceptions, value });
   };
 
@@ -274,7 +280,10 @@ export default function ReconciliationEngine() {
   const reject = (m: MatchRow) => {
     recordLearning(m, "reject");
     const next = matches.map((x) => x.id === m.id ? { ...x, status: "rejected" as const } : x);
-    setMatches(next); syncToRecon(next);
+    // Sync KPIs first so "Pending review" decrements before the rejection
+    // toast announces the change.
+    syncToRecon(next);
+    setMatches(next);
     toast(`Rejected ${m.id} · sent to exceptions`);
   };
 

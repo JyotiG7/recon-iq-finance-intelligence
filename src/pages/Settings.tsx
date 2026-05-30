@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/stores/theme";
 import { allRoles, roleMeta } from "@/lib/stores/role";
 import { entities } from "@/lib/mock/data";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { cn } from "@/lib/utils";
 
 const ACTIONS = ["Run AI match", "Approve exception", "Upload file", "Edit settings", "Export audit", "View audit"];

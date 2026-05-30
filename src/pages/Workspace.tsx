@@ -8,6 +8,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { cn } from "@/lib/utils";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { useMatchingFilters, type ConfidenceFilter } from "@/lib/stores/matchingFilters";
@@ -33,23 +34,30 @@ export default function Workspace() {
     s.items.find((r) => r.id === s.selectedId),
   );
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(selectedReconId);
+  const engineStats = useEngineStats((s) =>
+    selectedReconId ? s.byRecon[selectedReconId] : undefined,
+  );
 
   const kpis = useMemo(() => {
-    // Prefer run-level totals from the reconciliation record so KPIs stay in
-    // sync with the Reconciliation Manager. Fall back to staged data and the
-    // exceptions store when a run hasn't populated the record yet.
+    // Prefer live engine stats (updated as the user runs / accepts / rejects
+    // matches), then fall back to the persisted reconciliation record, then
+    // staged data + exceptions store.
     const stagedTotal = (stagedA?.rows.length ?? 0) + (stagedB?.rows.length ?? 0);
-    const total = selectedRecon?.total ?? stagedTotal;
-    const matched = selectedRecon?.matched ?? 0;
+    const total = engineStats?.total ?? selectedRecon?.total ?? stagedTotal;
+    const matched = engineStats?.matched ?? selectedRecon?.matched ?? 0;
     const autoPct = total > 0 ? Math.round((matched / total) * 100) : 0;
     const scoped = selectedReconId
       ? exceptions.filter((e) => e.reconId === selectedReconId)
       : [];
-    const reviewFromStore = scoped.filter((e) => e.status === "investigating" || e.status === "pending_approval").length;
+    const reviewFromStore = scoped.filter(
+      (e) => e.status === "investigating" || e.status === "pending_approval",
+    ).length;
     const openFromStore = scoped.filter((e) => e.status !== "resolved").length;
-    const open = selectedRecon?.exceptions ?? openFromStore;
-    return { total, autoPct, review: reviewFromStore, open };
-  }, [exceptions, selectedReconId, selectedRecon, stagedA, stagedB]);
+    const review = engineStats?.pendingReview ?? reviewFromStore;
+    const open =
+      engineStats?.exceptions ?? selectedRecon?.exceptions ?? openFromStore;
+    return { total, autoPct, review, open };
+  }, [exceptions, selectedReconId, selectedRecon, stagedA, stagedB, engineStats]);
 
 
   return (

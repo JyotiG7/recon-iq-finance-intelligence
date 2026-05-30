@@ -34,6 +34,7 @@ import { ApprovalChip } from "@/components/recon/ApprovalChip";
 import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
 import { useApprovals } from "@/lib/stores/approvals";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { ReconBreakdownChart } from "@/components/recon/ReconBreakdownChart";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -151,7 +152,32 @@ export default function ReconciliationEngine() {
     mm: matches.filter((m) => m.type === "many_to_many" || m.type === "one_to_many" || m.type === "many_to_one").length,
     suggested: matches.filter((m) => m.type === "suggested").length,
     unmatched: unmatched.a.length + unmatched.b.length,
+    pendingReview: matches.filter(
+      (m) => m.status !== "accepted" && m.status !== "rejected" && m.confidence < 85,
+    ).length,
   }), [matches, unmatched]);
+
+  // Push live engine stats to a shared store so the Workspace KPI bar can
+  // reflect matched / pending review / exceptions without waiting for them to
+  // be persisted to the reconciliation record.
+  const setEngineStats = useEngineStats((s) => s.set);
+  useEffect(() => {
+    if (!activeReconId) return;
+    const total = sourceA.rows.length + sourceB.rows.length;
+    const matched = matches
+      .filter((x) => x.status === "accepted" || x.status === "auto")
+      .reduce((s, x) => s + x.aSide.length + x.bSide.length, 0);
+    const exceptions =
+      matches.filter((x) => x.status === "rejected").length +
+      unmatched.a.length + unmatched.b.length;
+    setEngineStats(activeReconId, {
+      total,
+      matched,
+      pendingReview: summary.pendingReview,
+      exceptions,
+      hasResults,
+    });
+  }, [activeReconId, matches, unmatched, sourceA, sourceB, summary.pendingReview, hasResults, setEngineStats]);
 
   const runMatchAction = async () => {
     if (!allowed) { toast.error("Your role can't run matches"); return; }

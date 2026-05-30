@@ -12,6 +12,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const navigate = useNavigate();
   const toggleTheme = useTheme((s) => s.toggle);
   const setRole = useRole((s) => s.setRole);
+  const isDemo = useDemoMode();
 
   const go = (path: string) => { onOpenChange(false); navigate(path); };
 

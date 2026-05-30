@@ -17,6 +17,7 @@ import { useReconciliations } from "@/lib/stores/reconciliations";
 import { entities, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
 import { periodLOV, useOrgMetadata } from "@/lib/stores/orgMetadata";
 import { useAuth } from "@/app/AuthProvider";
+import { resolveCurrency } from "@/lib/recon/currency";
 import { useDemoMode } from "@/lib/useDemoMode";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
@@ -423,14 +424,12 @@ function ReconScopeBar({
     return list;
   }, [recon?.period]);
   // Currency priority: detected from staged data sheet → org default → recon default.
-  const detectedCurrency = useMemo(() => {
-    const rows = [...(slot.sourceA?.rows ?? []), ...(slot.sourceB?.rows ?? [])];
-    for (const r of rows) {
-      if (r.currency) return r.currency;
-    }
-    return null;
-  }, [slot.sourceA, slot.sourceB]);
-  const displayCurrency = detectedCurrency || orgExtras.defaultCurrency || recon?.currency || "—";
+  const displayCurrency = resolveCurrency({
+    sourceA: slot.sourceA,
+    sourceB: slot.sourceB,
+    orgDefault: orgExtras.defaultCurrency,
+    reconDefault: recon?.currency,
+  });
   if (!recon) return null;
   return (
     <div className="mb-4 rounded-xl border border-ai/30 bg-ai/5 p-3 flex flex-wrap items-center gap-3">

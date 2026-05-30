@@ -8,6 +8,9 @@ import { MatchTypeBadge } from "@/components/shared/StatusBadges";
 import { ConfidenceBar } from "@/components/shared/ConfidenceBar";
 import { sampleMatches, sampleTransactionsA, sampleTransactionsB, reconciliations } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
+import { resolveCurrency } from "@/lib/recon/currency";
+import { useOrgMetadata } from "@/lib/stores/orgMetadata";
+import { useAuth } from "@/app/AuthProvider";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { toast } from "sonner";
@@ -80,6 +83,15 @@ export default function ReconciliationEngine() {
   }, [activeReconId, allRecons, selectRecon]);
   const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
+  const { org } = useAuth();
+  const orgExtras = useOrgMetadata((s) => s.get(org?.id));
+  const reconCurrency = resolveCurrency({
+    sourceA: stagedA,
+    sourceB: stagedB,
+    orgDefault: orgExtras.defaultCurrency,
+    reconDefault: reconItem?.currency,
+    fallback: reconItem?.currency || "USD",
+  });
 
   // Demo users get fixture fallbacks so the engine demos out-of-the-box.
   // Real users must upload their own data — we'll show an inline empty state below.
@@ -590,7 +602,7 @@ export default function ReconciliationEngine() {
                       <li key={c.cause} className="flex items-center justify-between gap-3">
                         <span className="text-foreground capitalize">{c.cause.replace(/_/g, " ")}</span>
                         <span className="font-mono tabular text-muted-foreground">
-                          {c.count} · {fmtCurrency(c.impact, reconItem.currency, true)}
+                          {c.count} · {fmtCurrency(c.impact, reconCurrency, true)}
                         </span>
                       </li>
                     ))}

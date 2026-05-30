@@ -14,6 +14,7 @@ import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
+import { resolveCurrency } from "@/lib/recon/currency";
 import { cn } from "@/lib/utils";
 import { NewReconciliationDialog, RenameReconciliationDialog, EditReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -211,7 +212,7 @@ export default function ReconciliationManager() {
                   <div className="flex items-center gap-2 mt-2 flex-wrap">
                     <ReconStatusBadge status={selected.status} />
                     <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-surface-2 border border-border">{selected.type}</span>
-                    <span className="text-[11px] text-muted-foreground">{entityName(selected.entity)} · {selected.currency || orgExtras?.defaultCurrency || "—"}</span>
+                    <span className="text-[11px] text-muted-foreground">{entityName(selected.entity)} · <ReconCurrencyLabel selected={selected} fallbackCurrency={orgExtras?.defaultCurrency} /></span>
                   </div>
                 </div>
                 <div className="flex gap-2 shrink-0 flex-wrap">
@@ -384,7 +385,13 @@ function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationS
     (sourceA?.stats.sumAmount ? Math.abs(sourceA.stats.sumAmount) : 0) +
     (sourceB?.stats.sumAmount ? Math.abs(sourceB.stats.sumAmount) : 0);
   const effectiveValue = selected.value || stagedSum;
-  const currency = selected.currency || fallbackCurrency || "USD";
+  const currency = resolveCurrency({
+    sourceA,
+    sourceB,
+    orgDefault: fallbackCurrency,
+    reconDefault: selected.currency,
+    fallback: "USD",
+  });
   const stagedTotal = (sourceA?.rows.length ?? 0) + (sourceB?.rows.length ?? 0);
   const effectiveTotal = selected.total || stagedTotal;
   return (
@@ -395,4 +402,9 @@ function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationS
       <Stat label="Value" value={effectiveValue > 0 ? fmtCurrency(effectiveValue, currency, true) : "—"} />
     </div>
   );
+}
+
+function ReconCurrencyLabel({ selected, fallbackCurrency }: { selected: ReconciliationSummary; fallbackCurrency?: string }) {
+  const { sourceA, sourceB } = useActiveUploadSlot(selected.id);
+  return <>{resolveCurrency({ sourceA, sourceB, orgDefault: fallbackCurrency, reconDefault: selected.currency })}</>;
 }

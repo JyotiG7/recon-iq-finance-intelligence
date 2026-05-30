@@ -66,6 +66,15 @@ export default function UploadCenter() {
   const clearSource = useUploadStore((s) => s.clearSource);
   const slot = useActiveUploadSlot(activeReconId);
   const { sourceA, sourceB, sourceAStagedAt, sourceBStagedAt } = slot;
+  const { org } = useAuth();
+  const orgExtras = useOrgMetadata((s) => s.get(org?.id));
+  const activeCurrency = resolveCurrency({
+    sourceA,
+    sourceB,
+    orgDefault: orgExtras.defaultCurrency,
+    reconDefault: activeRecon?.currency,
+    fallback: "USD",
+  });
 
   const [createReconOpen, setCreateReconOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("drop");
@@ -149,6 +158,15 @@ export default function UploadCenter() {
     });
   }, [pending, stage]);
 
+  const previewCurrency = validated
+    ? resolveCurrency({
+      sourceA: validated,
+      orgDefault: orgExtras.defaultCurrency,
+      reconDefault: activeRecon?.currency,
+      fallback: activeCurrency,
+    })
+    : activeCurrency;
+
   const avgConf = pending && stage === "mapping"
     ? Math.round(pending.mapping.filter((m) => m.target !== "ignore").reduce((s, m) => s + m.confidence, 0) / Math.max(1, pending.mapping.filter((m) => m.target !== "ignore").length))
     : 0;
@@ -210,8 +228,8 @@ export default function UploadCenter() {
         <>
           {/* Staged datasets for this reconciliation */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
-            <StagedCard side="A" ds={sourceA} stagedAt={sourceAStagedAt} onClear={() => clearSource(activeReconId!, "A")} />
-            <StagedCard side="B" ds={sourceB} stagedAt={sourceBStagedAt} onClear={() => clearSource(activeReconId!, "B")} />
+            <StagedCard side="A" ds={sourceA} currency={activeCurrency} stagedAt={sourceAStagedAt} onClear={() => clearSource(activeReconId!, "A")} />
+            <StagedCard side="B" ds={sourceB} currency={activeCurrency} stagedAt={sourceBStagedAt} onClear={() => clearSource(activeReconId!, "B")} />
           </div>
           {sourceA && sourceB && (
             <div className="mb-6 rounded-xl border border-ai/30 bg-ai/5 p-4 flex items-center gap-3">
@@ -350,7 +368,7 @@ export default function UploadCenter() {
               <div className="px-4 py-3 border-b border-border flex items-center gap-2">
                 <div className="font-display font-semibold text-sm">Preview</div>
                 <span className="text-[11px] text-muted-foreground">First {Math.min(50, validated.rows.length)} of {validated.rows.length.toLocaleString()} valid rows</span>
-                <span className="ml-auto text-[11px] text-muted-foreground">Sum: <span className="font-mono text-foreground">{fmtCurrency(validated.stats.sumAmount)}</span> · Range {validated.stats.minDate ?? "—"} → {validated.stats.maxDate ?? "—"}</span>
+                <span className="ml-auto text-[11px] text-muted-foreground">Sum: <span className="font-mono text-foreground">{fmtCurrency(validated.stats.sumAmount, previewCurrency)}</span> · Range {validated.stats.minDate ?? "—"} → {validated.stats.maxDate ?? "—"}</span>
               </div>
               <div className="overflow-x-auto scrollbar-thin max-h-[360px]">
                 <table className="w-full text-[12.5px]">
@@ -372,7 +390,7 @@ export default function UploadCenter() {
                           <td className="px-3 py-1.5 font-mono">{r.reference}</td>
                           <td className="px-3 py-1.5 font-mono">{changed ? <span className="text-ai">{r.normalizedRef}</span> : <span className="text-muted-foreground">{r.normalizedRef}</span>}</td>
                           <td className="px-3 py-1.5 font-mono tabular text-muted-foreground">{r.date}</td>
-                          <td className="px-3 py-1.5 font-mono tabular text-right">{fmtCurrency(r.amount)}</td>
+                          <td className="px-3 py-1.5 font-mono tabular text-right">{fmtCurrency(r.amount, previewCurrency)}</td>
                           <td className="px-3 py-1.5 truncate max-w-[160px]">{r.party}</td>
                           <td className="px-3 py-1.5 text-muted-foreground truncate max-w-[260px]">{r.description}</td>
                         </tr>

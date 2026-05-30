@@ -157,7 +157,7 @@ export default function Exceptions() {
       )}
       <ImpactSplit items={enriched} view={impactView} onChangeView={setImpactView} currency={impactSplitCurrency} />
 
-      {view === "graph" ? <ExceptionGraphView /> : (
+      {view === "graph" ? <ExceptionGraphView currency={impactSplitCurrency} /> : (
       <div className="grid grid-cols-12 gap-4 min-h-[640px]">
         {/* List */}
         <div className="col-span-12 lg:col-span-3 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">

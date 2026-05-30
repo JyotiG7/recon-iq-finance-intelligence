@@ -1,22 +1,55 @@
-## Problem
+## Goal
 
-In **Organizations → Create new organization**, the **Parent entity** dropdown lists mock Acme entities (Acme Holdings Ltd, Acme US Inc., Acme India Pvt Ltd, …) from `src/lib/mock/data.ts`. It should list the user's own organizations (e.g. *VS Holding*).
+Extend the existing **Syncing… / Synced** indicator next to "Expand all / Collapse all" so it also shows the **last successful sync time** and surfaces a clear **error state with a Retry button** when the upsert to `user_ui_prefs` fails.
 
-Source: `src/pages/Organizations.tsx` line 193 maps `DEMO_ENTITIES` from `@/lib/mock/data` into the SelectContent.
+## Scope
 
-## Fix
+Single-file change: `src/pages/Organizations.tsx`. No DB / migration / schema changes. No new components — keep the indicator inline beside the existing toggle.
 
-Edit **`src/pages/Organizations.tsx`** only:
+## State changes
 
-1. Remove the `entities as DEMO_ENTITIES` import.
-2. In the Parent entity `<Select>` inside the Create dialog, render options from the already-loaded `rows` (the user's real org memberships), keeping `"none"` as "— None (top-level) —".
-   - Use `r.id` as the option value (stable across renames).
-   - Show `r.name` with `/r.slug` as muted hint text.
-   - Disable the option corresponding to the org being edited if applicable (N/A for create — there is no self yet).
-   - If `rows` is empty, show a disabled "No other organizations yet" item.
-3. Keep storage in `useOrgMetadata` unchanged (still `parentEntity: string`). The org-tree renderer at line 301 already matches on both `name` and `id`, so storing the id continues to work.
-4. No backend / store / schema changes.
+Add to the component:
+
+- `syncStatus: "idle" | "saving" | "error"` (extend the existing union from `"idle" | "saving"`).
+- `lastSyncedAt: Date | null` — set on every successful upsert.
+- `syncError: string | null` — last error message (for tooltip / aria-label).
+
+## Sync effect refactor
+
+Currently the debounced effect is anonymous and only sets `idle` in `finally`. Refactor to:
+
+1. Pull the upsert into a stable `flushPrefs(arr, sig)` callback.
+2. On success → `setSyncStatus("idle")`, `setLastSyncedAt(new Date())`, `setSyncError(null)`, update `lastWrittenSigRef`.
+3. On failure → `setSyncStatus("error")`, `setSyncError(err.message)`. Do **not** update `lastWrittenSigRef` so the same change will be retried next time. Local state stays unchanged (optimistic UI preserved).
+4. `Retry` button calls `flushPrefs` again with the current `collapsed` set.
+
+## Indicator UI (inline, beside Expand/Collapse all)
+
+Three visual states using existing tokens (no new colors):
+
+- **saving** → `Loader2` spinner + "Syncing…" in `text-muted-foreground`.
+- **idle**   → `Check` in `text-success` + "Synced <relative time>" (e.g. "Synced just now", "Synced 2m ago"). Tooltip on hover shows full timestamp.
+- **error**  → `AlertCircle` in `text-danger` + "Sync failed" + small **Retry** button (`variant="ghost"`, `size="sm"`, `RotateCcw` icon). Tooltip / `title` shows `syncError`.
+
+Relative time helper: tiny inline `formatRelative(date)` returning "just now" / "Xs ago" / "Xm ago" / "Xh ago" / `toLocaleTimeString()` fallback. Re-render every 30s via a `setInterval` while mounted so the label stays fresh.
+
+## Edge cases
+
+- Initial load (no successful write yet) → render "Not yet synced" in muted tone, no error.
+- Realtime echo of remote write from another tab → also update `lastSyncedAt` so the user sees fresh sync time even if this tab didn't initiate the change.
+- Retry while a debounced save is already pending → cancel the timeout and flush immediately.
+- User signs out / changes → reset `lastSyncedAt`, `syncError`, `syncStatus`.
 
 ## Out of scope
 
-Other DEMO data usages elsewhere in the app (RuleEngine, UploadCenter, dashboards) — user only flagged the parent-entity dropdown.
+- Persisting `lastSyncedAt` itself (the table already has `updated_at`; we'd display the column value, but reading it back adds a round-trip — keep local for now).
+- Exponential backoff / auto-retry.
+- Toast notifications (the inline indicator already surfaces failure non-intrusively).
+- Applying the same pattern to other persisted prefs (none exist yet).
+
+## Verification
+
+1. Toggle a node → indicator goes Syncing → Synced just now.
+2. Wait 30s → label updates to "Synced 1m ago".
+3. Simulate failure (e.g. temporarily go offline, or `throw` inside `flushPrefs`) → indicator shows red "Sync failed" with Retry; clicking Retry returns to Syncing → Synced.
+4. Open a second tab, toggle there → first tab's "Synced …" timestamp refreshes via the realtime echo.

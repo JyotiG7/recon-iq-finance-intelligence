@@ -50,7 +50,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loadCtx = async (uid: string) => {
     const { data: prof } = await supabase
       .from("profiles")
-      .select("id, full_name, email, avatar_url, email_verified_for_kyc, active_organization_id")
+      .select("id, full_name, email, avatar_url, email_verified_for_kyc, active_organization_id, is_demo")
       .eq("id", uid)
       .maybeSingle();
     setProfile((prof as ProfileCtx) ?? null);

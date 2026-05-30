@@ -18,6 +18,7 @@ const ROLE_ALLOW: Record<string, string[]> = {
 
 export default function SettingsPage() {
   const { theme, set } = useTheme();
+  const isDemo = useDemoMode();
   return (
     <div className="px-6 py-6 max-w-[1200px] mx-auto">
       <PageHeader eyebrow="Workspace" title="Settings" description="Preferences, roles and shortcuts." />

@@ -202,6 +202,43 @@ const syncDelete = async (dbId: string) => {
   }
 };
 
+// Write an audit_events row for compliance-visible reconciliation activity.
+const syncAudit = async (
+  orgId: string,
+  action: string,
+  target: string,
+  details: Record<string, unknown>,
+) => {
+  try {
+    const { data: userData } = await supabase.auth.getUser();
+    const actor = userData?.user?.id ?? null;
+    const { error } = await supabase.from("audit_events").insert({
+      organization_id: orgId,
+      actor,
+      action,
+      target,
+      details,
+    });
+    if (error) throw error;
+  } catch (e) {
+    console.error("[reconciliations] audit failed", e);
+  }
+};
+
+// Compute the diff between old and new reconciliation, for audit details.
+const diffPatch = (
+  before: StoredRecon | undefined,
+  patch: Partial<ReconciliationSummary>,
+): Record<string, { from: unknown; to: unknown }> => {
+  const changes: Record<string, { from: unknown; to: unknown }> = {};
+  if (!before) return changes;
+  for (const [key, to] of Object.entries(patch)) {
+    const from = (before as unknown as Record<string, unknown>)[key];
+    if (from !== to) changes[key] = { from, to };
+  }
+  return changes;
+};
+
 export const useReconciliations = create<ReconState>()(
   persist(
     (set, get) => ({

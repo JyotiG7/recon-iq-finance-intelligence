@@ -6,18 +6,16 @@ import { useTheme } from "@/lib/stores/theme";
 import { useRole, roleMeta, allRoles } from "@/lib/stores/role";
 import { useAuth } from "./AuthProvider";
 import { entities } from "@/lib/mock/data";
-import { useOrgMetadata } from "@/lib/stores/orgMetadata";
+import { useOrgMetadata, periodLOV } from "@/lib/stores/orgMetadata";
 
 // Derive the close-period label + days remaining from a configured end date,
 // or fall back to the end of the current month when none is set.
 function getClosePeriod(closePeriodEnd?: string) {
   const now = new Date();
-  // The close label always reflects the period currently being closed
-  // (i.e. the current calendar month), not the deadline date.
-  const label = now.toLocaleString("en-US", { month: "short", year: "numeric" });
   const end = closePeriodEnd
     ? new Date(`${closePeriodEnd}T23:59:59`)
     : new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59, 999);
+  const label = end.toLocaleString("en-US", { month: "short", year: "numeric" });
   const daysLeft = Math.max(0, Math.ceil((end.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
   return { label, daysLeft, configured: !!closePeriodEnd };
 }
@@ -37,6 +35,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const isDemo = useDemoMode();
   const visibleEntities = isDemo ? entities : [];
   const orgExtras = useOrgMetadata((s) => s.get(org?.id));
+  const setOrgExtras = useOrgMetadata((s) => s.set);
   const close = getClosePeriod(orgExtras.closePeriodEnd);
   const showClose = true;
   const nav = useNavigate();
@@ -85,18 +84,53 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
         </DropdownMenu>
 
         {showClose && (
-          <button
-            className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors"
-            onClick={() => nav("/organizations")}
-            title={close.configured ? "Edit close period in organization settings" : "Set a close period end date in organization settings"}
-          >
-            <Calendar className="size-3.5 text-muted-foreground" />
-            <span className="font-medium">{close.label} Close</span>
-            <span className={cn(
-              "text-[10px] font-semibold px-1.5 py-0.5 rounded",
-              close.daysLeft <= 3 ? "text-danger bg-danger/10" : "text-warning bg-warning/10",
-            )}>{close.daysLeft}d left</span>
-          </button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors"
+                title="Switch close period"
+              >
+                <Calendar className="size-3.5 text-muted-foreground" />
+                <span className="font-medium">{close.label} Close</span>
+                <span className={cn(
+                  "text-[10px] font-semibold px-1.5 py-0.5 rounded",
+                  close.daysLeft <= 3 ? "text-danger bg-danger/10" : "text-warning bg-warning/10",
+                )}>{close.daysLeft}d left</span>
+                <ChevronDown className="size-3 text-muted-foreground" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              <DropdownMenuLabel>Close period</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {periodLOV().map((p) => {
+                const d = new Date(`${p} 01`);
+                const end = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+                const iso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+                const active = close.label === p;
+                return (
+                  <DropdownMenuItem
+                    key={p}
+                    className="gap-2"
+                    onClick={() => {
+                      if (!org?.id) {
+                        toast.error("Select an organization first");
+                        return;
+                      }
+                      setOrgExtras(org.id, { closePeriodEnd: iso });
+                      toast.success(`Close period set to ${p}`);
+                    }}
+                  >
+                    <span className="flex-1 text-sm">{p}</span>
+                    {active && <Check className="size-3.5 text-ai" />}
+                  </DropdownMenuItem>
+                );
+              })}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => nav("/organizations")} className="text-xs text-muted-foreground">
+                Manage in organization settings…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
 
         {isSuperAdmin && (

@@ -103,14 +103,24 @@ export default function ReconciliationEngine() {
 
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
-  const [matches, setMatches] = useState<MatchRow[]>(usingDemo ? sampleMatches : []);
-  const [unmatched, setUnmatched] = useState<{ a: ParsedTxn[]; b: ParsedTxn[] }>({ a: [], b: [] });
-  const [hasResults, setHasResults] = useState(usingDemo);
+  // Hydrate from the per-recon engine results store so navigating away from
+  // the Matching Dashboard and back doesn't wipe the prior run.
+  const initialStored = activeReconId
+    ? useEngineStats.getState().resultsByRecon[activeReconId]
+    : undefined;
+  const [matches, setMatches] = useState<MatchRow[]>(
+    initialStored?.matches ?? (usingDemo ? sampleMatches : []),
+  );
+  const [unmatched, setUnmatched] = useState<{ a: ParsedTxn[]; b: ParsedTxn[] }>(
+    initialStored ? { a: initialStored.unmatchedA, b: initialStored.unmatchedB } : { a: [], b: [] },
+  );
+  const [hasResults, setHasResults] = useState(initialStored?.hasResults ?? usingDemo);
   const [selected, setSelected] = useState<MatchRow | null>(null);
   const [search, setSearch] = useState("");
   const [showUnmatched, setShowUnmatched] = useState(false);
   const [rolloverOpen, setRolloverOpen] = useState(false);
   const [rollingOver, setRollingOver] = useState(false);
+
 
   const reconExceptions = useExceptions((s) => s.items);
   const rolloverBreakdown = useMemo(() => {
@@ -137,14 +147,31 @@ export default function ReconciliationEngine() {
     return { matched, unmatched, total, matchedPct, exceptionsCount, topCategories };
   }, [reconItem, reconExceptions]);
 
-  // Reset results when staged sources change
+  // Hydrate / reset results when the active reconciliation or staged sources
+  // change. Re-hydrate from the engine results store so navigating away and
+  // back to the Matching Dashboard restores the prior run instead of wiping
+  // it.
   useEffect(() => {
-    if (!usingDemo) {
-      setMatches([]); setUnmatched({ a: [], b: [] }); setHasResults(false);
-    } else {
-      setMatches(sampleMatches); setHasResults(true);
+    if (usingDemo) {
+      setMatches(sampleMatches);
+      setUnmatched({ a: [], b: [] });
+      setHasResults(true);
+      return;
     }
-  }, [usingDemo]);
+    const stored = activeReconId
+      ? useEngineStats.getState().resultsByRecon[activeReconId]
+      : undefined;
+    if (stored) {
+      setMatches(stored.matches);
+      setUnmatched({ a: stored.unmatchedA, b: stored.unmatchedB });
+      setHasResults(stored.hasResults);
+    } else {
+      setMatches([]);
+      setUnmatched({ a: [], b: [] });
+      setHasResults(false);
+    }
+  }, [usingDemo, activeReconId]);
+
 
   const summary = useMemo(() => ({
     exact: matches.filter((m) => m.type === "exact").length,
@@ -163,6 +190,19 @@ export default function ReconciliationEngine() {
   // every match/unmatched change so KPIs update *before* a rejection toast
   // ever fires.
   const setEngineStats = useEngineStats((s) => s.set);
+  const setStoredResults = useEngineStats((s) => s.setResults);
+  // Persist the current match/unmatched output per recon so it survives
+  // navigation away from the Matching Dashboard.
+  useEffect(() => {
+    if (!activeReconId || !hasResults) return;
+    setStoredResults(activeReconId, {
+      matches,
+      unmatchedA: unmatched.a,
+      unmatchedB: unmatched.b,
+      hasResults,
+    });
+  }, [activeReconId, matches, unmatched, hasResults, setStoredResults]);
+
   useEffect(() => {
     if (!activeReconId) return;
     const total = sourceA.rows.length + sourceB.rows.length;

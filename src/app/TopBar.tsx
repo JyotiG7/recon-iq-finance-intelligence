@@ -19,6 +19,8 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const meta = roleMeta(role);
   const [entity, setEntity] = useState(entities[0]);
   const { user, profile, org, membership, isSuperAdmin, signOut } = useAuth();
+  const isDemo = useDemoMode();
+  const visibleEntities = isDemo ? entities : [];
   const nav = useNavigate();
 
   // Map real membership role → demo persona for permission-aware sidebar

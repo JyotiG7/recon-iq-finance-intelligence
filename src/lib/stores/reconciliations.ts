@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { reconciliations as seed, currentPeriod } from "@/lib/mock/data";
 import type { ReconciliationSummary, ReconType, EntityCode, ReconStatus } from "@/lib/types";
 import { nextPeriod } from "./orgMetadata";
+import { supabase } from "@/integrations/supabase/client";
 
 interface CreateInput {
   name: string;
@@ -26,11 +27,29 @@ interface RunResult {
   value?: number;
 }
 
+// Extended summary with backend identifiers (kept loose so existing summary type stays unchanged).
+type StoredRecon = ReconciliationSummary & {
+  dbId?: string;
+  organizationId?: string;
+  approvalHierarchy?: string;
+  parentEntity?: string;
+  taxId?: string;
+};
+
+interface OrgContext {
+  orgId: string | null;
+  isDemo: boolean;
+}
+
 interface ReconState {
-  items: ReconciliationSummary[];
+  items: StoredRecon[];
   selectedId: string | null;
   detailFullWidth: boolean;
-  create: (input: CreateInput) => ReconciliationSummary;
+  orgContext: OrgContext;
+  hydrated: boolean;
+  setOrgContext: (ctx: OrgContext) => void;
+  hydrate: () => Promise<void>;
+  create: (input: CreateInput) => StoredRecon;
   update: (id: string, patch: Partial<ReconciliationSummary>) => void;
   rename: (id: string, name: string) => void;
   remove: (id: string) => void;
@@ -38,11 +57,11 @@ interface ReconState {
   setDetailFullWidth: (v: boolean) => void;
   applyRunResult: (id: string, result: RunResult) => void;
   setStatus: (id: string, status: ReconStatus) => void;
-  closeAndRollover: (id: string) => ReconciliationSummary | null;
+  closeAndRollover: (id: string) => StoredRecon | null;
   reset: () => void;
 }
 
-const nextId = (items: ReconciliationSummary[]) => {
+const nextDisplayId = (items: StoredRecon[]) => {
   const now = new Date();
   const yymm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
   const prefix = `REC-${yymm}-`;
@@ -56,19 +75,183 @@ const nextId = (items: ReconciliationSummary[]) => {
   return `${prefix}${seq}`;
 };
 
+// ---- DB <-> store mappers ----
+type DbRow = {
+  id: string;
+  organization_id: string;
+  display_id: string;
+  name: string;
+  entity: string;
+  type: string;
+  period: string;
+  status: string;
+  owner: string;
+  currency: string;
+  sla_hours: number;
+  hours_to_sla: number;
+  matched: number;
+  total: number;
+  exceptions: number;
+  value: number | string;
+  last_run: string;
+  approval_hierarchy: string | null;
+  parent_entity: string | null;
+  tax_id: string | null;
+};
+
+const fromDb = (r: DbRow): StoredRecon => ({
+  id: r.display_id,
+  dbId: r.id,
+  organizationId: r.organization_id,
+  name: r.name,
+  entity: r.entity as EntityCode,
+  type: r.type as ReconType,
+  period: r.period,
+  status: r.status as ReconStatus,
+  owner: r.owner,
+  currency: r.currency,
+  slaHours: r.sla_hours,
+  hoursToSla: r.hours_to_sla,
+  matched: r.matched,
+  total: r.total,
+  exceptions: r.exceptions,
+  value: Number(r.value ?? 0),
+  lastRun: r.last_run,
+  ...(r.approval_hierarchy ? { approvalHierarchy: r.approval_hierarchy } : {}),
+  ...(r.parent_entity ? { parentEntity: r.parent_entity } : {}),
+  ...(r.tax_id ? { taxId: r.tax_id } : {}),
+});
+
+const toDbInsert = (r: StoredRecon, orgId: string) => ({
+  organization_id: orgId,
+  display_id: r.id,
+  name: r.name,
+  entity: r.entity,
+  type: r.type,
+  period: r.period,
+  status: r.status,
+  owner: r.owner,
+  currency: r.currency,
+  sla_hours: r.slaHours,
+  hours_to_sla: r.hoursToSla,
+  matched: r.matched,
+  total: r.total,
+  exceptions: r.exceptions,
+  value: r.value,
+  last_run: r.lastRun,
+  approval_hierarchy: r.approvalHierarchy ?? null,
+  parent_entity: r.parentEntity ?? null,
+  tax_id: r.taxId ?? null,
+});
+
+const toDbPatch = (patch: Partial<StoredRecon>) => {
+  const out: Record<string, unknown> = {};
+  if (patch.name !== undefined) out.name = patch.name;
+  if (patch.entity !== undefined) out.entity = patch.entity;
+  if (patch.type !== undefined) out.type = patch.type;
+  if (patch.period !== undefined) out.period = patch.period;
+  if (patch.status !== undefined) out.status = patch.status;
+  if (patch.owner !== undefined) out.owner = patch.owner;
+  if (patch.currency !== undefined) out.currency = patch.currency;
+  if (patch.slaHours !== undefined) out.sla_hours = patch.slaHours;
+  if (patch.hoursToSla !== undefined) out.hours_to_sla = patch.hoursToSla;
+  if (patch.matched !== undefined) out.matched = patch.matched;
+  if (patch.total !== undefined) out.total = patch.total;
+  if (patch.exceptions !== undefined) out.exceptions = patch.exceptions;
+  if (patch.value !== undefined) out.value = patch.value;
+  if (patch.lastRun !== undefined) out.last_run = patch.lastRun;
+  if (patch.approvalHierarchy !== undefined) out.approval_hierarchy = patch.approvalHierarchy ?? null;
+  if (patch.parentEntity !== undefined) out.parent_entity = patch.parentEntity ?? null;
+  if (patch.taxId !== undefined) out.tax_id = patch.taxId ?? null;
+  return out;
+};
+
+// Fire-and-forget DB sync; failures are logged but don't block the UI.
+const syncInsert = async (r: StoredRecon, orgId: string, onIdResolved: (dbId: string) => void) => {
+  try {
+    const { data, error } = await supabase
+      .from("reconciliations" as never)
+      .insert(toDbInsert(r, orgId) as never)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    const dbId = (data as { id?: string } | null)?.id;
+    if (dbId) onIdResolved(dbId);
+  } catch (e) {
+    console.error("[reconciliations] insert failed", e);
+  }
+};
+
+const syncUpdate = async (dbId: string, patch: Partial<StoredRecon>) => {
+  try {
+    const body = toDbPatch(patch);
+    if (Object.keys(body).length === 0) return;
+    const { error } = await supabase.from("reconciliations" as never).update(body as never).eq("id", dbId);
+    if (error) throw error;
+  } catch (e) {
+    console.error("[reconciliations] update failed", e);
+  }
+};
+
+const syncDelete = async (dbId: string) => {
+  try {
+    const { error } = await supabase.from("reconciliations" as never).delete().eq("id", dbId);
+    if (error) throw error;
+  } catch (e) {
+    console.error("[reconciliations] delete failed", e);
+  }
+};
+
 export const useReconciliations = create<ReconState>()(
   persist(
     (set, get) => ({
-      items: seed,
+      items: seed as StoredRecon[],
       selectedId: null,
       detailFullWidth: false,
+      orgContext: { orgId: null, isDemo: true },
+      hydrated: false,
       select: (id) => set({ selectedId: id }),
       setDetailFullWidth: (v) => set({ detailFullWidth: v }),
-      update: (id, patch) =>
-        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) }),
+      setOrgContext: (ctx) => {
+        const prev = get().orgContext;
+        if (prev.orgId === ctx.orgId && prev.isDemo === ctx.isDemo) return;
+        set({ orgContext: ctx, hydrated: false });
+      },
+      hydrate: async () => {
+        const { orgId, isDemo } = get().orgContext;
+        if (!orgId) {
+          // No org → show demo seed for demo users, empty list otherwise.
+          set({ items: isDemo ? (seed as StoredRecon[]) : [], hydrated: true });
+          return;
+        }
+        try {
+          const { data, error } = await supabase
+            .from("reconciliations" as never)
+            .select("*")
+            .eq("organization_id", orgId)
+            .order("created_at", { ascending: false });
+          if (error) throw error;
+          const rows = (data as unknown as DbRow[] | null) ?? [];
+          const dbItems = rows.map(fromDb);
+          // Demo users keep the demo seed visible alongside their own real rows;
+          // real users see only their org's persisted reconciliations.
+          set({ items: isDemo ? [...dbItems, ...(seed as StoredRecon[])] : dbItems, hydrated: true });
+        } catch (e) {
+          console.error("[reconciliations] hydrate failed", e);
+          set({ hydrated: true });
+        }
+      },
+      update: (id, patch) => {
+        const target = get().items.find((r) => r.id === id);
+        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+        if (target?.dbId && !get().orgContext.isDemo) {
+          void syncUpdate(target.dbId, patch as Partial<StoredRecon>);
+        }
+      },
       create: (input) => {
-        const item: ReconciliationSummary = {
-          id: nextId(get().items),
+        const { orgId, isDemo } = get().orgContext;
+        const item: StoredRecon = {
+          id: nextDisplayId(get().items),
           name: input.name.trim(),
           entity: input.entity as EntityCode,
           type: input.type,
@@ -83,75 +266,111 @@ export const useReconciliations = create<ReconState>()(
           lastRun: "—",
           slaHours: input.slaHours ?? 36,
           hoursToSla: input.slaHours ?? 36,
-          // Extended metadata (typed loosely so existing summary type stays unchanged).
           ...(input.approvalHierarchy ? { approvalHierarchy: input.approvalHierarchy } : {}),
           ...(input.parentEntity ? { parentEntity: input.parentEntity } : {}),
           ...(input.taxId ? { taxId: input.taxId } : {}),
-        } as ReconciliationSummary;
+          ...(orgId ? { organizationId: orgId } : {}),
+        };
         set({ items: [item, ...get().items] });
+        if (orgId && !isDemo) {
+          void syncInsert(item, orgId, (dbId) => {
+            set({
+              items: get().items.map((r) => (r.id === item.id ? { ...r, dbId } : r)),
+            });
+          });
+        }
         return item;
       },
-      rename: (id, name) =>
-        set({ items: get().items.map((r) => (r.id === id ? { ...r, name: name.trim() } : r)) }),
-      remove: (id) =>
+      rename: (id, name) => {
+        const trimmed = name.trim();
+        const target = get().items.find((r) => r.id === id);
+        set({ items: get().items.map((r) => (r.id === id ? { ...r, name: trimmed } : r)) });
+        if (target?.dbId && !get().orgContext.isDemo) void syncUpdate(target.dbId, { name: trimmed });
+      },
+      remove: (id) => {
+        const target = get().items.find((r) => r.id === id);
         set({
           items: get().items.filter((r) => r.id !== id),
           selectedId: get().selectedId === id ? null : get().selectedId,
-        }),
-      applyRunResult: (id, result) =>
-        set({
-          items: get().items.map((r) => {
-            if (r.id !== id) return r;
-            const matched = result.matched;
-            const total = result.total;
-            const status: ReconStatus =
-              result.status ??
-              (matched === 0
-                ? "not_started"
-                : matched < total
-                ? "in_progress"
-                : (r.exceptions ?? 0) > 0
-                ? "review"
-                : "review");
-            return {
-              ...r,
-              matched,
-              total,
-              exceptions: result.exceptions ?? r.exceptions,
-              value: result.value ?? r.value,
-              status,
-              lastRun: result.lastRun ?? "just now",
-            };
-          }),
-        }),
-      setStatus: (id, status) =>
-        set({ items: get().items.map((r) => (r.id === id ? { ...r, status } : r)) }),
+        });
+        if (target?.dbId && !get().orgContext.isDemo) void syncDelete(target.dbId);
+      },
+      applyRunResult: (id, result) => {
+        const next = get().items.map((r) => {
+          if (r.id !== id) return r;
+          const matched = result.matched;
+          const total = result.total;
+          const status: ReconStatus =
+            result.status ??
+            (matched === 0
+              ? "not_started"
+              : matched < total
+              ? "in_progress"
+              : (r.exceptions ?? 0) > 0
+              ? "review"
+              : "review");
+          return {
+            ...r,
+            matched,
+            total,
+            exceptions: result.exceptions ?? r.exceptions,
+            value: result.value ?? r.value,
+            status,
+            lastRun: result.lastRun ?? "just now",
+          };
+        });
+        set({ items: next });
+        const updated = next.find((r) => r.id === id);
+        if (updated?.dbId && !get().orgContext.isDemo) {
+          void syncUpdate(updated.dbId, {
+            matched: updated.matched,
+            total: updated.total,
+            exceptions: updated.exceptions,
+            value: updated.value,
+            status: updated.status,
+            lastRun: updated.lastRun,
+          });
+        }
+      },
+      setStatus: (id, status) => {
+        const target = get().items.find((r) => r.id === id);
+        set({ items: get().items.map((r) => (r.id === id ? { ...r, status } : r)) });
+        if (target?.dbId && !get().orgContext.isDemo) void syncUpdate(target.dbId, { status });
+      },
       closeAndRollover: (id) => {
         const cur = get().items.find((r) => r.id === id);
         if (!cur) return null;
         // mark current complete
-        set({
-          items: get().items.map((r) =>
-            r.id === id ? { ...r, status: "complete" as ReconStatus, lastRun: "just now" } : r,
-          ),
-        });
+        const closedItems = get().items.map((r) =>
+          r.id === id ? { ...r, status: "complete" as ReconStatus, lastRun: "just now" } : r,
+        );
+        set({ items: closedItems });
+        if (cur.dbId && !get().orgContext.isDemo) {
+          void syncUpdate(cur.dbId, { status: "complete", lastRun: "just now" });
+        }
         // create next-period clone, carrying open exceptions over
-        const item: ReconciliationSummary = {
+        const item: StoredRecon = {
           ...cur,
-          id: nextId(get().items),
+          id: nextDisplayId(get().items),
+          dbId: undefined,
           period: nextPeriod(cur.period),
           status: "not_started" as ReconStatus,
           matched: 0,
           total: cur.exceptions ?? 0,
-          // open exceptions carry forward as the starting backlog
           exceptions: cur.exceptions ?? 0,
           lastRun: "—",
           hoursToSla: cur.slaHours,
         };
         set({ items: [item, ...get().items] });
+        const { orgId, isDemo } = get().orgContext;
+        if (orgId && !isDemo) {
+          void syncInsert(item, orgId, (dbId) => {
+            set({ items: get().items.map((r) => (r.id === item.id ? { ...r, dbId } : r)) });
+          });
+        }
         return item;
       },
-      reset: () => set({ items: seed }),
+      reset: () => set({ items: seed as StoredRecon[] }),
     }),
     { name: "reconiq-reconciliations" },
   ),

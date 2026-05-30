@@ -1,6 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2, PanelLeftClose, PanelLeftOpen, Settings2 } from "lucide-react";
+import { Search, Plus, Trash2, Pencil, Upload, Play, FolderKanban, CheckCircle2, PanelLeftClose, PanelLeftOpen, Settings2, CalendarCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

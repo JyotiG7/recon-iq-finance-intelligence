@@ -217,6 +217,7 @@ export default function Organizations() {
 
     const orgIds = ((memberships ?? []) as any[]).map((m) => m.organizations?.id).filter(Boolean);
     const taxByOrg: Record<string, string | null> = {};
+    const submittedByOrg: Record<string, string> = {};
     if (orgIds.length > 0) {
       const { data: kyc } = await supabase
         .from("org_kyc_submissions")
@@ -225,6 +226,7 @@ export default function Organizations() {
         .order("created_at", { ascending: false });
       for (const row of (kyc ?? []) as any[]) {
         if (!taxByOrg[row.organization_id]) taxByOrg[row.organization_id] = row.tax_id;
+        if (!submittedByOrg[row.organization_id]) submittedByOrg[row.organization_id] = row.created_at;
       }
       // Hydrate org_metadata into the zustand cache (source of truth = DB)
       const { data: meta } = await (supabase as any)

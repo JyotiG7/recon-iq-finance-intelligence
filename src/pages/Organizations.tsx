@@ -316,6 +316,19 @@ export default function Organizations() {
               </div>
             </div>
             <div className="flex items-center gap-1.5">
+              {canEditDetails && !editingDetails && (
+                <Button size="sm" variant="outline" className="h-7 gap-1.5" onClick={startEditDetails}>
+                  <Pencil className="size-3" />Edit details
+                </Button>
+              )}
+              {editingDetails && (
+                <>
+                  <Button size="sm" className="h-7 gap-1.5" onClick={saveDetails} disabled={savingDetails}>
+                    {savingDetails ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}Save
+                  </Button>
+                  <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditingDetails(false)} disabled={savingDetails}>Cancel</Button>
+                </>
+              )}
               <span className={cn("inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md border text-[11px] font-medium uppercase tracking-wider", kycTone[activeOrg.kyc_status])}>
                 <ShieldCheck className="size-3" />KYC {activeOrg.kyc_status}
               </span>
@@ -333,6 +346,7 @@ export default function Organizations() {
               </Popover>
             </div>
           </div>
+
 
           {/* Org tree (parent → children) */}
           <div className="font-mono text-[12px] text-muted-foreground leading-6 border-t border-border pt-3 mb-3">

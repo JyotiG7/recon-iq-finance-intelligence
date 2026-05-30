@@ -28,16 +28,6 @@ import { GitCompare } from "lucide-react";
 
 export default function Reconciliations() {
   const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<GitCompare className="size-6" />}
-        title="No reconciliations yet"
-        description="Create your first reconciliation by uploading source files. We'll match transactions and surface exceptions for you."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
-    );
-  }
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
   const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
@@ -49,10 +39,18 @@ export default function Reconciliations() {
   const reconciliations = useReconciliations((s) => s.items);
   const remove = useReconciliations((s) => s.remove);
 
-  const filtered = useMemo(() => reconciliations.filter((r) =>
+  // Hide demo seed rows (REC-2611-### tied to ACME-* entities) from real users.
+  const visibleRecs = useMemo(() => {
+    if (isDemo) return reconciliations;
+    return reconciliations.filter(
+      (r) => !(/^REC-2611-\d+$/.test(r.id) && typeof r.entity === "string" && r.entity.startsWith("ACME-")),
+    );
+  }, [reconciliations, isDemo]);
+
+  const filtered = useMemo(() => visibleRecs.filter((r) =>
     (status === "all" || r.status === status) &&
     (!q || r.name.toLowerCase().includes(q.toLowerCase()) || r.id.toLowerCase().includes(q.toLowerCase()))
-  ), [q, status, reconciliations]);
+  ), [q, status, visibleRecs]);
 
   const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
 

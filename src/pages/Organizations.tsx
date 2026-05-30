@@ -559,19 +559,36 @@ export default function Organizations() {
                     >
                       {anyExpanded ? "Collapse all" : "Expand all"}
                     </button>
-                    <span
-                      className={cn(
-                        "text-[10.5px] inline-flex items-center gap-1 transition-opacity",
-                        syncStatus === "saving" ? "text-muted-foreground opacity-100" : "text-success opacity-70",
-                      )}
-                      aria-live="polite"
-                    >
-                      {syncStatus === "saving" ? (
-                        <><Loader2 className="size-3 animate-spin" /> Syncing…</>
-                      ) : (
-                        <><Check className="size-3" /> Synced</>
-                      )}
-                    </span>
+                    {syncStatus === "saving" ? (
+                      <span className="text-[10.5px] inline-flex items-center gap-1 text-muted-foreground" aria-live="polite">
+                        <Loader2 className="size-3 animate-spin" /> Syncing…
+                      </span>
+                    ) : syncStatus === "error" ? (
+                      <span className="text-[10.5px] inline-flex items-center gap-1.5 text-danger" aria-live="polite">
+                        <AlertCircle className="size-3" />
+                        <span title={syncError ?? undefined}>Sync failed</span>
+                        <button
+                          type="button"
+                          onClick={retrySync}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-danger/30 bg-danger/10 hover:bg-danger/20 text-danger transition-colors"
+                          title={syncError ?? "Retry sync"}
+                        >
+                          <RotateCcw className="size-2.5" /> Retry
+                        </button>
+                      </span>
+                    ) : lastSyncedAt ? (
+                      <span
+                        className="text-[10.5px] inline-flex items-center gap-1 text-success opacity-70"
+                        title={lastSyncedAt.toLocaleString()}
+                        aria-live="polite"
+                      >
+                        <Check className="size-3" /> Synced {formatRelative(lastSyncedAt)}
+                      </span>
+                    ) : (
+                      <span className="text-[10.5px] inline-flex items-center gap-1 text-muted-foreground">
+                        Not yet synced
+                      </span>
+                    )}
                   </div>
                   {roots.map((r) => renderNode(r, 0, new Set()))}
                 </>

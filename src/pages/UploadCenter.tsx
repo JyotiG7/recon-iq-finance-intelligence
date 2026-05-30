@@ -40,6 +40,7 @@ export default function UploadCenter() {
   const reconItems = useReconciliations((s) => s.items);
   const selectedId = useReconciliations((s) => s.selectedId);
   const select = useReconciliations((s) => s.select);
+  const updateRecon = useReconciliations((s) => s.update);
   const urlReconId = params.get("reconId");
   const activeReconId = urlReconId || selectedId || null;
   const activeRecon = useMemo(

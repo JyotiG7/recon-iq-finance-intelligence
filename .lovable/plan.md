@@ -1,53 +1,49 @@
-# Plan: Regression test for New/Edit Reconciliation dialogs (non-demo)
+## Problem
 
-Add a component-level integration test using the existing Vitest + React Testing Library setup. It locks in the fix that hides demo entities (Acme Holdings Ltd, etc.) and sources real entity / owner / currency defaults from the active organisation for non-demo users.
+Vishal (a real, non-demo user) reports two symptoms:
 
-## New file
+1. **Cannot create a reconciliation.**
+2. **Old reconciliations he created have disappeared** after demo data was removed.
 
-`src/components/recon/NewReconciliationDialog.test.tsx`
+### Root cause
 
-## Test setup
+`src/pages/Reconciliations.tsx` (and several siblings: `Workspace.tsx`, `ReconciliationManager.tsx`, `Dashboard.tsx`, `ReconciliationEngine.tsx`, `RuleEngine.tsx`) currently does this at the very top of the component:
 
-- Mock `@/lib/useDemoMode` to return `false`.
-- Mock the org/profile hooks used by `useReconFormHelpers` (e.g. `useActiveOrg`, `useUserOrgs`/`useOrgItems`, `useProfile`, and `orgExtras` source) so the dialog sees:
-  - userOrgs: `[{ id: "org-test", name: "Test Corp QA" }, { id: "org-sanjay", name: "Sanjay's Workspace" }]`
-  - activeOrg: `org-test`
-  - profile.full_name: `"Sanjay Gupta"`
-  - orgExtras: no `defaultCurrency` set (so fallback `USD` is exercised)
-- Mock any Supabase / network module imported transitively to avoid real calls.
-- Wrap rendered dialog in the minimal providers it needs (QueryClientProvider, Router, Tooltip, etc.) — mirror what `example.test.ts` and other existing tests do; add a small `renderWithProviders` helper if none exists.
+```tsx
+const isDemo = useDemoMode();
+if (!isDemo) {
+  return <EmptyState ... action={{ label: "Upload data", to: "/upload" }} />;
+}
+```
 
-## Assertions — `NewReconciliationDialog`
+For a non-demo user this short-circuits the entire page — so:
+- The "New reconciliation" button is never rendered → can't create.
+- Any reconciliations the user previously created (persisted under the `reconiq-reconciliations` zustand-persist key) are never read or rendered → "missing".
 
-Render with `open={true}` and:
+Additionally, `useReconciliations` is seeded with `reconciliations` from `src/lib/mock/data.ts` (13 demo `REC-2611-*` rows tied to ACME entities). Without filtering, the moment we un-gate the page a non-demo user would see those demo rows mixed in with their own.
 
-1. Open the Entity/Organisation `<Select>`; assert:
-   - "Test Corp QA" and "Sanjay's Workspace" are present.
-   - "Acme Holdings Ltd" and any other `entities[]` demo names are **not** in the document.
-   - The "Demo entities" group label / separator is **not** rendered.
-2. Default selected entity = `Test Corp QA` (active org).
-3. Default currency field shows `USD`.
-4. Default owner = `Sanjay Gupta` (from profile, not a demo owner).
+## Fix (scoped to the Reconciliations flow only)
 
-## Assertions — `EditReconciliationDialog`
+### 1. `src/pages/Reconciliations.tsx`
+- Remove the early-return EmptyState for non-demo users.
+- Always render the page header (including the **New reconciliation** button) and the table.
+- For non-demo users, filter out the seed demo rows before the existing search/status filter runs. Treat a row as a demo seed when its `id` matches `^REC-2611-\d+$` **and** its `entity` starts with `ACME-`. Real user-created recs use `nextId()` → `REC-YYMM-NNN` for the current month, so they will not collide.
+- When the filtered list is empty for a non-demo user, render an inline empty state inside the table area (keeping the New reconciliation button visible at the top) rather than replacing the whole page.
 
-Render with `open={true}` and a fake `recon` prop (real entity id, owner, currency). Assert:
+### 2. `src/pages/Workspace.tsx`
+- Same pattern: drop the early-return EmptyState. Real users should be able to land on `/workspace?tab=upload&reconId=…` after creating a recon (this is exactly what `NewReconciliationDialog.submit(true)` navigates to). Today that route just shows the EmptyState and the upload form is unreachable.
+- Keep the tab UI; rely on `UploadCenter`'s own demo/non-demo handling (it already branches at line 176).
 
-- Entity dropdown contains real orgs only, no demo entities.
-- Pre-filled values match the passed `recon` (sanity check that edit mode doesn't fall back to demo defaults).
+### 3. `src/lib/stores/reconciliations.ts`
+- No schema change. The persist key stays `reconiq-reconciliations`. We will not wipe the existing local-storage entries (so any recs Vishal had locally still load), we just stop hiding them in the UI.
 
-## Demo-mode counter-test (single case)
+### Out of scope (not changing in this fix)
+- `Dashboard.tsx`, `ReconciliationManager.tsx`, `ReconciliationEngine.tsx`, `RuleEngine.tsx` — these have the same gating pattern but the user's report is specifically about creating and seeing reconciliations. We can revisit those in a follow-up; touching them now would expand scope beyond the reported bug.
+- Per-user / per-org persistence of `useReconciliations`. Today the store is global per browser; making it org-scoped is a larger change and isn't required to unblock Vishal.
 
-Re-mock `useDemoMode` → `true` in one `describe` block and assert "Acme Holdings Ltd" **is** visible and the "Demo entities" separator renders, so the test fails if someone removes the demo path entirely.
+## Verification
 
-## Running
-
-`bunx vitest run src/components/recon/NewReconciliationDialog.test.tsx`
-
-Picked up automatically by the existing vitest `include` glob.
-
-## Technical notes
-
-- Only new test file is added. No production code changes.
-- If mocking the org hooks reveals tight coupling (e.g. helpers import from many modules), the test will use `vi.mock` at the top of the file per hook module rather than introducing a context wrapper.
-- Uses `@testing-library/user-event` for opening Radix Select; if not already a dep, fall back to firing `pointerdown` on the trigger as Radix expects.
+- Sign in as a non-demo user → `/reconciliations` shows the page header, **New reconciliation** button, and either previously-created rows or an inline "No reconciliations yet" row (not a full-page empty state).
+- Click **New reconciliation** → dialog opens, can submit, the new row appears in the table.
+- Demo `REC-2611-*` / `ACME-*` rows are not shown to the non-demo user.
+- Existing Vitest suites (`NewReconciliationDialog.test.tsx`, `ApprovalPanel.test.tsx`, `approvals.test.ts`) still pass.

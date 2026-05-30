@@ -23,21 +23,9 @@ import { NewReconciliationDialog, RenameReconciliationDialog } from "@/component
 import type { ReconciliationSummary } from "@/lib/types";
 
 import { useDemoMode } from "@/lib/useDemoMode";
-import { EmptyState } from "@/components/shared/EmptyState";
-import { GitCompare } from "lucide-react";
 
 export default function Reconciliations() {
   const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<GitCompare className="size-6" />}
-        title="No reconciliations yet"
-        description="Create your first reconciliation by uploading source files. We'll match transactions and surface exceptions for you."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
-    );
-  }
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
   const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
@@ -49,10 +37,18 @@ export default function Reconciliations() {
   const reconciliations = useReconciliations((s) => s.items);
   const remove = useReconciliations((s) => s.remove);
 
-  const filtered = useMemo(() => reconciliations.filter((r) =>
+  // Hide demo seed rows (REC-2611-### tied to ACME-* entities) from real users.
+  const visibleRecs = useMemo(() => {
+    if (isDemo) return reconciliations;
+    return reconciliations.filter(
+      (r) => !(/^REC-2611-\d+$/.test(r.id) && typeof r.entity === "string" && r.entity.startsWith("ACME-")),
+    );
+  }, [reconciliations, isDemo]);
+
+  const filtered = useMemo(() => visibleRecs.filter((r) =>
     (status === "all" || r.status === status) &&
     (!q || r.name.toLowerCase().includes(q.toLowerCase()) || r.id.toLowerCase().includes(q.toLowerCase()))
-  ), [q, status, reconciliations]);
+  ), [q, status, visibleRecs]);
 
   const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
 
@@ -67,7 +63,7 @@ export default function Reconciliations() {
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`${filtered.length} of ${reconciliations.length} reconciliations`}
+        eyebrow={`${filtered.length} of ${visibleRecs.length} reconciliations`}
         title="Reconciliations"
         description="Single repository of all reconciliations across periods, entities and types."
         actions={
@@ -164,7 +160,9 @@ export default function Reconciliations() {
               ))}
               {filtered.length === 0 && (
                 <tr><td colSpan={13} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                  No reconciliations match your filters.
+                  {visibleRecs.length === 0
+                    ? "No reconciliations yet. Click \u201CNew reconciliation\u201D to create your first."
+                    : "No reconciliations match your filters."}
                 </td></tr>
               )}
             </tbody>

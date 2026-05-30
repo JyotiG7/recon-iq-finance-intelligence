@@ -225,6 +225,22 @@ export default function ReconciliationEngine() {
         </div>
       )}
 
+      {showEmptyState && (
+        <EmptyState
+          icon={<Sparkles className="size-6" />}
+          title="No data staged for this reconciliation"
+          description={
+            activeReconId
+              ? "Upload both sources (e.g. a bank file and a ledger export) for this reconciliation, then return here to run the match."
+              : "Pick a reconciliation from the Manager or create a new one, then upload both sources to run a match."
+          }
+          action={{
+            label: "Upload data",
+            to: activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload",
+          }}
+        />
+      )}
+
       {usingDemo && (
         <div className="mb-4 rounded-xl border border-warning/30 bg-warning/5 p-3 flex items-center gap-2 text-[13px]">
           <AlertCircle className="size-4 text-warning" />
@@ -232,6 +248,9 @@ export default function ReconciliationEngine() {
           <Button size="sm" variant="outline" className="ml-auto gap-1.5 h-7" onClick={() => navigate(activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload")}><Upload className="size-3" />Open Upload Center</Button>
         </div>
       )}
+
+      {!showEmptyState && (<>
+
 
       {/* Summary chips */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">

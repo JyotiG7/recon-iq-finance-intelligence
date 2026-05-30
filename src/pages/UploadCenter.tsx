@@ -582,7 +582,7 @@ function relTime(t?: number) {
   return `${Math.floor(s / 86400)}d ago`;
 }
 
-function StagedCard({ side, ds, stagedAt, onClear }: { side: "A" | "B"; ds?: Dataset; stagedAt?: number; onClear: () => void }) {
+function StagedCard({ side, ds, currency, stagedAt, onClear }: { side: "A" | "B"; ds?: Dataset; currency: string; stagedAt?: number; onClear: () => void }) {
   if (!ds) {
     return (
       <div className="rounded-xl border border-dashed border-border bg-surface-1/50 p-4">
@@ -600,7 +600,7 @@ function StagedCard({ side, ds, stagedAt, onClear }: { side: "A" | "B"; ds?: Dat
       </div>
       <div className="text-[13px] font-medium mt-1 truncate">{ds.name}</div>
       <div className="text-[11px] text-muted-foreground mt-0.5 font-mono">
-        {ds.stats.validRows.toLocaleString()} rows · {fmtCurrency(ds.stats.sumAmount)} · {ds.stats.minDate ?? "—"} → {ds.stats.maxDate ?? "—"}
+        {ds.stats.validRows.toLocaleString()} rows · {fmtCurrency(ds.stats.sumAmount, currency)} · {ds.stats.minDate ?? "—"} → {ds.stats.maxDate ?? "—"}
       </div>
     </div>
   );

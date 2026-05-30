@@ -24,7 +24,9 @@ interface ExceptionState {
   approveLevel: (id: string, level: number, actor: { name: string; role: Role }) => void;
   setAnalysis: (id: string, a: RootCauseAnalysis) => void;
   setCategoryOverride: (id: string, category: ExceptionCategory | null, actor: { name: string; role: Role }) => void;
-}
+  upsertItem: (item: ExceptionItem, actor?: { name: string; role: Role }) => void;
+  removeItem: (id: string) => void;
+
 
 export const useExceptions = create<ExceptionState>((set) => ({
   items: seedExc,

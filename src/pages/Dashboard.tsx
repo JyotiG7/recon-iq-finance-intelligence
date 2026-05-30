@@ -31,7 +31,7 @@ export default function Dashboard() {
         icon={<LayoutDashboard className="size-6" />}
         title="Your dashboard is empty"
         description="Upload bank or ledger files to start your first reconciliation. Once you run a match, KPIs, trends and alerts will appear here."
-        action={{ label: "Upload data", to: "/app/upload" }}
+        action={{ label: "Upload data", to: "/upload" }}
       />
     );
   }

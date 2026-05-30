@@ -33,7 +33,7 @@ export default function ReconciliationManager() {
         icon={<FolderKanban className="size-6" />}
         title="No reconciliations to manage"
         description="Set up your first reconciliation from uploaded files."
-        action={{ label: "Upload data", to: "/app/upload" }}
+        action={{ label: "Upload data", to: "/upload" }}
       />
     );
   }

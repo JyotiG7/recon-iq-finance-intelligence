@@ -111,7 +111,7 @@ export default function RuleEngine() {
         icon={<Settings2 className="size-6" />}
         title="No rules yet"
         description="Create matching rules once you have data flowing through your reconciliations."
-        action={{ label: "Upload data", to: "/app/upload" }}
+        action={{ label: "Upload data", to: "/upload" }}
       />
     );
   }

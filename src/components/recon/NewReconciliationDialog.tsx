@@ -178,43 +178,50 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
   const navigate = useNavigate();
   const create = useReconciliations((s) => s.create);
   const select = useReconciliations((s) => s.select);
-  const { userOrgs, ownerOptions, periods, orgExtras } = useReconFormHelpers(open);
+  const { userOrgs, ownerOptions, periods, orgExtras, activeOrg, isDemo } = useReconFormHelpers(open);
+
+  const defaultEntity = () => (isDemo ? entities[0].code : activeOrg?.id ?? userOrgs[0]?.id ?? "");
+  const defaultOwner = () => ownerOptions[0] ?? (isDemo ? entities[0].owner : "");
+  const defaultCurrency = () => orgExtras?.defaultCurrency ?? (isDemo ? entities[0].currency : "USD");
 
   const [state, setStateRaw] = useState<FormState>({
     name: "",
-    entity: entities[0].code,
+    entity: defaultEntity(),
     type: "AR",
     period: currentPeriod,
-    owner: ownerOptions[0] ?? entities[0].owner,
-    currency: orgExtras?.defaultCurrency ?? entities[0].currency,
+    owner: defaultOwner(),
+    currency: defaultCurrency(),
     slaHours: 36,
     approval: orgExtras?.approvalHierarchy ?? "two_level",
   });
   const setState = (patch: Partial<FormState>) => setStateRaw((s) => ({ ...s, ...patch }));
 
-  // Update derived defaults when entity changes
+  // Update derived defaults when entity changes (demo entities only)
   useEffect(() => {
+    if (!isDemo) return;
     const e = entities.find((x) => x.code === state.entity);
     if (e) setStateRaw((s) => ({ ...s, owner: e.owner, currency: s.currency || e.currency }));
-  }, [state.entity]);
+  }, [state.entity, isDemo]);
 
   useEffect(() => {
     if (open) {
       setStateRaw({
         name: "",
-        entity: entities[0].code,
+        entity: defaultEntity(),
         type: "AR",
         period: currentPeriod,
-        owner: ownerOptions[0] ?? entities[0].owner,
-        currency: orgExtras?.defaultCurrency ?? entities[0].currency,
+        owner: defaultOwner(),
+        currency: defaultCurrency(),
         slaHours: 36,
         approval: orgExtras?.approvalHierarchy ?? "two_level",
       });
     }
-  }, [open, orgExtras?.approvalHierarchy, orgExtras?.defaultCurrency]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, orgExtras?.approvalHierarchy, orgExtras?.defaultCurrency, activeOrg?.id, isDemo, userOrgs.length]);
 
   const submit = (thenUpload: boolean) => {
     if (!state.name.trim()) { toast.error("Please enter a name"); return; }
+    if (!state.entity) { toast.error("Please select an entity / organisation"); return; }
     // currency precedence: explicit → org default → entity default
     const entityDef = entities.find((x) => x.code === state.entity)?.currency;
     const currency = state.currency || orgExtras?.defaultCurrency || entityDef || "USD";
@@ -244,7 +251,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
           <DialogDescription>Name and scope this reconciliation. You can upload data next.</DialogDescription>
         </DialogHeader>
 
-        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} />
+        <ReconFormFields state={state} setState={setState} userOrgs={userOrgs} ownerOptions={ownerOptions} periods={periods} isDemo={isDemo} />
 
         {(orgExtras?.parentEntity || orgExtras?.taxId) && (
           <div className="rounded-md border border-border bg-surface-2/40 p-2.5 text-[11.5px] text-muted-foreground">

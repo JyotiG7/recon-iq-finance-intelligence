@@ -385,7 +385,13 @@ function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationS
     (sourceA?.stats.sumAmount ? Math.abs(sourceA.stats.sumAmount) : 0) +
     (sourceB?.stats.sumAmount ? Math.abs(sourceB.stats.sumAmount) : 0);
   const effectiveValue = selected.value || stagedSum;
-  const currency = selected.currency || fallbackCurrency || "USD";
+  const currency = resolveCurrency({
+    sourceA,
+    sourceB,
+    orgDefault: fallbackCurrency,
+    reconDefault: selected.currency,
+    fallback: "USD",
+  });
   const stagedTotal = (sourceA?.rows.length ?? 0) + (sourceB?.rows.length ?? 0);
   const effectiveTotal = selected.total || stagedTotal;
   return (
@@ -396,4 +402,9 @@ function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationS
       <Stat label="Value" value={effectiveValue > 0 ? fmtCurrency(effectiveValue, currency, true) : "—"} />
     </div>
   );
+}
+
+function ReconCurrencyLabel({ selected, fallbackCurrency }: { selected: ReconciliationSummary; fallbackCurrency?: string }) {
+  const { sourceA, sourceB } = useActiveUploadSlot(selected.id);
+  return <>{resolveCurrency({ sourceA, sourceB, orgDefault: fallbackCurrency, reconDefault: selected.currency })}</>;
 }

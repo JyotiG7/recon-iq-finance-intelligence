@@ -607,7 +607,6 @@ export default function ReconciliationEngine() {
                 }
               }}
             >
-            >
               {rollingOver ? "Closing…" : "Close & roll over"}
             </AlertDialogAction>
           </AlertDialogFooter>

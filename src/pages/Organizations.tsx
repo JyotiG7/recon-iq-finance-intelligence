@@ -123,22 +123,30 @@ export default function Organizations() {
     } catch { /* ignore quota errors */ }
   }, [collapsed, collapseStorageKey]);
 
+  // "idle" → nothing in flight; "saving" → debounced upsert pending or running.
+  const [syncStatus, setSyncStatus] = useState<"idle" | "saving">("idle");
+
   useEffect(() => {
     if (!user || !prefsLoadedRef.current) return;
     const arr = Array.from(collapsed);
     const sig = sigOf(arr);
     if (sig === lastWrittenSigRef.current) return; // nothing new to push
+    setSyncStatus("saving");
     const handle = setTimeout(async () => {
-      const { data } = await (supabase as any)
-        .from("user_ui_prefs")
-        .select("prefs")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
-      lastWrittenSigRef.current = sig;
-      await (supabase as any)
-        .from("user_ui_prefs")
-        .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });
+      try {
+        const { data } = await (supabase as any)
+          .from("user_ui_prefs")
+          .select("prefs")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
+        lastWrittenSigRef.current = sig;
+        await (supabase as any)
+          .from("user_ui_prefs")
+          .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });
+      } finally {
+        setSyncStatus("idle");
+      }
     }, 400);
     return () => clearTimeout(handle);
   }, [collapsed, user]);
@@ -506,6 +514,19 @@ export default function Organizations() {
                     >
                       {anyExpanded ? "Collapse all" : "Expand all"}
                     </button>
+                    <span
+                      className={cn(
+                        "text-[10.5px] inline-flex items-center gap-1 transition-opacity",
+                        syncStatus === "saving" ? "text-muted-foreground opacity-100" : "text-success opacity-70",
+                      )}
+                      aria-live="polite"
+                    >
+                      {syncStatus === "saving" ? (
+                        <><Loader2 className="size-3 animate-spin" /> Syncing…</>
+                      ) : (
+                        <><Check className="size-3" /> Synced</>
+                      )}
+                    </span>
                   </div>
                   {roots.map((r) => renderNode(r, 0, new Set()))}
                 </>

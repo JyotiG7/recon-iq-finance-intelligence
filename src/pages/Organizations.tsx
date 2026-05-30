@@ -123,22 +123,30 @@ export default function Organizations() {
     } catch { /* ignore quota errors */ }
   }, [collapsed, collapseStorageKey]);
 
+  // "idle" → nothing in flight; "saving" → debounced upsert pending or running.
+  const [syncStatus, setSyncStatus] = useState<"idle" | "saving">("idle");
+
   useEffect(() => {
     if (!user || !prefsLoadedRef.current) return;
     const arr = Array.from(collapsed);
     const sig = sigOf(arr);
     if (sig === lastWrittenSigRef.current) return; // nothing new to push
+    setSyncStatus("saving");
     const handle = setTimeout(async () => {
-      const { data } = await (supabase as any)
-        .from("user_ui_prefs")
-        .select("prefs")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
-      lastWrittenSigRef.current = sig;
-      await (supabase as any)
-        .from("user_ui_prefs")
-        .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });
+      try {
+        const { data } = await (supabase as any)
+          .from("user_ui_prefs")
+          .select("prefs")
+          .eq("user_id", user.id)
+          .maybeSingle();
+        const merged = { ...(data?.prefs ?? {}), orgTreeCollapsed: arr };
+        lastWrittenSigRef.current = sig;
+        await (supabase as any)
+          .from("user_ui_prefs")
+          .upsert({ user_id: user.id, prefs: merged }, { onConflict: "user_id" });
+      } finally {
+        setSyncStatus("idle");
+      }
     }, 400);
     return () => clearTimeout(handle);
   }, [collapsed, user]);

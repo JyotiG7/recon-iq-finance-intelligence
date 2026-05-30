@@ -432,8 +432,9 @@ function ReconScopeBar({
   onCreate: () => void;
   onPeriodChange: (period: string) => void;
 }) {
-  const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
   const { org } = useAuth();
+  const entityName = (code: string) =>
+    entities.find((e) => e.code === code)?.name ?? (code === org?.id ? org?.name ?? "Organization" : code);
   const orgExtras = useOrgMetadata((s) => s.get(org?.id));
   const slot = useActiveUploadSlot(recon?.id);
   const periods = useMemo(() => {

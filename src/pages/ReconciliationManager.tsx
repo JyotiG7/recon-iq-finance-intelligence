@@ -22,22 +22,17 @@ import { useOrgMetadata } from "@/lib/stores/orgMetadata";
 import type { ReconciliationSummary } from "@/lib/types";
 
 import { useDemoMode } from "@/lib/useDemoMode";
-import { EmptyState } from "@/components/shared/EmptyState";
 
 export default function ReconciliationManager() {
   const navigate = useNavigate();
   const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<FolderKanban className="size-6" />}
-        title="No reconciliations to manage"
-        description="Set up your first reconciliation from uploaded files."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
+  const allItems = useReconciliations((s) => s.items);
+  const items = useMemo(() => {
+    if (isDemo) return allItems;
+    return allItems.filter(
+      (r) => !(/^REC-2611-\d+$/.test(r.id) && typeof r.entity === "string" && r.entity.startsWith("ACME-")),
     );
-  }
-  const items = useReconciliations((s) => s.items);
+  }, [allItems, isDemo]);
   const selectedId = useReconciliations((s) => s.selectedId);
   const select = useReconciliations((s) => s.select);
   const remove = useReconciliations((s) => s.remove);

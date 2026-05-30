@@ -83,6 +83,15 @@ export default function ReconciliationEngine() {
   }, [activeReconId, allRecons, selectRecon]);
   const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
+  const { org } = useAuth();
+  const orgExtras = useOrgMetadata((s) => s.get(org?.id));
+  const reconCurrency = resolveCurrency({
+    sourceA: stagedA,
+    sourceB: stagedB,
+    orgDefault: orgExtras.defaultCurrency,
+    reconDefault: reconItem?.currency,
+    fallback: reconItem?.currency || "USD",
+  });
 
   // Demo users get fixture fallbacks so the engine demos out-of-the-box.
   // Real users must upload their own data — we'll show an inline empty state below.

@@ -275,7 +275,56 @@ export default function ReconciliationManager() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={!!rolloverTarget} onOpenChange={(o) => { if (!o && !rollingOver) setRolloverTarget(null); }}>
+        <AlertDialogContent className="rounded-xl">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="font-display">Close & roll over this period?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {rolloverTarget ? (
+                <>
+                  Mark <span className="font-semibold text-foreground">{rolloverTarget.id} · {rolloverTarget.name}</span>{" "}
+                  ({rolloverTarget.period}) as <span className="font-semibold text-foreground">complete</span> and open
+                  a new reconciliation for the next period.
+                  {rolloverTarget.exceptions > 0 && (
+                    <> {rolloverTarget.exceptions} open exception(s) will carry over.</>
+                  )}
+                </>
+              ) : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={rollingOver || !rolloverTarget}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!rolloverTarget) return;
+                setRollingOver(true);
+                try {
+                  const next = closeAndRollover(rolloverTarget.id);
+                  if (!next) throw new Error("Roll-over failed");
+                  toast.success(`Period closed · rolled into ${next.period}`, {
+                    description: `${rolloverTarget.id} marked complete · new ${next.id}`,
+                  });
+                  select(next.id);
+                  setRolloverTarget(null);
+                } catch (err) {
+                  toast.error("Could not close & roll over", {
+                    description: err instanceof Error ? err.message : "Please try again.",
+                  });
+                } finally {
+                  setRollingOver(false);
+                }
+              }}
+            >
+              {rollingOver ? "Closing…" : "Close & roll over"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+
   );
 }
 

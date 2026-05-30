@@ -158,6 +158,16 @@ export default function Reconciliations() {
                         <DropdownMenuItem onClick={() => { useReconciliations.getState().select(r.id); navigate(`/workspace?tab=upload&reconId=${encodeURIComponent(r.id)}`); }}>
                           <Plus className="size-3.5 mr-2" /> Upload data
                         </DropdownMenuItem>
+                        {(r.matched > 0 || r.status === "in_progress" || r.status === "review" || r.status === "complete") && (
+                          <DropdownMenuItem onClick={() => {
+                            const next = closeAndRollover(r.id);
+                            if (next) {
+                              toast.success(`Period closed · rolled into ${next.period}`, { description: `New: ${next.id}` });
+                            }
+                          }}>
+                            <CalendarCheck className="size-3.5 mr-2" /> Close & roll over
+                          </DropdownMenuItem>
+                        )}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem onClick={() => setDeleteTarget(r)} className="text-danger focus:text-danger">
                           <Trash2 className="size-3.5 mr-2" /> Delete

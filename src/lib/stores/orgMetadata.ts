@@ -151,3 +151,10 @@ export function nextPeriod(period: string): string {
   d.setMonth(d.getMonth() + 1);
   return d.toLocaleString("en-US", { month: "short", year: "numeric" });
 }
+
+/** Current calendar month formatted "Mon YYYY" (e.g. "May 2026"). */
+export function currentMonthPeriod(): string {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1)
+    .toLocaleString("en-US", { month: "short", year: "numeric" });
+}

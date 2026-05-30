@@ -6,6 +6,7 @@ import { useTheme } from "@/lib/stores/theme";
 import { useRole, roleMeta, allRoles } from "@/lib/stores/role";
 import { useAuth } from "./AuthProvider";
 import { entities, currentPeriod } from "@/lib/mock/data";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";

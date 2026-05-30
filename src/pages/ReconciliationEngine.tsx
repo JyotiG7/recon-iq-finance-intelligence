@@ -481,6 +481,52 @@ export default function ReconciliationEngine() {
         </SheetContent>
       </Sheet>
       </>)}
+
+      <AlertDialog open={rolloverOpen} onOpenChange={(o) => { if (!rollingOver) setRolloverOpen(o); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close & roll over this period?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {reconItem ? (
+                <>
+                  This will mark <span className="font-semibold text-foreground">{reconItem.id} · {reconItem.name}</span>{" "}
+                  ({reconItem.period}) as <span className="font-semibold text-foreground">complete</span> and
+                  create a new reconciliation for the next period, carrying over{" "}
+                  <span className="font-semibold text-foreground">{reconItem.exceptions ?? 0}</span> open exception(s).
+                </>
+              ) : "This action cannot be undone."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={rollingOver || !reconItem}
+              onClick={async (e) => {
+                e.preventDefault();
+                if (!reconItem) return;
+                setRollingOver(true);
+                try {
+                  const next = useReconciliations.getState().closeAndRollover(reconItem.id);
+                  if (!next) throw new Error("Roll-over failed");
+                  toast.success(`Period closed · rolled into ${next.period}`, {
+                    description: `${reconItem.id} marked complete · new ${next.id}`,
+                  });
+                  setRolloverOpen(false);
+                  navigate(`/engine?reconId=${encodeURIComponent(next.id)}`);
+                } catch (err) {
+                  toast.error("Could not close & roll over", {
+                    description: err instanceof Error ? err.message : "Please try again.",
+                  });
+                } finally {
+                  setRollingOver(false);
+                }
+              }}
+            >
+              {rollingOver ? "Closing…" : "Close & roll over"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -229,6 +229,16 @@ export default function ReconciliationManager() {
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/engine")}>
                   <Play className="size-3.5" /> Open in engine
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5"
+                  disabled={selected.status === "complete"}
+                  onClick={() => setRolloverTarget(selected)}
+                >
+                  <CalendarCheck className="size-3.5" />
+                  {selected.status === "complete" ? "Closed" : "Close & roll over"}
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => navigate("/reconciliations")}>
                   See all in table view
                 </Button>

@@ -190,6 +190,19 @@ export default function ReconciliationEngine() {
   // every match/unmatched change so KPIs update *before* a rejection toast
   // ever fires.
   const setEngineStats = useEngineStats((s) => s.set);
+  const setStoredResults = useEngineStats((s) => s.setResults);
+  // Persist the current match/unmatched output per recon so it survives
+  // navigation away from the Matching Dashboard.
+  useEffect(() => {
+    if (!activeReconId || !hasResults) return;
+    setStoredResults(activeReconId, {
+      matches,
+      unmatchedA: unmatched.a,
+      unmatchedB: unmatched.b,
+      hasResults,
+    });
+  }, [activeReconId, matches, unmatched, hasResults, setStoredResults]);
+
   useEffect(() => {
     if (!activeReconId) return;
     const total = sourceA.rows.length + sourceB.rows.length;

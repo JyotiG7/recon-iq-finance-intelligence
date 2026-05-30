@@ -53,6 +53,13 @@ export default function Organizations() {
   const [editingDetails, setEditingDetails] = useState(false);
   const [savingDetails, setSavingDetails] = useState(false);
   const [draft, setDraft] = useState<OrgExtras>({});
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const toggleCollapsed = (id: string) =>
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
 
   const canEditDetails = membership?.role === "owner" || membership?.role === "admin";
 

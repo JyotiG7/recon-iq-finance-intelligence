@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { reconciliations as seed, currentPeriod } from "@/lib/mock/data";
+import { reconciliations as seed } from "@/lib/mock/data";
 import type { ReconciliationSummary, ReconType, EntityCode, ReconStatus } from "@/lib/types";
-import { nextPeriod } from "./orgMetadata";
+import { nextPeriod, currentMonthPeriod } from "./orgMetadata";
 import { supabase } from "@/integrations/supabase/client";
 
 interface CreateInput {

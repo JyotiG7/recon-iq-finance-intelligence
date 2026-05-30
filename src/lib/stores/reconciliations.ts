@@ -298,7 +298,7 @@ export const useReconciliations = create<ReconState>()(
           name: input.name.trim(),
           entity: input.entity as EntityCode,
           type: input.type,
-          period: input.period || currentPeriod,
+          period: input.period || currentMonthPeriod(),
           status: "not_started",
           owner: input.owner,
           exceptions: 0,

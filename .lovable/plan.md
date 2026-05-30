@@ -1,55 +1,80 @@
 ## Goal
 
-Extend the existing **Syncing… / Synced** indicator next to "Expand all / Collapse all" so it also shows the **last successful sync time** and surfaces a clear **error state with a Retry button** when the upsert to `user_ui_prefs` fails.
+Make the **PENDING** KYC badge in the organizations table self-explanatory, so users understand it means "submitted, waiting for super-admin review" rather than "something is broken".
 
-## Scope
+## Why it's pending today
 
-Single-file change: `src/pages/Organizations.tsx`. No DB / migration / schema changes. No new components — keep the indicator inline beside the existing toggle.
+Looking at `supabase/functions/submit-kyc/index.ts`:
 
-## State changes
+```ts
+// All KYC submissions go to "pending" and must be reviewed by a super-admin.
+// Owners cannot self-approve their own organization's KYC.
+```
 
-Add to the component:
+Every submission is forced into `pending` until a super-admin approves it on `/super-admin`. For your account, `VS Holdings Limited` and `VS Retail Limited` each have multiple `pending` submissions with `reviewed_at = NULL` — they have simply never been reviewed.
 
-- `syncStatus: "idle" | "saving" | "error"` (extend the existing union from `"idle" | "saving"`).
-- `lastSyncedAt: Date | null` — set on every successful upsert.
-- `syncError: string | null` — last error message (for tooltip / aria-label).
+## Changes (frontend only, in `src/pages/Organizations.tsx`)
 
-## Sync effect refactor
+### 1. Fetch latest submission timestamp per org
 
-Currently the debounced effect is anonymous and only sets `idle` in `finally`. Refactor to:
+In the existing `org_kyc_submissions` query inside the membership loader (around lines 219–226), also capture the most recent `created_at` per org alongside `tax_id`:
 
-1. Pull the upsert into a stable `flushPrefs(arr, sig)` callback.
-2. On success → `setSyncStatus("idle")`, `setLastSyncedAt(new Date())`, `setSyncError(null)`, update `lastWrittenSigRef`.
-3. On failure → `setSyncStatus("error")`, `setSyncError(err.message)`. Do **not** update `lastWrittenSigRef` so the same change will be retried next time. Local state stays unchanged (optimistic UI preserved).
-4. `Retry` button calls `flushPrefs` again with the current `collapsed` set.
+```ts
+const submittedByOrg: Record<string, string> = {};
+for (const row of (kyc ?? []) as any[]) {
+  if (!taxByOrg[row.organization_id]) taxByOrg[row.organization_id] = row.tax_id;
+  if (!submittedByOrg[row.organization_id]) submittedByOrg[row.organization_id] = row.created_at;
+}
+```
 
-## Indicator UI (inline, beside Expand/Collapse all)
+Add `kyc_submitted_at?: string | null` to `OrgRow` and populate it when building `list`.
 
-Three visual states using existing tokens (no new colors):
+### 2. Pending badge with tooltip + inline hint
 
-- **saving** → `Loader2` spinner + "Syncing…" in `text-muted-foreground`.
-- **idle**   → `Check` in `text-success` + "Synced <relative time>" (e.g. "Synced just now", "Synced 2m ago"). Tooltip on hover shows full timestamp.
-- **error**  → `AlertCircle` in `text-danger` + "Sync failed" + small **Retry** button (`variant="ghost"`, `size="sm"`, `RotateCcw` icon). Tooltip / `title` shows `syncError`.
+Replace the plain badge cell (line 701–703):
 
-Relative time helper: tiny inline `formatRelative(date)` returning "just now" / "Xs ago" / "Xm ago" / "Xh ago" / `toLocaleTimeString()` fallback. Re-render every 30s via a `setInterval` while mounted so the label stays fresh.
+```tsx
+<td className="px-4 py-3">
+  <TooltipProvider delayDuration={150}>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className={cn("inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border cursor-help", kycTone[r.kyc_status])}>
+          {r.kyc_status === "pending" && <Clock className="size-3" />}
+          {r.kyc_status}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="max-w-xs text-xs">
+        {r.kyc_status === "pending" ? (
+          <>
+            <div className="font-medium mb-1">Awaiting review</div>
+            <p className="text-muted-foreground">Your KYC submission is in the queue for a platform admin to review. You can read data but cannot create transactions, matches or rules until it is verified.</p>
+            {r.kyc_submitted_at && <p className="mt-1 text-muted-foreground">Submitted {new Date(r.kyc_submitted_at).toLocaleString()}</p>}
+          </>
+        ) : r.kyc_status === "verified" ? "Verified by platform admin."
+          : r.kyc_status === "rejected" ? "Rejected — please resubmit from Onboarding › KYC."
+          : "Not submitted yet."}
+      </TooltipContent>
+    </Tooltip>
+  </TooltipProvider>
+  {r.kyc_status === "pending" && (
+    <div className="text-[10.5px] text-muted-foreground mt-1">Awaiting platform review</div>
+  )}
+</td>
+```
 
-## Edge cases
+Add `Clock` to the `lucide-react` import and `Tooltip*` to existing `@/components/ui/tooltip` import if not already there.
 
-- Initial load (no successful write yet) → render "Not yet synced" in muted tone, no error.
-- Realtime echo of remote write from another tab → also update `lastSyncedAt` so the user sees fresh sync time even if this tab didn't initiate the change.
-- Retry while a debounced save is already pending → cancel the timeout and flush immediately.
-- User signs out / changes → reset `lastSyncedAt`, `syncError`, `syncStatus`.
+### 3. Same treatment for the active-org KYC chip (line ~481)
+
+Append "Awaiting review" subtext under the chip when `activeOrg.kyc_status === "pending"` so the top-of-page state matches the table.
 
 ## Out of scope
 
-- Persisting `lastSyncedAt` itself (the table already has `updated_at`; we'd display the column value, but reading it back adds a round-trip — keep local for now).
-- Exponential backoff / auto-retry.
-- Toast notifications (the inline indicator already surfaces failure non-intrusively).
-- Applying the same pattern to other persisted prefs (none exist yet).
+- No DB / RLS / edge-function changes.
+- No auto-cleanup of duplicate pending submissions.
+- No super-admin approval action (option 1 from the previous turn).
 
 ## Verification
 
-1. Toggle a node → indicator goes Syncing → Synced just now.
-2. Wait 30s → label updates to "Synced 1m ago".
-3. Simulate failure (e.g. temporarily go offline, or `throw` inside `flushPrefs`) → indicator shows red "Sync failed" with Retry; clicking Retry returns to Syncing → Synced.
-4. Open a second tab, toggle there → first tab's "Synced …" timestamp refreshes via the realtime echo.
+- Reload `/app/organizations`: VS Holdings & VS Retail rows show PENDING + clock icon, "Awaiting platform review" under, hover reveals "Submitted <date>".
+- Verified orgs show no extra subtext, tooltip says "Verified by platform admin."

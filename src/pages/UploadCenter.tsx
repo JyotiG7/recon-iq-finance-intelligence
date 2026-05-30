@@ -17,6 +17,7 @@ import { useReconciliations } from "@/lib/stores/reconciliations";
 import { entities, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
 import { periodLOV, useOrgMetadata } from "@/lib/stores/orgMetadata";
 import { useAuth } from "@/app/AuthProvider";
+import { resolveCurrency } from "@/lib/recon/currency";
 import { useDemoMode } from "@/lib/useDemoMode";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";

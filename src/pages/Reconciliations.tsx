@@ -65,7 +65,7 @@ export default function Reconciliations() {
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`${filtered.length} of ${reconciliations.length} reconciliations`}
+        eyebrow={`${filtered.length} of ${visibleRecs.length} reconciliations`}
         title="Reconciliations"
         description="Single repository of all reconciliations across periods, entities and types."
         actions={

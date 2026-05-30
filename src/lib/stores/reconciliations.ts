@@ -281,11 +281,22 @@ export const useReconciliations = create<ReconState>()(
       },
       update: (id, patch) => {
         const target = get().items.find((r) => r.id === id);
-        const changes = diffPatch(target, patch);
-        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
+        // If SLA hours changed and the caller didn't supply a new hoursToSla,
+        // reset hoursToSla to the new SLA so the badge reflects the change.
+        const effectivePatch: Partial<ReconciliationSummary> = { ...patch };
+        if (
+          patch.slaHours !== undefined &&
+          target &&
+          patch.slaHours !== target.slaHours &&
+          patch.hoursToSla === undefined
+        ) {
+          effectivePatch.hoursToSla = patch.slaHours;
+        }
+        const changes = diffPatch(target, effectivePatch);
+        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...effectivePatch } : r)) });
         const { orgId, isDemo } = get().orgContext;
         if (target?.dbId && !isDemo) {
-          void syncUpdate(target.dbId, patch as Partial<StoredRecon>);
+          void syncUpdate(target.dbId, effectivePatch as Partial<StoredRecon>);
           if (orgId && Object.keys(changes).length > 0) {
             void syncAudit(orgId, "reconciliation.updated", id, { changes });
           }

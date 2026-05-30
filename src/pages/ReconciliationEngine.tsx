@@ -509,24 +509,6 @@ export default function ReconciliationEngine() {
       </>)}
 
       <AlertDialog open={rolloverOpen} onOpenChange={(o) => { if (!rollingOver) setRolloverOpen(o); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Close & roll over this period?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {reconItem ? (
-                <>
-                  This will mark <span className="font-semibold text-foreground">{reconItem.id} · {reconItem.name}</span>{" "}
-                  ({reconItem.period}) as <span className="font-semibold text-foreground">complete</span> and
-                  create a new reconciliation for the next period, carrying over{" "}
-                  <span className="font-semibold text-foreground">{reconItem.exceptions ?? 0}</span> open exception(s).
-                </>
-              ) : "This action cannot be undone."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={rollingOver || !reconItem}
         <AlertDialogContent className="max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Close & roll over this period?</AlertDialogTitle>

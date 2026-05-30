@@ -30,6 +30,7 @@ import { buildInsight } from "@/lib/recon/learning";
 import { ApprovalChip } from "@/components/recon/ApprovalChip";
 import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
 import { useApprovals } from "@/lib/stores/approvals";
+import { useExceptions } from "@/lib/stores/exceptions";
 import { ReconBreakdownChart } from "@/components/recon/ReconBreakdownChart";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -88,6 +89,31 @@ export default function ReconciliationEngine() {
   const [showUnmatched, setShowUnmatched] = useState(false);
   const [rolloverOpen, setRolloverOpen] = useState(false);
   const [rollingOver, setRollingOver] = useState(false);
+
+  const reconExceptions = useExceptions((s) => s.items);
+  const rolloverBreakdown = useMemo(() => {
+    if (!reconItem) return null;
+    const open = reconExceptions.filter(
+      (e) => e.reconId === reconItem.id && e.status !== "resolved",
+    );
+    const byCause = new Map<string, { count: number; impact: number }>();
+    for (const e of open) {
+      const cur = byCause.get(e.rootCause) ?? { count: 0, impact: 0 };
+      cur.count += 1;
+      cur.impact += e.impact || 0;
+      byCause.set(e.rootCause, cur);
+    }
+    const topCategories = Array.from(byCause.entries())
+      .map(([cause, v]) => ({ cause, ...v }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 3);
+    const exceptionsCount = open.length || reconItem.exceptions || 0;
+    const matched = reconItem.matched ?? 0;
+    const total = Math.max(reconItem.total ?? 0, matched + exceptionsCount);
+    const unmatched = Math.max(0, total - matched);
+    const matchedPct = total > 0 ? Math.round((matched / total) * 100) : 0;
+    return { matched, unmatched, total, matchedPct, exceptionsCount, topCategories };
+  }, [reconItem, reconExceptions]);
 
   // Reset results when staged sources change
   useEffect(() => {
@@ -483,20 +509,79 @@ export default function ReconciliationEngine() {
       </>)}
 
       <AlertDialog open={rolloverOpen} onOpenChange={(o) => { if (!rollingOver) setRolloverOpen(o); }}>
-        <AlertDialogContent>
+        <AlertDialogContent className="max-w-lg">
           <AlertDialogHeader>
             <AlertDialogTitle>Close & roll over this period?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {reconItem ? (
-                <>
-                  This will mark <span className="font-semibold text-foreground">{reconItem.id} · {reconItem.name}</span>{" "}
-                  ({reconItem.period}) as <span className="font-semibold text-foreground">complete</span> and
-                  create a new reconciliation for the next period, carrying over{" "}
-                  <span className="font-semibold text-foreground">{reconItem.exceptions ?? 0}</span> open exception(s).
-                </>
-              ) : "This action cannot be undone."}
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                {reconItem ? (
+                  <p>
+                    Mark <span className="font-semibold text-foreground">{reconItem.id} · {reconItem.name}</span>{" "}
+                    ({reconItem.period}) as <span className="font-semibold text-foreground">complete</span> and open
+                    a new reconciliation for the next period.
+                  </p>
+                ) : (
+                  <p>This action cannot be undone.</p>
+                )}
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
+
+          {reconItem && rolloverBreakdown && (
+            <div className="space-y-3 text-[12.5px]">
+              <div className="rounded-lg border border-border bg-surface-2/40 p-3">
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Period summary</div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="text-muted-foreground text-[11px]">Matched</div>
+                    <div className="font-mono tabular text-foreground">
+                      {rolloverBreakdown.matched.toLocaleString()}
+                      <span className="text-muted-foreground">/{rolloverBreakdown.total.toLocaleString()}</span>
+                      <span className="ml-1 text-[11px] text-muted-foreground">({rolloverBreakdown.matchedPct}%)</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground text-[11px]">Unmatched</div>
+                    <div className="font-mono tabular text-foreground">{rolloverBreakdown.unmatched.toLocaleString()}</div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground text-[11px]">Carrying over</div>
+                    <div className="font-mono tabular text-warning font-semibold">
+                      {rolloverBreakdown.exceptionsCount.toLocaleString()} exc.
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 h-1.5 rounded-full bg-surface-3 overflow-hidden">
+                  <div className="h-full bg-success" style={{ width: `${rolloverBreakdown.matchedPct}%` }} />
+                </div>
+              </div>
+
+              {rolloverBreakdown.topCategories.length > 0 ? (
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                    Top exception categories
+                  </div>
+                  <ul className="space-y-1.5">
+                    {rolloverBreakdown.topCategories.map((c) => (
+                      <li key={c.cause} className="flex items-center justify-between gap-3">
+                        <span className="text-foreground capitalize">{c.cause.replace(/_/g, " ")}</span>
+                        <span className="font-mono tabular text-muted-foreground">
+                          {c.count} · {fmtCurrency(c.impact, reconItem.currency, true)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : rolloverBreakdown.exceptionsCount > 0 ? (
+                <div className="text-[12px] text-muted-foreground">
+                  {rolloverBreakdown.exceptionsCount} open exception(s) will roll over — category breakdown unavailable.
+                </div>
+              ) : (
+                <div className="text-[12px] text-success">No open exceptions — clean rollover.</div>
+              )}
+            </div>
+          )}
+
           <AlertDialogFooter>
             <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
             <AlertDialogAction

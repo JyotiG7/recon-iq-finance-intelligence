@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link, useNavigate } from "react-router-dom";
-import { Search, Filter, Download, Plus, ArrowUpDown, Play, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Search, Filter, Download, Plus, ArrowUpDown, Play, MoreHorizontal, Pencil, Trash2, CalendarCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";

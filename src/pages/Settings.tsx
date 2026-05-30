@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/stores/theme";
 import { allRoles, roleMeta } from "@/lib/stores/role";
 import { entities } from "@/lib/mock/data";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { cn } from "@/lib/utils";
 
 const ACTIONS = ["Run AI match", "Approve exception", "Upload file", "Edit settings", "Export audit", "View audit"];
@@ -17,6 +18,7 @@ const ROLE_ALLOW: Record<string, string[]> = {
 
 export default function SettingsPage() {
   const { theme, set } = useTheme();
+  const isDemo = useDemoMode();
   return (
     <div className="px-6 py-6 max-w-[1200px] mx-auto">
       <PageHeader eyebrow="Workspace" title="Settings" description="Preferences, roles and shortcuts." />
@@ -35,16 +37,18 @@ export default function SettingsPage() {
           </div>
         </Section>
 
-        <Section title="Default entity" icon={Building2}>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {entities.map((e) => (
-              <button key={e.code} className="text-left rounded-lg border border-border bg-surface-2 hover:bg-surface-3 p-3 transition-colors">
-                <div className="flex items-center gap-2"><span>{e.flag}</span><span className="font-medium text-sm">{e.name}</span></div>
-                <div className="text-[11px] text-muted-foreground mt-0.5">{e.region} · {e.currency}</div>
-              </button>
-            ))}
-          </div>
-        </Section>
+        {isDemo && (
+          <Section title="Default entity" icon={Building2}>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              {entities.map((e) => (
+                <button key={e.code} className="text-left rounded-lg border border-border bg-surface-2 hover:bg-surface-3 p-3 transition-colors">
+                  <div className="flex items-center gap-2"><span>{e.flag}</span><span className="font-medium text-sm">{e.name}</span></div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">{e.region} · {e.currency}</div>
+                </button>
+              ))}
+            </div>
+          </Section>
+        )}
 
         <Section title="Role-based access (RBAC)" icon={Shield}>
           <div className="overflow-x-auto rounded-lg border border-border">

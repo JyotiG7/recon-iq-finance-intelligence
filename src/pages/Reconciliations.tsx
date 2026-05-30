@@ -22,7 +22,22 @@ import { PlaybackTheater } from "@/components/recon/PlaybackTheater";
 import { NewReconciliationDialog, RenameReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
 import type { ReconciliationSummary } from "@/lib/types";
 
+import { useDemoMode } from "@/lib/useDemoMode";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { GitCompare } from "lucide-react";
+
 export default function Reconciliations() {
+  const isDemo = useDemoMode();
+  if (!isDemo) {
+    return (
+      <EmptyState
+        icon={<GitCompare className="size-6" />}
+        title="No reconciliations yet"
+        description="Create your first reconciliation by uploading source files. We'll match transactions and surface exceptions for you."
+        action={{ label: "Upload data", to: "/app/upload" }}
+      />
+    );
+  }
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
   const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);

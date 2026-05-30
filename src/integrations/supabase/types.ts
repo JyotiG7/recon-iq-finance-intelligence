@@ -538,6 +538,7 @@ export type Database = {
           email_verified_for_kyc: boolean
           full_name: string | null
           id: string
+          is_demo: boolean
           updated_at: string
         }
         Insert: {
@@ -548,6 +549,7 @@ export type Database = {
           email_verified_for_kyc?: boolean
           full_name?: string | null
           id: string
+          is_demo?: boolean
           updated_at?: string
         }
         Update: {
@@ -558,6 +560,7 @@ export type Database = {
           email_verified_for_kyc?: boolean
           full_name?: string | null
           id?: string
+          is_demo?: boolean
           updated_at?: string
         }
         Relationships: [

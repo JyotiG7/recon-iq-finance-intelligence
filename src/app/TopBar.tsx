@@ -6,6 +6,7 @@ import { useTheme } from "@/lib/stores/theme";
 import { useRole, roleMeta, allRoles } from "@/lib/stores/role";
 import { useAuth } from "./AuthProvider";
 import { entities, currentPeriod } from "@/lib/mock/data";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -18,6 +19,8 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
   const meta = roleMeta(role);
   const [entity, setEntity] = useState(entities[0]);
   const { user, profile, org, membership, isSuperAdmin, signOut } = useAuth();
+  const isDemo = useDemoMode();
+  const visibleEntities = isDemo ? entities : [];
   const nav = useNavigate();
 
   // Map real membership role → demo persona for permission-aware sidebar
@@ -42,13 +45,15 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           <DropdownMenuTrigger asChild>
             <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
               <Building2 className="size-3.5 text-muted-foreground" />
-              <span className="font-medium truncate max-w-[160px]">{org?.name ?? entity.name}</span>
+              <span className="font-medium truncate max-w-[160px]">{org?.name ?? (isDemo ? entity.name : "Select organization")}</span>
               <ChevronDown className="size-3.5 text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Entities</DropdownMenuLabel>
-            {entities.map((e) => (
+            {visibleEntities.length === 0 ? (
+              <div className="px-2 py-3 text-[12px] text-muted-foreground">No entities yet.</div>
+            ) : visibleEntities.map((e) => (
               <DropdownMenuItem key={e.code} onClick={() => setEntity(e)} className="gap-2">
                 <span>{e.flag}</span>
                 <div className="flex-1">
@@ -61,11 +66,13 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
-          <Calendar className="size-3.5 text-muted-foreground" />
-          <span className="font-medium">{currentPeriod} Close</span>
-          <span className="text-[10px] font-semibold text-warning bg-warning/10 px-1.5 py-0.5 rounded">9d left</span>
-        </button>
+        {isDemo && (
+          <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
+            <Calendar className="size-3.5 text-muted-foreground" />
+            <span className="font-medium">{currentPeriod} Close</span>
+            <span className="text-[10px] font-semibold text-warning bg-warning/10 px-1.5 py-0.5 rounded">9d left</span>
+          </button>
+        )}
 
         {isSuperAdmin && (
           <span className="hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-ai/40 bg-ai/10 text-ai text-[11px] font-semibold">

@@ -51,7 +51,9 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-72">
             <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">Entities</DropdownMenuLabel>
-            {entities.map((e) => (
+            {visibleEntities.length === 0 ? (
+              <div className="px-2 py-3 text-[12px] text-muted-foreground">No entities yet.</div>
+            ) : visibleEntities.map((e) => (
               <DropdownMenuItem key={e.code} onClick={() => setEntity(e)} className="gap-2">
                 <span>{e.flag}</span>
                 <div className="flex-1">
@@ -64,11 +66,13 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
-          <Calendar className="size-3.5 text-muted-foreground" />
-          <span className="font-medium">{currentPeriod} Close</span>
-          <span className="text-[10px] font-semibold text-warning bg-warning/10 px-1.5 py-0.5 rounded">9d left</span>
-        </button>
+        {isDemo && (
+          <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
+            <Calendar className="size-3.5 text-muted-foreground" />
+            <span className="font-medium">{currentPeriod} Close</span>
+            <span className="text-[10px] font-semibold text-warning bg-warning/10 px-1.5 py-0.5 rounded">9d left</span>
+          </button>
+        )}
 
         {isSuperAdmin && (
           <span className="hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-ai/40 bg-ai/10 text-ai text-[11px] font-semibold">

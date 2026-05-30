@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { Outlet, useNavigate } from "react-router-dom";
 import { Sidebar } from "./Sidebar";
 import { TopBar } from "./TopBar";
@@ -6,12 +6,24 @@ import { CommandPalette } from "./CommandPalette";
 import { CopilotDock } from "@/components/copilot/CopilotDock";
 import { useShortcut, useSequenceShortcut } from "@/lib/hooks/useShortcut";
 import { useTheme } from "@/lib/stores/theme";
+import { useAuth } from "@/app/AuthProvider";
+import { useReconciliations } from "@/lib/stores/reconciliations";
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const navigate = useNavigate();
   const toggleTheme = useTheme((s) => s.toggle);
+  const { profile, org } = useAuth();
+  const setOrgContext = useReconciliations((s) => s.setOrgContext);
+  const hydrate = useReconciliations((s) => s.hydrate);
+
+  // Keep the reconciliations store synced to the active organization.
+  useEffect(() => {
+    setOrgContext({ orgId: org?.id ?? null, isDemo: !!profile?.is_demo });
+    void hydrate();
+  }, [org?.id, profile?.is_demo, setOrgContext, hydrate]);
+
 
   useShortcut("mod+k", useCallback(() => setCmdOpen((v) => !v), []));
   useShortcut("t", useCallback(() => toggleTheme(), [toggleTheme]));

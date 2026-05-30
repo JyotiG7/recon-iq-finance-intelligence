@@ -69,13 +69,14 @@ function useReconFormHelpers(open: boolean) {
 }
 
 function ReconFormFields({
-  state, setState, userOrgs, ownerOptions, periods,
+  state, setState, userOrgs, ownerOptions, periods, isDemo,
 }: {
   state: FormState;
   setState: (patch: Partial<FormState>) => void;
   userOrgs: { id: string; name: string }[];
   ownerOptions: string[];
   periods: string[];
+  isDemo: boolean;
 }) {
   return (
     <div className="grid gap-4 py-2 max-h-[60vh] overflow-y-auto pr-1">
@@ -87,7 +88,7 @@ function ReconFormFields({
         <div className="grid gap-1.5">
           <Label>Entity / Organisation</Label>
           <Select value={state.entity} onValueChange={(v) => setState({ entity: v })}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectTrigger><SelectValue placeholder={userOrgs.length === 0 && !isDemo ? "No organisations" : "Select…"} /></SelectTrigger>
             <SelectContent>
               {userOrgs.length > 0 && (
                 <>
@@ -95,13 +96,17 @@ function ReconFormFields({
                   {userOrgs.map((o) => (
                     <SelectItem key={o.id} value={o.id}>🏢 {o.name}</SelectItem>
                   ))}
-                  <div className="my-1 border-t border-border" />
+                  {isDemo && <div className="my-1 border-t border-border" />}
                 </>
               )}
-              <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Demo entities</div>
-              {entities.map((e) => (
-                <SelectItem key={e.code} value={e.code}>{e.flag} {e.name}</SelectItem>
-              ))}
+              {isDemo && (
+                <>
+                  <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Demo entities</div>
+                  {entities.map((e) => (
+                    <SelectItem key={e.code} value={e.code}>{e.flag} {e.name}</SelectItem>
+                  ))}
+                </>
+              )}
             </SelectContent>
           </Select>
         </div>

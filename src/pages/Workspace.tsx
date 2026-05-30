@@ -16,7 +16,21 @@ import Exceptions from "@/pages/Exceptions";
 
 type TabKey = "upload" | "matching" | "exceptions";
 
+import { useDemoMode } from "@/lib/useDemoMode";
+import { EmptyState } from "@/components/shared/EmptyState";
+
 export default function Workspace() {
+  const isDemo = useDemoMode();
+  if (!isDemo) {
+    return (
+      <EmptyState
+        icon={<Upload className="size-6" />}
+        title="Your workspace is empty"
+        description="Upload your reconciliation source files to start matching and reviewing exceptions."
+        action={{ label: "Go to upload", to: "/app/upload" }}
+      />
+    );
+  }
   const [params, setParams] = useSearchParams();
   const tab = (params.get("tab") as TabKey) || "matching";
   const navigate = useNavigate();

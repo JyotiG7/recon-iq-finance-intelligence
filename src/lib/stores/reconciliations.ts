@@ -280,13 +280,6 @@ export const useReconciliations = create<ReconState>()(
       },
       update: (id, patch) => {
         const target = get().items.find((r) => r.id === id);
-        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
-        if (target?.dbId && !get().orgContext.isDemo) {
-          void syncUpdate(target.dbId, patch as Partial<StoredRecon>);
-        }
-      },
-      update: (id, patch) => {
-        const target = get().items.find((r) => r.id === id);
         const changes = diffPatch(target, patch);
         set({ items: get().items.map((r) => (r.id === id ? { ...r, ...patch } : r)) });
         const { orgId, isDemo } = get().orgContext;

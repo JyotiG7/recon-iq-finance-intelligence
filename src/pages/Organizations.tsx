@@ -250,6 +250,7 @@ export default function Organizations() {
         id: o.id, name: o.name, slug: o.slug, kyc_status: o.kyc_status,
         created_at: o.created_at, role: m.role, member_count: count ?? 0,
         kyc_tax_id: taxByOrg[o.id] ?? null,
+        kyc_submitted_at: submittedByOrg[o.id] ?? null,
       });
       // Hydrate metadata store with KYC tax id when local is empty
       const cur = useOrgMetadata.getState().byOrg[o.id];

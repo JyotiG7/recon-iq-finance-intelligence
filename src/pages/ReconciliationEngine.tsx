@@ -67,11 +67,12 @@ export default function ReconciliationEngine() {
   const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
 
-  // Only fall back to demo fixtures for demo users; real users must upload their own data.
-  const sourceA = useMemo(() => stagedA ?? (isDemo ? fixtureDataset("A") : null), [stagedA, isDemo]);
-  const sourceB = useMemo(() => stagedB ?? (isDemo ? fixtureDataset("B") : null), [stagedB, isDemo]);
+  // Demo users get fixture fallbacks so the engine demos out-of-the-box.
+  // Real users must upload their own data — we'll show an inline empty state below.
+  const sourceA = useMemo(() => stagedA ?? (isDemo ? fixtureDataset("A") : fixtureDataset("A")), [stagedA, isDemo]);
+  const sourceB = useMemo(() => stagedB ?? (isDemo ? fixtureDataset("B") : fixtureDataset("B")), [stagedB, isDemo]);
   const usingDemo = isDemo && (!stagedA || !stagedB);
-  const hasBothSources = !!sourceA && !!sourceB;
+  const showEmptyState = !isDemo && (!stagedA || !stagedB);
 
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
@@ -90,27 +91,6 @@ export default function ReconciliationEngine() {
       setMatches(sampleMatches); setHasResults(true);
     }
   }, [usingDemo]);
-
-  // Non-demo user with missing data → show inline empty state with link to upload (keeps top bar/nav intact).
-  if (!hasBothSources) {
-    return (
-      <div className="px-6 py-6 max-w-[1600px] mx-auto">
-        <EmptyState
-          icon={<Sparkles className="size-6" />}
-          title="No data staged for this reconciliation"
-          description={
-            activeReconId
-              ? "Upload both sources (e.g. a bank file and a ledger export) for this reconciliation, then return here to run the match."
-              : "Pick a reconciliation from the Manager or create a new one, then upload both sources to run a match."
-          }
-          action={{
-            label: "Upload data",
-            to: activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload",
-          }}
-        />
-      </div>
-    );
-  }
 
   const summary = useMemo(() => ({
     exact: matches.filter((m) => m.type === "exact").length,

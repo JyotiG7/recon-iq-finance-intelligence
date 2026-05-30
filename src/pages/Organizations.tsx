@@ -123,13 +123,18 @@ export default function Organizations() {
       if (data?.error) throw new Error(data.error);
       const created = data?.organization;
       if (created?.id) {
-        setOrgExtras(created.id, {
+        const extras: OrgExtras = {
           parentEntity: newParent !== "none" ? newParent : undefined,
           reconOwner: newReconOwner.trim() || undefined,
           taxId: newTaxId.trim() || undefined,
           defaultCurrency: newCurrency,
           approvalHierarchy: newApproval,
-        });
+        };
+        setOrgExtras(created.id, extras);
+        // Persist to DB so other members/sessions see it too
+        await (supabase as any)
+          .from("org_metadata")
+          .upsert(toDbRow(created.id, extras), { onConflict: "organization_id" });
       }
       toast.success("Organization created", { description: created?.name });
       setNewName(""); setNewParent("none"); setNewReconOwner(""); setNewTaxId("");

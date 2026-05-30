@@ -19,7 +19,22 @@ import { CfoBoardPanel } from "@/components/dashboard/CfoBoardPanel";
 import { AiPulse } from "@/components/ai/AiPulse";
 import { ExportBoardPackDialog } from "@/components/export/ExportBoardPackDialog";
 
+import { useDemoMode } from "@/lib/useDemoMode";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { LayoutDashboard } from "lucide-react";
+
 export default function Dashboard() {
+  const isDemo = useDemoMode();
+  if (!isDemo) {
+    return (
+      <EmptyState
+        icon={<LayoutDashboard className="size-6" />}
+        title="Your dashboard is empty"
+        description="Upload bank or ledger files to start your first reconciliation. Once you run a match, KPIs, trends and alerts will appear here."
+        action={{ label: "Upload data", to: "/app/upload" }}
+      />
+    );
+  }
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
   const density = useDensity((s) => s.density);

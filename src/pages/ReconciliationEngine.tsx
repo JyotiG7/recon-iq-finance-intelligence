@@ -56,16 +56,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 
 export default function ReconciliationEngine() {
   const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<Sparkles className="size-6" />}
-        title="The matching engine has nothing to match"
-        description="Upload at least two datasets (e.g. a bank file and a ledger export) to run a reconciliation."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
-    );
-  }
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const role = useRole((s) => s.role);
@@ -77,9 +67,11 @@ export default function ReconciliationEngine() {
   const reconItem = useReconciliations((s) => s.items.find((r) => r.id === activeReconId)) ?? null;
   const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(activeReconId);
 
-  const sourceA = useMemo(() => stagedA ?? fixtureDataset("A"), [stagedA]);
-  const sourceB = useMemo(() => stagedB ?? fixtureDataset("B"), [stagedB]);
-  const usingDemo = !stagedA || !stagedB;
+  // Only fall back to demo fixtures for demo users; real users must upload their own data.
+  const sourceA = useMemo(() => stagedA ?? (isDemo ? fixtureDataset("A") : null), [stagedA, isDemo]);
+  const sourceB = useMemo(() => stagedB ?? (isDemo ? fixtureDataset("B") : null), [stagedB, isDemo]);
+  const usingDemo = isDemo && (!stagedA || !stagedB);
+  const hasBothSources = !!sourceA && !!sourceB;
 
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
@@ -98,6 +90,27 @@ export default function ReconciliationEngine() {
       setMatches(sampleMatches); setHasResults(true);
     }
   }, [usingDemo]);
+
+  // Non-demo user with missing data → show inline empty state with link to upload (keeps top bar/nav intact).
+  if (!hasBothSources) {
+    return (
+      <div className="px-6 py-6 max-w-[1600px] mx-auto">
+        <EmptyState
+          icon={<Sparkles className="size-6" />}
+          title="No data staged for this reconciliation"
+          description={
+            activeReconId
+              ? "Upload both sources (e.g. a bank file and a ledger export) for this reconciliation, then return here to run the match."
+              : "Pick a reconciliation from the Manager or create a new one, then upload both sources to run a match."
+          }
+          action={{
+            label: "Upload data",
+            to: activeReconId ? `/workspace?tab=upload&reconId=${encodeURIComponent(activeReconId)}` : "/upload",
+          }}
+        />
+      </div>
+    );
+  }
 
   const summary = useMemo(() => ({
     exact: matches.filter((m) => m.type === "exact").length,

@@ -14,6 +14,7 @@ import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
+import { resolveCurrency } from "@/lib/recon/currency";
 import { cn } from "@/lib/utils";
 import { NewReconciliationDialog, RenameReconciliationDialog, EditReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

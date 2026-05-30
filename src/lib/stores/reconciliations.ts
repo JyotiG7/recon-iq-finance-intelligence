@@ -39,6 +39,7 @@ type StoredRecon = ReconciliationSummary & {
 interface OrgContext {
   orgId: string | null;
   isDemo: boolean;
+  isSuperAdmin: boolean;
 }
 
 interface ReconState {
@@ -245,28 +246,28 @@ export const useReconciliations = create<ReconState>()(
       items: seed as StoredRecon[],
       selectedId: null,
       detailFullWidth: false,
-      orgContext: { orgId: null, isDemo: true },
+      orgContext: { orgId: null, isDemo: true, isSuperAdmin: false },
       hydrated: false,
       select: (id) => set({ selectedId: id }),
       setDetailFullWidth: (v) => set({ detailFullWidth: v }),
       setOrgContext: (ctx) => {
         const prev = get().orgContext;
-        if (prev.orgId === ctx.orgId && prev.isDemo === ctx.isDemo) return;
+        if (prev.orgId === ctx.orgId && prev.isDemo === ctx.isDemo && prev.isSuperAdmin === ctx.isSuperAdmin) return;
         set({ orgContext: ctx, hydrated: false });
       },
       hydrate: async () => {
-        const { orgId, isDemo } = get().orgContext;
+        const { orgId, isDemo, isSuperAdmin } = get().orgContext;
         if (!orgId) {
           // No org → show demo seed for demo users, empty list otherwise.
           set({ items: isDemo ? (seed as StoredRecon[]) : [], hydrated: true });
           return;
         }
         try {
-          const { data, error } = await supabase
+          const query = supabase
             .from("reconciliations" as never)
             .select("*")
-            .eq("organization_id", orgId)
             .order("created_at", { ascending: false });
+          const { data, error } = isSuperAdmin ? await query : await query.eq("organization_id", orgId);
           if (error) throw error;
           const rows = (data as unknown as DbRow[] | null) ?? [];
           const dbItems = rows.map(fromDb);

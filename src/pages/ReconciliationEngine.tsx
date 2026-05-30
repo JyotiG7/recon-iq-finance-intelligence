@@ -51,7 +51,21 @@ function fixtureDataset(side: "A" | "B"): Dataset {
   };
 }
 
+import { useDemoMode } from "@/lib/useDemoMode";
+import { EmptyState } from "@/components/shared/EmptyState";
+
 export default function ReconciliationEngine() {
+  const isDemo = useDemoMode();
+  if (!isDemo) {
+    return (
+      <EmptyState
+        icon={<Sparkles className="size-6" />}
+        title="The matching engine has nothing to match"
+        description="Upload at least two datasets (e.g. a bank file and a ledger export) to run a reconciliation."
+        action={{ label: "Upload data", to: "/app/upload" }}
+      />
+    );
+  }
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const role = useRole((s) => s.role);

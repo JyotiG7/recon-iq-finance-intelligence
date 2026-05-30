@@ -34,6 +34,7 @@ import { ApprovalChip } from "@/components/recon/ApprovalChip";
 import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
 import { useApprovals } from "@/lib/stores/approvals";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { ReconBreakdownChart } from "@/components/recon/ReconBreakdownChart";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,

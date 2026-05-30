@@ -188,7 +188,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
     name: "",
     entity: defaultEntity(),
     type: "AR",
-    period: currentPeriod,
+    period: currentMonthPeriod(),
     owner: defaultOwner(),
     currency: defaultCurrency(),
     slaHours: 36,
@@ -209,7 +209,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
         name: "",
         entity: defaultEntity(),
         type: "AR",
-        period: currentPeriod,
+        period: currentMonthPeriod(),
         owner: defaultOwner(),
         currency: defaultCurrency(),
         slaHours: 36,
@@ -283,7 +283,7 @@ export function EditReconciliationDialog({ open, onOpenChange, recon }: EditProp
   const { userOrgs, ownerOptions, periods, orgExtras, isDemo } = useReconFormHelpers(open);
 
   const [state, setStateRaw] = useState<FormState>({
-    name: "", entity: entities[0].code, type: "AR", period: currentPeriod,
+    name: "", entity: entities[0].code, type: "AR", period: currentMonthPeriod(),
     owner: entities[0].owner, currency: entities[0].currency, slaHours: 36, approval: "two_level",
   });
   const setState = (patch: Partial<FormState>) => setStateRaw((s) => ({ ...s, ...patch }));

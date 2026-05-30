@@ -9,7 +9,7 @@ import { entities } from "@/lib/mock/data";
 
 // Derive the current accounting close period from today's date.
 // Period = current month; close deadline = last day of the month.
-function useClosePeriod() {
+function getClosePeriod() {
   const now = new Date();
   const label = now.toLocaleString("en-US", { month: "short", year: "numeric" });
   const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
@@ -78,7 +78,7 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
         </DropdownMenu>
 
         {isDemo && (() => {
-          const { label, daysLeft } = useClosePeriod();
+          const { label, daysLeft } = getClosePeriod();
           return (
             <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
               <Calendar className="size-3.5 text-muted-foreground" />

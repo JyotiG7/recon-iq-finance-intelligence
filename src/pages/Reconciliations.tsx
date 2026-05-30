@@ -23,8 +23,6 @@ import { NewReconciliationDialog, RenameReconciliationDialog } from "@/component
 import type { ReconciliationSummary } from "@/lib/types";
 
 import { useDemoMode } from "@/lib/useDemoMode";
-import { EmptyState } from "@/components/shared/EmptyState";
-import { GitCompare } from "lucide-react";
 
 export default function Reconciliations() {
   const isDemo = useDemoMode();

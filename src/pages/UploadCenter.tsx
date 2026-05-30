@@ -15,6 +15,7 @@ import { validateAndBuildDataset } from "@/lib/recon/validate";
 import { useUploadStore, useActiveUploadSlot } from "@/lib/stores/upload";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { entities, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
+import { periodLOV } from "@/lib/stores/orgMetadata";
 import { useDemoMode } from "@/lib/useDemoMode";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
@@ -39,6 +40,7 @@ export default function UploadCenter() {
   const reconItems = useReconciliations((s) => s.items);
   const selectedId = useReconciliations((s) => s.selectedId);
   const select = useReconciliations((s) => s.select);
+  const updateRecon = useReconciliations((s) => s.update);
   const urlReconId = params.get("reconId");
   const activeReconId = urlReconId || selectedId || null;
   const activeRecon = useMemo(
@@ -188,6 +190,12 @@ export default function UploadCenter() {
         items={reconItems}
         onPick={pickRecon}
         onCreate={() => setCreateReconOpen(true)}
+        onPeriodChange={(period) => {
+          if (activeRecon) {
+            updateRecon(activeRecon.id, { period });
+            toast.success(`Period set to ${period}`);
+          }
+        }}
       />
 
       {!scoped ? (
@@ -396,13 +404,20 @@ function ReconScopeBar({
   items,
   onPick,
   onCreate,
+  onPeriodChange,
 }: {
   recon: ReturnType<typeof useReconciliations.getState>["items"][number] | null;
   items: ReturnType<typeof useReconciliations.getState>["items"];
   onPick: (id: string) => void;
   onCreate: () => void;
+  onPeriodChange: (period: string) => void;
 }) {
   const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+  const periods = useMemo(() => {
+    const list = periodLOV();
+    if (recon?.period && !list.includes(recon.period)) list.unshift(recon.period);
+    return list;
+  }, [recon?.period]);
   if (!recon) return null;
   return (
     <div className="mb-4 rounded-xl border border-ai/30 bg-ai/5 p-3 flex flex-wrap items-center gap-3">
@@ -415,24 +430,40 @@ function ReconScopeBar({
           {recon.name} <span className="font-mono text-[11.5px] text-muted-foreground ml-1">{recon.id}</span>
         </div>
         <div className="text-[11.5px] text-muted-foreground">
-          {recon.type} · {entityName(recon.entity)} · {recon.period} · {recon.currency}
+          {recon.type} · {entityName(recon.entity)} · {recon.currency}
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <Select value={recon.id} onValueChange={onPick}>
-          <SelectTrigger className="h-8 w-[220px] text-[12.5px]">
-            <Pencil className="size-3 mr-1.5 text-muted-foreground" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((r) => (
-              <SelectItem key={r.id} value={r.id} className="text-[12.5px]">
-                {r.name} <span className="text-muted-foreground ml-1">· {r.id}</span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={onCreate}>
+        <div className="flex flex-col gap-0.5">
+          <label className="text-[9.5px] uppercase tracking-wider text-muted-foreground font-medium px-0.5">Period</label>
+          <Select value={recon.period} onValueChange={onPeriodChange}>
+            <SelectTrigger className="h-8 w-[140px] text-[12.5px]">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {periods.map((p) => (
+                <SelectItem key={p} value={p} className="text-[12.5px]">{p}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-col gap-0.5">
+          <label className="text-[9.5px] uppercase tracking-wider text-muted-foreground font-medium px-0.5">Reconciliation</label>
+          <Select value={recon.id} onValueChange={onPick}>
+            <SelectTrigger className="h-8 w-[220px] text-[12.5px]">
+              <Pencil className="size-3 mr-1.5 text-muted-foreground" />
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {items.map((r) => (
+                <SelectItem key={r.id} value={r.id} className="text-[12.5px]">
+                  {r.name} <span className="text-muted-foreground ml-1">· {r.id}</span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <Button size="sm" variant="outline" className="gap-1.5 h-8 mt-[18px]" onClick={onCreate}>
           <Plus className="size-3.5" /> New
         </Button>
       </div>

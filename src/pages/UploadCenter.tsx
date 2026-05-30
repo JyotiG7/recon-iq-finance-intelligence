@@ -15,7 +15,8 @@ import { validateAndBuildDataset } from "@/lib/recon/validate";
 import { useUploadStore, useActiveUploadSlot } from "@/lib/stores/upload";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { entities, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
-import { periodLOV } from "@/lib/stores/orgMetadata";
+import { periodLOV, useOrgMetadata } from "@/lib/stores/orgMetadata";
+import { useAuth } from "@/app/AuthProvider";
 import { useDemoMode } from "@/lib/useDemoMode";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
@@ -413,11 +414,23 @@ function ReconScopeBar({
   onPeriodChange: (period: string) => void;
 }) {
   const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
+  const { org } = useAuth();
+  const orgExtras = useOrgMetadata((s) => s.get(org?.id));
+  const slot = useActiveUploadSlot(recon?.id);
   const periods = useMemo(() => {
     const list = periodLOV();
     if (recon?.period && !list.includes(recon.period)) list.unshift(recon.period);
     return list;
   }, [recon?.period]);
+  // Currency priority: detected from staged data sheet → org default → recon default.
+  const detectedCurrency = useMemo(() => {
+    const rows = [...(slot.sourceA?.rows ?? []), ...(slot.sourceB?.rows ?? [])];
+    for (const r of rows) {
+      if (r.currency) return r.currency;
+    }
+    return null;
+  }, [slot.sourceA, slot.sourceB]);
+  const displayCurrency = detectedCurrency || orgExtras.defaultCurrency || recon?.currency || "—";
   if (!recon) return null;
   return (
     <div className="mb-4 rounded-xl border border-ai/30 bg-ai/5 p-3 flex flex-wrap items-center gap-3">
@@ -430,7 +443,7 @@ function ReconScopeBar({
           {recon.name} <span className="font-mono text-[11.5px] text-muted-foreground ml-1">{recon.id}</span>
         </div>
         <div className="text-[11.5px] text-muted-foreground">
-          {recon.type} · {entityName(recon.entity)} · {recon.currency}
+          {recon.type} · {entityName(recon.entity)} · {displayCurrency}
         </div>
       </div>
       <div className="flex items-center gap-2">

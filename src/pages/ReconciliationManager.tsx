@@ -46,6 +46,9 @@ export default function ReconciliationManager() {
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
   const [editTarget, setEditTarget] = useState<ReconciliationSummary | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ReconciliationSummary | null>(null);
+  const [rolloverTarget, setRolloverTarget] = useState<ReconciliationSummary | null>(null);
+  const [rollingOver, setRollingOver] = useState(false);
+  const closeAndRollover = useReconciliations((s) => s.closeAndRollover);
 
   // Resolve org UUIDs → org names so entity codes that are actually org ids show readable labels.
   const [userOrgs, setUserOrgs] = useState<{ id: string; name: string }[]>([]);

@@ -645,6 +645,10 @@ export default function Organizations() {
                     </SelectContent>
                   </Select>
                 </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px]">Close period end</Label>
+                  <Input type="date" className="h-8" value={draft.closePeriodEnd ?? ""} onChange={(e) => setDraft({ ...draft, closePeriodEnd: e.target.value || undefined })} />
+                </div>
                 <div className="space-y-1 col-span-2">
                   <Label className="text-[11px]">Approval hierarchy</Label>
                   <Select value={draft.approvalHierarchy ?? ""} onValueChange={(v) => setDraft({ ...draft, approvalHierarchy: v as OrgExtras["approvalHierarchy"] })}>
@@ -661,6 +665,7 @@ export default function Organizations() {
                 <div className="pl-4">├── <span className="text-foreground">Recon owner:</span> {orgExtras?.reconOwner ?? "—"}</div>
                 <div className="pl-4">├── <span className="text-foreground">Tax ID:</span> {orgExtras?.taxId ?? "—"}</div>
                 <div className="pl-4">├── <span className="text-foreground">Default currency:</span> {orgExtras?.defaultCurrency ?? "—"}</div>
+                <div className="pl-4">├── <span className="text-foreground">Close period end:</span> {orgExtras?.closePeriodEnd ? new Date(orgExtras.closePeriodEnd).toLocaleDateString() : "—"}</div>
                 <div className="pl-4">└── <span className="text-foreground">Approval hierarchy:</span> {orgExtras?.approvalHierarchy ? (APPROVAL_HIERARCHY_LOV.find((a) => a.value === orgExtras.approvalHierarchy)?.label ?? orgExtras.approvalHierarchy) : "—"}</div>
               </>
             )}

@@ -162,7 +162,9 @@ export default function Reconciliations() {
               ))}
               {filtered.length === 0 && (
                 <tr><td colSpan={13} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                  No reconciliations match your filters.
+                  {visibleRecs.length === 0
+                    ? "No reconciliations yet. Click \u201CNew reconciliation\u201D to create your first."
+                    : "No reconciliations match your filters."}
                 </td></tr>
               )}
             </tbody>

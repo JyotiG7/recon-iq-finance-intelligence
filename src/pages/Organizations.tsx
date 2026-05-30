@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch, ChevronRight, ChevronDown } from "lucide-react";
+import { Building2, Plus, Check, Loader2, Users, ShieldCheck, Pencil, Save, HelpCircle, GitBranch, ChevronRight, ChevronDown, AlertCircle, RotateCcw } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth, type AppRole, type KycStatus } from "@/app/AuthProvider";

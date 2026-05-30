@@ -496,7 +496,7 @@ export default function Organizations() {
               )}
               {editingDetails && (
                 <>
-                  <Button size="sm" className="h-7 gap-1.5" onClick={saveDetails} disabled={savingDetails}>
+                  <Button size="sm" className="h-7 gap-1.5" onClick={saveDetails} disabled={savingDetails || !!closePeriodError}>
                     {savingDetails ? <Loader2 className="size-3 animate-spin" /> : <Save className="size-3" />}Save
                   </Button>
                   <Button size="sm" variant="ghost" className="h-7" onClick={() => setEditingDetails(false)} disabled={savingDetails}>Cancel</Button>
@@ -665,8 +665,20 @@ export default function Organizations() {
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px]">Close period end</Label>
-                  <Input type="date" className="h-8" value={draft.closePeriodEnd ?? ""} onChange={(e) => setDraft({ ...draft, closePeriodEnd: e.target.value || undefined })} />
+                  <Label className="text-[11px]">Close period end <span className="text-danger">*</span></Label>
+                  <Input
+                    type="date"
+                    className={cn("h-8", closePeriodError && "border-danger focus-visible:ring-danger")}
+                    value={draft.closePeriodEnd ?? ""}
+                    min={(() => { const d = new Date(); d.setFullYear(d.getFullYear() - 1); return d.toISOString().slice(0, 10); })()}
+                    max={(() => { const d = new Date(); d.setFullYear(d.getFullYear() + 2); return d.toISOString().slice(0, 10); })()}
+                    onChange={(e) => setDraft({ ...draft, closePeriodEnd: e.target.value || undefined })}
+                    aria-invalid={!!closePeriodError}
+                    aria-describedby="close-period-end-error"
+                  />
+                  {closePeriodError && (
+                    <p id="close-period-end-error" className="text-[11px] text-danger">{closePeriodError}</p>
+                  )}
                 </div>
                 <div className="space-y-1 col-span-2">
                   <Label className="text-[11px]">Approval hierarchy</Label>

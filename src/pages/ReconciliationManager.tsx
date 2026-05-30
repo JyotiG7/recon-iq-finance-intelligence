@@ -226,7 +226,7 @@ export default function ReconciliationManager() {
               </div>
 
               <div className="flex flex-wrap gap-2 pt-1">
-                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate("/engine")}>
+                <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate(`/engine?reconId=${encodeURIComponent(selected.id)}`)}>
                   <Play className="size-3.5" /> Open in engine
                 </Button>
                 <Button

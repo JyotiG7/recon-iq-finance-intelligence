@@ -10,6 +10,7 @@ import { entities, currentPeriod, reconciliations as seedRecons } from "@/lib/mo
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useOrgMetadata, CURRENCY_LOV, APPROVAL_HIERARCHY_LOV, periodLOV } from "@/lib/stores/orgMetadata";
 import { useAuth } from "@/app/AuthProvider";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { supabase } from "@/integrations/supabase/client";
 import type { EntityCode, ReconType, ReconciliationSummary } from "@/lib/types";
 

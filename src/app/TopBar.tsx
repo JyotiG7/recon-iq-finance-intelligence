@@ -5,7 +5,18 @@ import { Button } from "@/components/ui/button";
 import { useTheme } from "@/lib/stores/theme";
 import { useRole, roleMeta, allRoles } from "@/lib/stores/role";
 import { useAuth } from "./AuthProvider";
-import { entities, currentPeriod } from "@/lib/mock/data";
+import { entities } from "@/lib/mock/data";
+
+// Derive the current accounting close period from today's date.
+// Period = current month; close deadline = last day of the month.
+function useClosePeriod() {
+  const now = new Date();
+  const label = now.toLocaleString("en-US", { month: "short", year: "numeric" });
+  const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const msLeft = endOfMonth.setHours(23, 59, 59, 999) - now.getTime();
+  const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
+  return { label, daysLeft };
+}
 import { useDemoMode } from "@/lib/useDemoMode";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -66,13 +77,19 @@ export function TopBar({ onToggleSidebar, onOpenCmdK }: { onToggleSidebar: () =>
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {isDemo && (
-          <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
-            <Calendar className="size-3.5 text-muted-foreground" />
-            <span className="font-medium">{currentPeriod} Close</span>
-            <span className="text-[10px] font-semibold text-warning bg-warning/10 px-1.5 py-0.5 rounded">9d left</span>
-          </button>
-        )}
+        {isDemo && (() => {
+          const { label, daysLeft } = useClosePeriod();
+          return (
+            <button className="h-9 px-3 rounded-md border border-border bg-surface-1 hover:bg-surface-2 flex items-center gap-2 text-sm transition-colors">
+              <Calendar className="size-3.5 text-muted-foreground" />
+              <span className="font-medium">{label} Close</span>
+              <span className={cn(
+                "text-[10px] font-semibold px-1.5 py-0.5 rounded",
+                daysLeft <= 3 ? "text-danger bg-danger/10" : "text-warning bg-warning/10",
+              )}>{daysLeft}d left</span>
+            </button>
+          );
+        })()}
 
         {isSuperAdmin && (
           <span className="hidden md:inline-flex items-center gap-1.5 h-7 px-2 rounded-md border border-ai/40 bg-ai/10 text-ai text-[11px] font-semibold">

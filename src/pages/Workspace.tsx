@@ -7,9 +7,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { cn } from "@/lib/utils";
-import { sampleMatches, sampleTransactionsA, sampleTransactionsB } from "@/lib/mock/data";
 import { useExceptions } from "@/lib/stores/exceptions";
 import { useReconciliations } from "@/lib/stores/reconciliations";
+import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { useMatchingFilters, type ConfidenceFilter } from "@/lib/stores/matchingFilters";
 import UploadCenter from "@/pages/UploadCenter";
 import ReconciliationEngine from "@/pages/ReconciliationEngine";
@@ -29,21 +29,21 @@ export default function Workspace() {
 
   const exceptions = useExceptions((s) => s.items);
   const selectedReconId = useReconciliations((s) => s.selectedId);
+  const { sourceA: stagedA, sourceB: stagedB } = useActiveUploadSlot(selectedReconId);
 
   const kpis = useMemo(() => {
-    const total = sampleTransactionsA.length + sampleTransactionsB.length;
-    const auto = sampleMatches.filter((m) => m.confidence >= 85).length;
-    const review = sampleMatches.filter((m) => m.confidence >= 60 && m.confidence < 85).length;
-    const matchedTx = sampleMatches.reduce((s, m) => s + m.aSide.length + m.bSide.length, 0);
-    const autoPct = matchedTx > 0 ? Math.round((auto / sampleMatches.length) * 100) : 0;
-    // Scope open exceptions to the currently active reconciliation so a fresh
-    // recon with no uploads shows 0 instead of the global demo count.
+    // Scope KPIs to the active reconciliation's staged data. If nothing is
+    // staged yet, show zeros instead of global demo totals.
+    const total = (stagedA?.rows.length ?? 0) + (stagedB?.rows.length ?? 0);
     const scoped = selectedReconId
       ? exceptions.filter((e) => e.reconId === selectedReconId)
-      : exceptions;
+      : [];
     const open = scoped.filter((e) => e.status !== "resolved").length;
-    return { total, autoPct, review, open };
-  }, [exceptions, selectedReconId]);
+    // Auto-match % and pending review are derived from matches, which only
+    // exist after a run — keep them at 0 until the engine populates results.
+    return { total, autoPct: 0, review: 0, open };
+  }, [exceptions, selectedReconId, stagedA, stagedB]);
+
 
   return (
     <div className="px-4 sm:px-6 py-4 max-w-[1600px] mx-auto">

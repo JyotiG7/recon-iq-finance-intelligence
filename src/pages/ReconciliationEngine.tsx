@@ -527,6 +527,83 @@ export default function ReconciliationEngine() {
             <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               disabled={rollingOver || !reconItem}
+        <AlertDialogContent className="max-w-lg">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close & roll over this period?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                {reconItem ? (
+                  <p>
+                    Mark <span className="font-semibold text-foreground">{reconItem.id} · {reconItem.name}</span>{" "}
+                    ({reconItem.period}) as <span className="font-semibold text-foreground">complete</span> and open
+                    a new reconciliation for the next period.
+                  </p>
+                ) : (
+                  <p>This action cannot be undone.</p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {reconItem && rolloverBreakdown && (
+            <div className="space-y-3 text-[12.5px]">
+              <div className="rounded-lg border border-border bg-surface-2/40 p-3">
+                <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Period summary</div>
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="text-muted-foreground text-[11px]">Matched</div>
+                    <div className="font-mono tabular text-foreground">
+                      {rolloverBreakdown.matched.toLocaleString()}
+                      <span className="text-muted-foreground">/{rolloverBreakdown.total.toLocaleString()}</span>
+                      <span className="ml-1 text-[11px] text-muted-foreground">({rolloverBreakdown.matchedPct}%)</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground text-[11px]">Unmatched</div>
+                    <div className="font-mono tabular text-foreground">{rolloverBreakdown.unmatched.toLocaleString()}</div>
+                  </div>
+                  <div>
+                    <div className="text-muted-foreground text-[11px]">Carrying over</div>
+                    <div className="font-mono tabular text-warning font-semibold">
+                      {rolloverBreakdown.exceptionsCount.toLocaleString()} exc.
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-2 h-1.5 rounded-full bg-surface-3 overflow-hidden">
+                  <div className="h-full bg-success" style={{ width: `${rolloverBreakdown.matchedPct}%` }} />
+                </div>
+              </div>
+
+              {rolloverBreakdown.topCategories.length > 0 ? (
+                <div className="rounded-lg border border-border p-3">
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                    Top exception categories
+                  </div>
+                  <ul className="space-y-1.5">
+                    {rolloverBreakdown.topCategories.map((c) => (
+                      <li key={c.cause} className="flex items-center justify-between gap-3">
+                        <span className="text-foreground capitalize">{c.cause.replace(/_/g, " ")}</span>
+                        <span className="font-mono tabular text-muted-foreground">
+                          {c.count} · {fmtCurrency(c.impact, reconItem.currency, true)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : rolloverBreakdown.exceptionsCount > 0 ? (
+                <div className="text-[12px] text-muted-foreground">
+                  {rolloverBreakdown.exceptionsCount} open exception(s) will roll over — category breakdown unavailable.
+                </div>
+              ) : (
+                <div className="text-[12px] text-success">No open exceptions — clean rollover.</div>
+              )}
+            </div>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={rollingOver || !reconItem}
               onClick={async (e) => {
                 e.preventDefault();
                 if (!reconItem) return;
@@ -547,6 +624,7 @@ export default function ReconciliationEngine() {
                   setRollingOver(false);
                 }
               }}
+            >
             >
               {rollingOver ? "Closing…" : "Close & roll over"}
             </AlertDialogAction>

@@ -414,7 +414,8 @@ function ReconScopeBar({
   onPeriodChange: (period: string) => void;
 }) {
   const entityName = (code: string) => entities.find((e) => e.code === code)?.name ?? code;
-  const orgExtras = useOrgMetadata((s) => s.get(useAuth().org?.id));
+  const { org } = useAuth();
+  const orgExtras = useOrgMetadata((s) => s.get(org?.id));
   const slot = useActiveUploadSlot(recon?.id);
   const periods = useMemo(() => {
     const list = periodLOV();

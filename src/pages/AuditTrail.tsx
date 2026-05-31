@@ -239,6 +239,23 @@ export default function AuditTrail() {
                         <pre className="text-[11px] font-mono p-2.5 rounded bg-surface-2 border border-border overflow-x-auto">{JSON.stringify(e.before ?? {}, null, 2)}</pre>
                         <pre className="text-[11px] font-mono p-2.5 rounded bg-success/5 border border-success/30 overflow-x-auto">{JSON.stringify(e.after ?? {}, null, 2)}</pre>
                       </div>
+                    ) : e.details && Object.keys(e.details).length > 0 ? (
+                      <div className="rounded-lg border border-border bg-surface-2/40 overflow-hidden">
+                        <table className="w-full text-[12px]">
+                          <tbody className="divide-y divide-border">
+                            {Object.entries(e.details).map(([k, v]) => (
+                              <tr key={k}>
+                                <td className="px-3 py-2 font-mono text-muted-foreground w-1/3 align-top">{k}</td>
+                                <td className="px-3 py-2 font-mono break-all">
+                                  {typeof v === "object" && v !== null
+                                    ? <pre className="text-[11px] whitespace-pre-wrap">{JSON.stringify(v, null, 2)}</pre>
+                                    : String(v)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     ) : (
                       <div className="text-[12px] text-muted-foreground">No detail captured.</div>
                     )}

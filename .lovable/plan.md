@@ -1,40 +1,16 @@
 ## Goal
-Get clean full-page screenshots for the four routes that came back thin (~12 KB) and then build the final `/mnt/documents/ReconIQ-Walkthrough.pdf`.
+Open `/mnt/documents/ReconIQ-Walkthrough.pdf` and verify, page by page, that every promised route is captured with full content (no 404s, no blank canvases, no skeletons, no clipping).
 
-## Thin routes to re-shoot
-- `/reconciliation-engine` (+ open Playback Theater for a drill-down shot)
-- `/rule-engine`
-- `/whats-changed`
-- `/audit-trail`
-
-## Re-shoot approach
-Update `/tmp/capture.mjs` so each problem route:
-1. `page.goto(url, { waitUntil: "networkidle" })`
-2. Wait for the page's `h1` (PageHeader title) to be visible.
-3. Wait for any skeleton/loading element to detach (`[data-loading]`, `.animate-pulse`) with a fallback `waitForTimeout(2500)`.
-4. Trigger a small interaction to force lazy content to mount:
-   - Reconciliation Engine: click the first row in the matches table, then capture; then click "Playback" to open the theater and capture a second shot.
-   - Rule Engine: click the first rule card to expand its detail panel.
-   - What's Changed: click the first delta entry to expand the diff.
-   - Audit Trail: click the first audit row to open the side panel.
-5. `page.waitForLoadState("networkidle")` again, scroll to bottom and back to top to trigger any virtualized renders, then `screenshot({ fullPage: true })`.
-6. Validate: reject any output `< 60 KB` and retry once with a longer 4s settle.
-
-Other already-good captures from the previous run are kept as-is.
-
-## PDF assembly (after screenshots are clean)
-Python + ReportLab, Letter landscape, FICXIT brand (teal `hsl(172 66% 40%)`, violet accent, Space Grotesk / Inter, light theme).
-- Cover page: ReconIQ wordmark block, "Product Walkthrough", date, "Internal" tag.
-- Module dividers: Overview · Reconciliation · Exceptions & Rules · Intelligence · Audit & Team.
-- Each feature page: H1 + 1–2 sentence description pulled verbatim from the page's `PageHeader` props, one large screenshot (or two stacked when a drill-down exists), route in caption, page-number footer.
-
-## QA
-`pdftoppm -jpeg -r 120` every page, read each image, fix any clipping / blank / mis-ordered pages, re-render until clean. QA images stay in `/tmp/`.
-
-## Cleanup
-After the PDF ships, revert the temporary demo bypass:
-- Migration to unset `is_demo` / `kyc_status` overrides on the walkthrough org/profile (or delete the demo user row).
-- Restore previous `auto_confirm_email` auth setting.
+## Method
+1. `pdftoppm -jpeg -r 110 /mnt/documents/ReconIQ-Walkthrough.pdf /tmp/qa/p` → 25 page images.
+2. Read each page image with `code--view` and grade it against the expected route.
+3. Record results in a checklist table with columns: `Page · Route · Expected feature · Status (✅ / ⚠️ / ❌) · Notes`.
+4. Flag any page that shows: 404, empty hero, missing chrome, skeleton still visible, clipping, wrong route, or hard-coded UUIDs / demo-only data leaking through (per the user's earlier bug list in the attached screenshot — Audit Trail empty, Rule Engine showing demo entities, Close Overview showing UUID entity names, etc.).
+5. Summarize: total ✅ / ⚠️ / ❌, and for every ⚠️/❌ propose the fix (re-shoot with different interaction, seed data, or app-side bug to file).
 
 ## Deliverable
-Single `<presentation-artifact>` pointing at `/mnt/documents/ReconIQ-Walkthrough.pdf`.
+A single checklist message in chat — no file changes. If issues are found, I'll list concrete remediation options for you to pick from before any re-shoot or code fix.
+
+## Out of scope
+- Re-shooting screenshots or rebuilding the PDF (only after you approve based on the checklist).
+- Fixing the app bugs from the WhatsApp screenshot — those stay tracked separately.

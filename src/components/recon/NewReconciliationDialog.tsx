@@ -181,7 +181,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
   const select = useReconciliations((s) => s.select);
   const { userOrgs, ownerOptions, periods, orgExtras, activeOrg, isDemo } = useReconFormHelpers(open);
 
-  const defaultEntity = () => (isDemo ? entities[0].code : activeOrg?.id ?? userOrgs[0]?.id ?? "");
+  const defaultEntity = () => (isDemo ? entities[0].code : activeOrg?.name ?? userOrgs[0]?.name ?? "");
   const defaultOwner = () => ownerOptions[0] ?? (isDemo ? entities[0].owner : "");
   const defaultCurrency = () => orgExtras?.defaultCurrency ?? (isDemo ? entities[0].currency : "USD");
 

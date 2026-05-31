@@ -31,7 +31,7 @@ interface AuditRow {
   category: string;
   entity?: string;
   at: string | Date;
-  details?: { changes?: Record<string, FieldChange> } | null;
+  details?: ({ changes?: Record<string, FieldChange> } & Record<string, unknown>) | null;
   organization_id?: string;
   before?: unknown;
   after?: unknown;
@@ -43,7 +43,7 @@ interface AuditEventPayload {
   actor_label: string | null;
   action: string;
   target: string | null;
-  details: { changes?: Record<string, FieldChange> } | null;
+  details: ({ changes?: Record<string, FieldChange> } & Record<string, unknown>) | null;
   created_at: string;
   organization_id: string;
 }

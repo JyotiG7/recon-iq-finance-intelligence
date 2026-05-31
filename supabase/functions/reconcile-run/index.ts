@@ -1,4 +1,4 @@
-import { corsHeaders, getUserClient, json, normalizeReference } from "../_shared/recon.ts";
+import { corsHeaders, getUserClient, json, normalizeReference, recordAuditEvent } from "../_shared/recon.ts";
 
 interface Rule {
   id: string;
@@ -209,9 +209,10 @@ Deno.serve(async (req) => {
     }
   }
 
-  await supabase.from("audit_events").insert({
-    organization_id: orgId, actor: userId, action: "reconcile_run",
-    details: { matches: matchRows.length, exceptions: exRows.length, rules: rules?.length ?? 0 },
+  await recordAuditEvent(orgId, userId, "reconciliation.run", null, {
+    matches: matchRows.length,
+    exceptions: exRows.length,
+    rules: rules?.length ?? 0,
   });
 
   return json({

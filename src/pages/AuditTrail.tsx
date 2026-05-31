@@ -152,21 +152,21 @@ export default function AuditTrail() {
     setReverting(row.id);
     try {
       if (row.action === "org_metadata.created") {
-        const { error } = await (supabase as any).from("org_metadata").delete().eq("organization_id", orgId);
+        const { error } = await supabase.from("org_metadata").delete().eq("organization_id", orgId);
         if (error) throw error;
         useOrgMetadata.getState().remove(orgId);
       } else {
         // Build a draft from "from" values for the fields in the changeset; merge
         // with current row so untouched fields are preserved.
-        const { data: cur } = await (supabase as any).from("org_metadata").select("*").eq("organization_id", orgId).maybeSingle();
-        const merged: any = { ...(cur ?? { organization_id: orgId }) };
+        const { data: cur } = await supabase.from("org_metadata").select("*").eq("organization_id", orgId).maybeSingle();
+        const merged: Record<string, unknown> = { ...(cur ?? { organization_id: orgId }) };
         for (const [field, ch] of Object.entries(row.details.changes)) {
           merged[field] = ch.from ?? null;
         }
         // Use toDbRow to coerce + validate
-        const extras = fromDbRow(merged);
+        const extras = fromDbRow(merged as Parameters<typeof fromDbRow>[0]);
         const payload = toDbRow(orgId, extras);
-        const { error } = await (supabase as any).from("org_metadata").upsert(payload, { onConflict: "organization_id" });
+        const { error } = await supabase.from("org_metadata").upsert(payload, { onConflict: "organization_id" });
         if (error) throw error;
         setOrgExtras(orgId, extras);
       }

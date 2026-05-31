@@ -395,7 +395,7 @@ function StatCard({
 }
 
 function RuleDialog({
-  open, setOpen, draft, setDraft, save, aiSuggest,
+  open, setOpen, draft, setDraft, save, aiSuggest, entityChoices,
 }: {
   open: boolean;
   setOpen: (b: boolean) => void;
@@ -403,8 +403,10 @@ function RuleDialog({
   setDraft: React.Dispatch<React.SetStateAction<Draft>>;
   save: () => void;
   aiSuggest: () => void;
+  entityChoices: { code: string; label: string }[];
 }) {
   const preview = buildPreview(draft);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">

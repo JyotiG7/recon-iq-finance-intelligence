@@ -8,6 +8,7 @@ import { useShortcut, useSequenceShortcut } from "@/lib/hooks/useShortcut";
 import { useTheme } from "@/lib/stores/theme";
 import { useAuth } from "@/app/AuthProvider";
 import { useReconciliations } from "@/lib/stores/reconciliations";
+import { useExceptions } from "@/lib/stores/exceptions";
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -17,12 +18,17 @@ export function AppShell() {
   const { profile, org, isSuperAdmin } = useAuth();
   const setOrgContext = useReconciliations((s) => s.setOrgContext);
   const hydrate = useReconciliations((s) => s.hydrate);
+  const hydrateExceptions = useExceptions((s) => s.hydrate);
 
   // Keep the reconciliations store synced to the active organization.
   useEffect(() => {
-    setOrgContext({ orgId: org?.id ?? null, isDemo: !!profile?.is_demo, isSuperAdmin });
+    const isDemo = !!profile?.is_demo;
+    setOrgContext({ orgId: org?.id ?? null, isDemo, isSuperAdmin });
     void hydrate();
-  }, [org?.id, profile?.is_demo, isSuperAdmin, setOrgContext, hydrate]);
+    // Seed demo exceptions only for demo accounts; real orgs start empty.
+    hydrateExceptions(isDemo);
+  }, [org?.id, profile?.is_demo, isSuperAdmin, setOrgContext, hydrate, hydrateExceptions]);
+
 
 
   useShortcut("mod+k", useCallback(() => setCmdOpen((v) => !v), []));

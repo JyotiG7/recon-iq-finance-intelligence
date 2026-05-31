@@ -48,6 +48,7 @@ function categoryFor(action: string): string {
 
 export default function AuditTrail() {
   const mockAudit = useExceptions((s) => s.audit);
+  const isDemo = useDemoMode();
   const { org: activeOrg, membership, isSuperAdmin } = useAuth();
   const [q, setQ] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);

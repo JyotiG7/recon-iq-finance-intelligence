@@ -1,0 +1,1 @@
+UPDATE public.organizations SET kyc_status = 'verified' WHERE id = '9ad06e20-13bb-4ed4-805c-931d157c7ebd';

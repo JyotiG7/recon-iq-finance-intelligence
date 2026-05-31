@@ -26,11 +26,11 @@ export function AppShell() {
   useEffect(() => {
     const isDemo = !!profile?.is_demo;
     setOrgContext({ orgId: org?.id ?? null, isDemo, isSuperAdmin });
-    setRuleOrgContext({ orgId: org?.id ?? null, isDemo });
+    setRuleOrgContext({ orgId: org?.id ?? null, isDemo, actorLabel: profile?.full_name ?? profile?.email ?? null });
     void hydrate();
     // Seed demo exceptions only for demo accounts; real orgs start empty.
     hydrateExceptions(isDemo);
-  }, [org?.id, profile?.is_demo, isSuperAdmin, setOrgContext, setRuleOrgContext, hydrate, hydrateExceptions]);
+  }, [org?.id, profile?.is_demo, profile?.full_name, profile?.email, isSuperAdmin, setOrgContext, setRuleOrgContext, hydrate, hydrateExceptions]);
 
 
 

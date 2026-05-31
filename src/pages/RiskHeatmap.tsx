@@ -74,6 +74,12 @@ export default function RiskHeatmap() {
 
       {/* Grid */}
       <div className="rounded-2xl border border-border bg-card p-4 overflow-x-auto">
+        {grid.rows.length === 0 ? (
+          <div className="py-12 text-center text-sm text-muted-foreground">
+            No exceptions yet — the heatmap will populate once your reconciliations raise
+            <span className="font-medium text-foreground"> {dim === "entity" ? "entities" : dim === "rootCause" ? "root causes" : "priorities"}</span> to plot.
+          </div>
+        ) : (
         <table className="min-w-full">
           <thead>
             <tr>
@@ -144,7 +150,9 @@ export default function RiskHeatmap() {
             ))}
           </tbody>
         </table>
+        )}
       </div>
+
 
       {/* Legend */}
       <div className="flex items-center gap-4 mt-4 text-xs text-muted-foreground">

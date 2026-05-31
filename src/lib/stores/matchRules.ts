@@ -95,6 +95,9 @@ const seed: MatchRule[] = [
   },
 ];
 
+/** IDs of rules pre-seeded for demo accounts. Real orgs should not see these. */
+export const SEEDED_RULE_IDS = new Set(seed.map((r) => r.id));
+
 interface State {
   rules: MatchRule[];
   add: (r: Omit<MatchRule, "id" | "createdAt" | "updatedAt" | "hits">) => void;

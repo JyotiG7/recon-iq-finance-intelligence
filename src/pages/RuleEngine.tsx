@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
-import { useMatchRules, type MatchRule, type RulePriority, type RuleScope, type RuleType } from "@/lib/stores/matchRules";
+import { useMatchRules, SEEDED_RULE_IDS, type MatchRule, type RulePriority, type RuleScope, type RuleType } from "@/lib/stores/matchRules";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { entities as ENTITIES } from "@/lib/mock/data";
 import type { EntityCode } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -101,7 +102,13 @@ function buildPreview(d: Draft): string[] {
 }
 
 export default function RuleEngine() {
-  const { rules, add, update, remove, toggle, reorder } = useMatchRules();
+  const { rules: allRules, add, update, remove, toggle, reorder } = useMatchRules();
+  const isDemo = useDemoMode();
+  // Real orgs must not see demo-seeded rules ("AR Distributors", "Stripe payouts", etc.).
+  const rules = useMemo(
+    () => (isDemo ? allRules : allRules.filter((r) => !SEEDED_RULE_IDS.has(r.id))),
+    [allRules, isDemo],
+  );
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [filterType, setFilterType] = useState<"all" | RuleType>("all");

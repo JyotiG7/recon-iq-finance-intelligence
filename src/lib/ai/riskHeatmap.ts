@@ -1,5 +1,8 @@
-import type { ExceptionItem, EntityCode } from "../types";
-import { entities } from "../mock/data";
+import type { ExceptionItem } from "../types";
+
+
+
+
 
 export type HeatDimension = "entity" | "category" | "rootCause";
 
@@ -50,12 +53,17 @@ export function buildHeatGrid(items: ExceptionItem[], dimension: HeatDimension =
 
   let rowDefs: { key: string; label: string }[] = [];
   if (dimension === "entity") {
-    rowDefs = entities.map((e) => ({ key: e.code, label: `${e.flag} ${e.code}` }));
+    // Derive entity rows from the actual exception items so real orgs never
+    // see seeded Acme entities leak into their heatmap. Empty items → empty
+    // grid, which the page renders as a clean zero-state.
+    rowDefs = Array.from(new Set(items.map((e) => e.entity).filter(Boolean)))
+      .map((code) => ({ key: code as string, label: code as string }));
   } else if (dimension === "rootCause") {
     rowDefs = Array.from(new Set(items.map((e) => e.rootCause))).map((c) => ({ key: c, label: c.replace(/_/g, " ") }));
   } else {
     rowDefs = Array.from(new Set(items.map((e) => e.priority))).map((c) => ({ key: c, label: c }));
   }
+
 
   const rows: HeatRow[] = rowDefs.map((r, ri) => {
     const cells: HeatCell[] = cols.map((c, ci) => {

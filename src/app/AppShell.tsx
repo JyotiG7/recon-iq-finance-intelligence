@@ -9,6 +9,7 @@ import { useTheme } from "@/lib/stores/theme";
 import { useAuth } from "@/app/AuthProvider";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useExceptions } from "@/lib/stores/exceptions";
+import { useMatchRules } from "@/lib/stores/matchRules";
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -19,15 +20,18 @@ export function AppShell() {
   const setOrgContext = useReconciliations((s) => s.setOrgContext);
   const hydrate = useReconciliations((s) => s.hydrate);
   const hydrateExceptions = useExceptions((s) => s.hydrate);
+  const setRuleOrgContext = useMatchRules((s) => s.setOrgContext);
 
-  // Keep the reconciliations store synced to the active organization.
+  // Keep the reconciliations + rules stores synced to the active organization.
   useEffect(() => {
     const isDemo = !!profile?.is_demo;
     setOrgContext({ orgId: org?.id ?? null, isDemo, isSuperAdmin });
+    setRuleOrgContext({ orgId: org?.id ?? null, isDemo });
     void hydrate();
     // Seed demo exceptions only for demo accounts; real orgs start empty.
     hydrateExceptions(isDemo);
-  }, [org?.id, profile?.is_demo, isSuperAdmin, setOrgContext, hydrate, hydrateExceptions]);
+  }, [org?.id, profile?.is_demo, isSuperAdmin, setOrgContext, setRuleOrgContext, hydrate, hydrateExceptions]);
+
 
 
 

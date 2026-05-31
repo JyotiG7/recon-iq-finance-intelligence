@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { idbStorage } from "./persistStorage";
+import { supabase } from "@/integrations/supabase/client";
 import type { EntityCode } from "@/lib/types";
+
 
 export type RuleType = "exact" | "transformation" | "tolerance" | "aggregation" | "net_amount" | "dr_vs_cr";
 export type RuleScope = "global" | "vendor" | "account";
@@ -98,8 +100,15 @@ const seed: MatchRule[] = [
 /** IDs of rules pre-seeded for demo accounts. Real orgs should not see these. */
 export const SEEDED_RULE_IDS = new Set(seed.map((r) => r.id));
 
+interface OrgContext {
+  orgId: string | null;
+  isDemo: boolean;
+}
+
 interface State {
   rules: MatchRule[];
+  orgContext: OrgContext;
+  setOrgContext: (ctx: OrgContext) => void;
   add: (r: Omit<MatchRule, "id" | "createdAt" | "updatedAt" | "hits">) => void;
   update: (id: string, patch: Partial<MatchRule>) => void;
   remove: (id: string) => void;
@@ -108,34 +117,92 @@ interface State {
   resetDefaults: () => void;
 }
 
+// Fire-and-forget audit insert for rule activity. Skipped for demo accounts
+// (so seeded Acme org doesn't get polluted) and when no org is active.
+async function auditRule(
+  ctx: OrgContext,
+  action: string,
+  target: string,
+  details: Record<string, unknown>,
+) {
+  if (!ctx.orgId || ctx.isDemo) return;
+  try {
+    const { data: u } = await supabase.auth.getUser();
+    await supabase.from("audit_events").insert({
+      organization_id: ctx.orgId,
+      actor: u?.user?.id ?? null,
+      action,
+      target,
+      details: details as never,
+    });
+  } catch (e) {
+    console.error("[matchRules] audit failed", e);
+  }
+}
+
 export const useMatchRules = create<State>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       rules: seed,
-      add: (r) =>
+      orgContext: { orgId: null, isDemo: true },
+      setOrgContext: (ctx) => set({ orgContext: ctx }),
+      add: (r) => {
+        const id = `rule-${Date.now().toString(36)}`;
         set((s) => ({
           rules: [
             ...s.rules,
             {
               ...r,
-              id: `rule-${Date.now().toString(36)}`,
+              id,
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString(),
               hits: 0,
             },
           ],
-        })),
-      update: (id, patch) =>
+        }));
+        void auditRule(get().orgContext, "rule.created", id, {
+          name: r.name,
+          type: r.type,
+          scope: r.scope,
+          priority: r.priority,
+          enabled: r.enabled,
+        });
+      },
+      update: (id, patch) => {
+        const before = get().rules.find((x) => x.id === id);
         set((s) => ({
           rules: s.rules.map((r) => (r.id === id ? { ...r, ...patch, updatedAt: new Date().toISOString() } : r)),
-        })),
-      remove: (id) => set((s) => ({ rules: s.rules.filter((r) => r.id !== id) })),
-      toggle: (id) =>
+        }));
+        if (!before) return;
+        const changes: Record<string, { from: unknown; to: unknown }> = {};
+        for (const [k, to] of Object.entries(patch)) {
+          const from = (before as unknown as Record<string, unknown>)[k];
+          if (JSON.stringify(from) !== JSON.stringify(to)) changes[k] = { from, to };
+        }
+        if (Object.keys(changes).length === 0) return;
+        void auditRule(get().orgContext, "rule.updated", id, { name: before.name, changes });
+      },
+      remove: (id) => {
+        const before = get().rules.find((x) => x.id === id);
+        set((s) => ({ rules: s.rules.filter((r) => r.id !== id) }));
+        if (before) {
+          void auditRule(get().orgContext, "rule.deleted", id, { name: before.name, type: before.type });
+        }
+      },
+      toggle: (id) => {
+        const before = get().rules.find((x) => x.id === id);
         set((s) => ({
           rules: s.rules.map((r) =>
             r.id === id ? { ...r, enabled: !r.enabled, updatedAt: new Date().toISOString() } : r,
           ),
-        })),
+        }));
+        if (before) {
+          void auditRule(get().orgContext, "rule.toggled", id, {
+            name: before.name,
+            enabled: { from: before.enabled, to: !before.enabled },
+          });
+        }
+      },
       reorder: (id, dir) =>
         set((s) => {
           const order: RulePriority[] = ["high", "medium", "low"];
@@ -151,6 +218,12 @@ export const useMatchRules = create<State>()(
         }),
       resetDefaults: () => set({ rules: seed }),
     }),
-    { name: "match-rules", storage: createJSONStorage(() => idbStorage) },
+    {
+      name: "match-rules",
+      storage: createJSONStorage(() => idbStorage),
+      // Don't persist transient org context across sessions.
+      partialize: (s) => ({ rules: s.rules }) as unknown as State,
+    },
   ),
 );
+

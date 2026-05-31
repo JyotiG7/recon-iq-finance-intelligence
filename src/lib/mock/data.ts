@@ -49,6 +49,11 @@ export const sampleTransactionsA: Transaction[] = [
   tx("A8", "INV-2108", "2108", "2026-11-18", 38600, "Initech Ltd", "Hardware reimbursement", "A"),
   tx("A9", "INV-2109", "2109", "2026-11-20", 5200, "Stark Industries", "Pilot fees", "A"),
   tx("A10", "INV-2110", "2110", "2026-11-22", 14200, "Wayne Enterprises", "Quarterly retainer", "A"),
+  // Dr / Cr opposite-sign pairs so the "Dr vs Cr" and "Net Amount" rules
+  // produce visible matches in a Test Run. A11 is a debit; B12 is the
+  // matching credit. A12 / B13 form a second pair with a small variance.
+  tx("A11", "JE-9001", "9001", "2026-11-23", 9500, "Globex Corp", "Dr — invoice booking", "A"),
+  tx("A12", "JE-9002", "9002", "2026-11-24", 4300, "Initech Ltd", "Dr — service charge", "A"),
 ];
 
 export const sampleTransactionsB: Transaction[] = [
@@ -63,7 +68,12 @@ export const sampleTransactionsB: Transaction[] = [
   tx("B9", "INV-2108B", "2108", "2026-11-21", 20000, "Initech Ltd", "Reimbursement B", "B"),
   tx("B10", "INV-2110", "2110", "2026-11-24", 14200, "Wayne Ent.", "Retainer wire", "B"),
   tx("B11", "INV-2199", "2199", "2026-11-25", 3300, "Unknown payer", "Unidentified credit", "B"),
+  // Counterparties to the A11 / A12 Dr entries — negative amounts so
+  // "Dr vs Cr" passes the sign-flip gate and "Net Amount" matches |a|≈|b|.
+  tx("B12", "JE-9001", "9001", "2026-11-24", -9500, "Globex Corp", "Cr — settlement", "B"),
+  tx("B13", "JE-9002", "9002", "2026-11-25", -4300, "Initech Ltd", "Cr — adjustment", "B"),
 ];
+
 
 export const sampleMatches: MatchRow[] = [
   {

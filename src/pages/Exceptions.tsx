@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle, Sparkles, Check, X, MessageSquare, Paperclip, Filter, Search, ChevronRight, Clock, Bot, Send, FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,9 @@ import { useExceptionRules } from "@/lib/stores/exceptionRules";
 import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { fmtCurrency } from "@/lib/format";
 import { resolveCurrency } from "@/lib/recon/currency";
+import { useEngineStats } from "@/lib/stores/engineStats";
+import { buildExceptionFromMatch } from "@/lib/recon/buildException";
+import { useAuth } from "@/app/AuthProvider";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { ExceptionItem, RootCause } from "@/lib/types";
@@ -34,6 +37,31 @@ const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
   amount_variance: "Amount variance",
 };
 
+/**
+ * Derive a sensible Dr / Cr account pair for the suggested journal entry on an
+ * exception. Driven by the AI-classified root cause; counterparty defaults to
+ * the resolved entity name so the suggestion reads naturally.
+ */
+function suggestJournalEntry(rootCause: RootCause, entity: string): { dr: string; cr: string } {
+  const counterparty = entity || "Counterparty";
+  switch (rootCause) {
+    case "fx_revaluation":
+      return { dr: "FX Loss", cr: `IC Payable — ${counterparty}` };
+    case "amount_variance":
+      return { dr: "Variance Suspense", cr: counterparty };
+    case "timing":
+      return { dr: "Accrual", cr: counterparty };
+    case "missing_entry":
+      return { dr: "Suspense", cr: counterparty };
+    case "duplicate":
+      // Reversing a duplicate payment
+      return { dr: counterparty, cr: "Cash / Bank Clearing" };
+    case "reference_mismatch":
+    default:
+      return { dr: "Suspense", cr: counterparty };
+  }
+}
+
 export default function Exceptions() {
   const allItems = useExceptions((s) => s.items);
   const selectedReconId = useReconciliations((s) => s.selectedId);
@@ -53,6 +81,41 @@ export default function Exceptions() {
   const meta = roleMeta(role);
   const canApprove = can(role, "approve_exception");
   const { policyTolerance, rules } = useExceptionRules();
+
+  // Re-hydrate exceptions from any persisted rejected matches in the engine
+  // results store. Without this, a tab change or hard refresh wipes the live
+  // exception list because the exceptions store is in-memory only.
+  const upsertException = useExceptions((s) => s.upsertItem);
+  const resultsByRecon = useEngineStats((s) => s.resultsByRecon);
+  const { org } = useAuth();
+  useEffect(() => {
+    const existingIds = new Set(allItems.map((e) => e.id));
+    Object.entries(resultsByRecon).forEach(([reconId, res]) => {
+      const recon = useReconciliations.getState().items.find((r) => r.id === reconId);
+      const reconCurrency = resolveCurrency({
+        reconDefault: recon?.currency,
+        fallback: recon?.currency || "USD",
+      });
+      for (const m of res.matches) {
+        if (m.status !== "rejected") continue;
+        const id = `EXC-${m.id}`;
+        if (existingIds.has(id)) continue;
+        upsertException(
+          buildExceptionFromMatch({
+            match: m,
+            reconCurrency,
+            reconItem: recon ?? null,
+            org: org ?? null,
+            activeReconId: reconId,
+            roleLabel: "System",
+          }),
+        );
+      }
+    });
+    // Only run when persisted results change — not on every items mutation,
+    // otherwise we'd churn on every upsert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultsByRecon, org]);
 
   const [view, setView] = useState<"list" | "graph">("list");
   const [impactView, setImpactView] = useState<"impact" | "non_impact" | "both">("impact");
@@ -410,10 +473,16 @@ export default function Exceptions() {
                 </div>
                 <div className="mt-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px]">
                   <div className="font-medium mb-1">Suggested journal entry</div>
-                  <div className="font-mono text-[11.5px] mt-1">
-                    <div>Dr  FX Loss             {fmtCurrency(active.impact, active.currency)}</div>
-                    <div>  Cr  IC Payable     {fmtCurrency(active.impact, active.currency)}</div>
-                  </div>
+                  {(() => {
+                    const entries = suggestJournalEntry(active.rootCause, active.entity);
+                    const amount = fmtCurrency(active.impact, active.currency);
+                    return (
+                      <div className="font-mono text-[11.5px] mt-1">
+                        <div>Dr&nbsp;&nbsp;{entries.dr.padEnd(28, " ")}{amount}</div>
+                        <div>&nbsp;&nbsp;Cr&nbsp;&nbsp;{entries.cr.padEnd(26, " ")}{amount}</div>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="mt-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px]">
                   <div className="font-medium mb-1">Risk score</div>

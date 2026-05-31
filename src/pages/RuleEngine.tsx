@@ -100,21 +100,7 @@ function buildPreview(d: Draft): string[] {
   return out;
 }
 
-import { useDemoMode } from "@/lib/useDemoMode";
-import { EmptyState } from "@/components/shared/EmptyState";
-
 export default function RuleEngine() {
-  const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<Settings2 className="size-6" />}
-        title="No rules yet"
-        description="Create matching rules once you have data flowing through your reconciliations."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
-    );
-  }
   const { rules, add, update, remove, toggle, reorder } = useMatchRules();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -336,7 +322,18 @@ export default function RuleEngine() {
         ))}
         {filtered.length === 0 && (
           <Card className="p-10 text-center text-sm text-muted-foreground">
-            No rules match the current filters.
+            {rules.length === 0 ? (
+              <div className="space-y-3">
+                <Settings2 className="size-6 mx-auto text-muted-foreground" />
+                <div className="font-medium text-foreground">No rules yet</div>
+                <div>Create matching rules to control how ReconIQ pairs transactions.</div>
+                <Button onClick={openCreate} className="gap-1.5 mx-auto">
+                  <Plus className="size-4" /> Create your first rule
+                </Button>
+              </div>
+            ) : (
+              "No rules match the current filters."
+            )}
           </Card>
         )}
       </div>

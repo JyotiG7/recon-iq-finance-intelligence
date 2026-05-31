@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/app/AuthProvider";
 import { FieldDiffTable, type FieldChange } from "@/components/audit/FieldDiffTable";
 import { useOrgMetadata, fromDbRow, toDbRow } from "@/lib/stores/orgMetadata";
+import { useDemoMode } from "@/lib/useDemoMode";
 
 const CAT_TONE: Record<string, string> = {
   match: "bg-ai/10 text-ai",
@@ -47,6 +48,7 @@ function categoryFor(action: string): string {
 
 export default function AuditTrail() {
   const mockAudit = useExceptions((s) => s.audit);
+  const isDemo = useDemoMode();
   const { org: activeOrg, membership, isSuperAdmin } = useAuth();
   const [q, setQ] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -94,6 +96,9 @@ export default function AuditTrail() {
 
   const all: AuditRow[] = useMemo(() => {
     if (liveRows.length > 0) return liveRows;
+    // Only surface the seeded demo audit trail for demo accounts. Real orgs
+    // with no live audit_events yet should see an empty state, not Acme rows.
+    if (!isDemo) return [];
     return mockAudit.map((e) => ({
       id: e.id,
       actor: { name: e.actor.name, role: e.actor.role },
@@ -105,7 +110,7 @@ export default function AuditTrail() {
       before: e.before,
       after: e.after,
     }));
-  }, [liveRows, mockAudit]);
+  }, [liveRows, mockAudit, isDemo]);
 
   const filtered = all.filter((e) => {
     if (!q) return true;
@@ -224,6 +229,11 @@ export default function AuditTrail() {
               </motion.li>
             );
           })}
+          {!loadingLive && filtered.length === 0 && (
+            <li className="p-10 text-center text-sm text-muted-foreground">
+              No audit events yet. Actions on reconciliations, exceptions and settings will appear here.
+            </li>
+          )}
         </ul>
       </div>
     </div>

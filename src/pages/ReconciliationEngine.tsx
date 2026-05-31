@@ -336,6 +336,7 @@ export default function ReconciliationEngine() {
     removeException(`EXC-${m.id}`);
     toast.success(`Accepted ${m.id}`, { description: "Learned · dashboard updated" });
   };
+  const setReconStatus = useReconciliations((s) => s.setStatus);
   const reject = (m: MatchRow) => {
     recordLearning(m, "reject");
     const next = matches.map((x) => x.id === m.id ? { ...x, status: "rejected" as const } : x);
@@ -346,6 +347,10 @@ export default function ReconciliationEngine() {
     // toast announces the change.
     syncToRecon(next);
     setMatches(next);
+    // A rejection always parks the recon in review — even if it was the only
+    // accepted match. applyRunResult is sticky on review, but if the recon
+    // was still in_progress / not_started we explicitly bump it.
+    if (activeReconId) setReconStatus(activeReconId, "review");
     toast(`Rejected ${m.id} · sent to exceptions`);
   };
 

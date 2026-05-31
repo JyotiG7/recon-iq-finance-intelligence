@@ -22,8 +22,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { useMatchRules, SEEDED_RULE_IDS, type MatchRule, type RulePriority, type RuleScope, type RuleType } from "@/lib/stores/matchRules";
 import { useDemoMode } from "@/lib/useDemoMode";
-import { entities as ENTITIES } from "@/lib/mock/data";
+import { useReconciliations } from "@/lib/stores/reconciliations";
+import { useAuth } from "@/app/AuthProvider";
+import { entities as DEMO_ENTITIES } from "@/lib/mock/data";
 import type { EntityCode } from "@/lib/types";
+
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { ExecutionPanel } from "@/components/recon/ExecutionPanel";

@@ -383,15 +383,20 @@ export const useReconciliations = create<ReconState>()(
           if (r.id !== id) return r;
           const matched = result.matched;
           const total = result.total;
-          const status: ReconStatus =
-            result.status ??
-            (matched === 0
+          // Never silently downgrade a recon that has already entered review,
+          // blocked or complete state (e.g. user rejected the only accepted
+          // match — keep it parked in review instead of snapping back to
+          // not_started).
+          const sticky: ReconStatus[] = ["review", "blocked", "complete"];
+          const derived: ReconStatus =
+            matched === 0
               ? "not_started"
               : matched < total
               ? "in_progress"
-              : (r.exceptions ?? 0) > 0
-              ? "review"
-              : "review");
+              : "review";
+          const status: ReconStatus =
+            result.status ??
+            (sticky.includes(r.status) ? r.status : derived);
           return {
             ...r,
             matched,

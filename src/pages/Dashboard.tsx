@@ -83,8 +83,9 @@ export default function Dashboard() {
       const done = recs.filter((r) => r.status === "complete").length;
       const exc = recs.reduce((a, r) => a + (r.exceptions ?? 0), 0);
       const breach = recs.some((r) => (r.hoursToSla ?? 0) < 0);
+      const label = resolveEntityLabel(code, activeOrg);
       return {
-        entity: { code, name: code, region: "—", currency: recs[0]?.currency ?? "—", flag: "🏢", owner: recs[0]?.owner ?? "—" },
+        entity: { code: label, name: label, region: "—", currency: recs[0]?.currency ?? "—", flag: "🏢", owner: recs[0]?.owner ?? "—" },
         total: recs.length,
         done,
         exc,
@@ -92,7 +93,25 @@ export default function Dashboard() {
         progress: recs.length ? Math.round((done / recs.length) * 100) : 0,
       };
     });
-  }, [isDemo, liveItems, reconciliations]);
+  }, [isDemo, liveItems, reconciliations, activeOrg]);
+
+  // Real-data readiness signals for the ReadinessCard (non-demo accounts).
+  const readiness = useMemo(() => {
+    const totalEntities = byEntity.length;
+    const atRisk = byEntity.filter((b) => b.breach || (b.total > 0 && b.progress < 50)).length;
+    const closeEnd = orgExtras?.closePeriodEnd;
+    const daysLeft = closeEnd
+      ? Math.ceil((new Date(closeEnd).getTime() - Date.now()) / 86_400_000)
+      : null;
+    return { totalEntities, atRisk, daysLeft };
+  }, [byEntity, orgExtras?.closePeriodEnd]);
+
+  // Financial impact grouped by currency (no FX conversion).
+  const financialBuckets = useMemo(() => {
+    if (isDemo) return [{ currency: "USD", total: 2_412_840 }];
+    return groupByCurrency(reconciliations, (r) => r.currency, (r) => r.value ?? 0);
+  }, [isDemo, reconciliations]);
+
 
   // Real orgs with zero reconciliations: keep the page header + a focused
   // inline empty card instead of replacing the whole page or rendering

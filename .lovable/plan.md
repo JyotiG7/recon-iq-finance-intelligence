@@ -1,16 +1,28 @@
-# Continue: finish ReconIQ-Walkthrough_v3.pdf
+## Plan
 
-Pick up where the previous turn stopped. Capture infra is rebuilt (Playwright + nix Chromium, fonts downloaded, walkthrough user password reset, signup→signin toggle patched in `/tmp/wt/capture.mjs`).
+1. **Fix “No detail captured” display**
+   - Update `/audit` so it renders any non-empty `details` JSON, not only `details.changes`.
+   - Keep the existing field-diff table for structured `changes`, but show key/value details for events like `organization.created`, `upload.ingested`, `rule.created`, and `reconciliation.run`.
 
-## Steps
+2. **Make rule audit details complete**
+   - Ensure rule creation logs include rule name, type, scope, priority, enabled status, and conditions.
+   - Ensure rule updates/toggles/deletes expose their details in the UI even if the payload is not a `changes` diff.
 
-1. **Re-run capture** — `node /tmp/wt/capture.mjs` against `https://reconiq.lovable.app` with the demo walkthrough user. Verify login redirects off `/auth` and spot-check `03-dashboard.png` shows the real dashboard (not the signup card).
-2. **Repair any failed shots** — if a route 404s or shows an empty state, add a per-route fix (longer settle, row click, or skip).
-3. **Write `/tmp/wt/build_pdf.py`** — ReportLab, landscape Letter, registers Space Grotesk + Inter from `/tmp/wt/fonts/`. Cover + 5 section dividers (Overview, Reconciliation, Exceptions & Rules, Intelligence, Audit & Team) + one page per screenshot (sliced pages get one PDF page per slice). FICXIT teal/violet branding, page-number footer, route caption.
-4. **Build** → `/mnt/documents/ReconIQ-Walkthrough_v3.pdf` (keep v1/v2 intact).
-5. **QA** — `pdftoppm -jpeg -r 110` and visually inspect every page. Checklist: no UUIDs, no demo Acme leakage outside seeded data, audit page populated, multi-currency totals on dashboard, no clipped/overlapping text, fonts render cleanly. Fix and re-shoot until clean.
-6. **Deliver** — emit `<presentation-artifact path="ReconIQ-Walkthrough_v3.pdf" mime_type="application/pdf">` with a QA summary (issues found + fixes, or "clean pass").
+3. **Make upload and reconciliation actions visible in Audit Trail**
+   - Confirm the frontend action paths that users are currently using are actually calling the backend audit function.
+   - If uploads/runs are still local-only in the UI, add audit logging to those local paths so “uploaded data again” and “run reconciliation again” create audit rows.
 
-## Notes
-- No application source changes — purely capture + assembly.
-- Published URL is used because the preview URL is gated by Lovable auth; if the published deploy is stale relative to the latest source fixes, that gets called out in the QA summary so the user can publish and rerun.
+4. **Fix existing organization-created detail rendering**
+   - The current event already has details (`name`, `slug`) in the backend response, but the UI ignores it because it only recognizes `details.changes`.
+   - After the UI fix, that row will no longer show “No detail captured.”
+
+5. **Validate**
+   - Check the `/audit` request and UI behavior after the change.
+   - Verify the expected events appear with readable details: organization created, rule created, upload/stage data, and reconciliation run.
+
+## Technical notes
+
+- The current `/audit` response contains details for `organization.created`:
+  `{"name":"Test Corp QA","slug":"test-corp-qa-a3f3ae"}`
+- The bug is primarily in `src/pages/AuditTrail.tsx`: it only renders `details.changes`, then falls through to “No detail captured.”
+- The likely secondary issue is that the current UI upload/reconciliation flows use local stores and `runMatch(...)`, not always the backend `ingest-transactions` / `reconcile-run` functions that already record audit events.

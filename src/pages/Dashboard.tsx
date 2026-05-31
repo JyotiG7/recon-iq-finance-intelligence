@@ -7,7 +7,10 @@ import { KpiCard } from "@/components/shared/KpiCard";
 import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { entities, reconciliations as mockReconciliations, aiInsights, closeTrend, currentPeriod } from "@/lib/mock/data";
 import { useReconciliations } from "@/lib/stores/reconciliations";
-import { fmtCurrency } from "@/lib/format";
+import { fmtCurrency, resolveEntityLabel, groupByCurrency, fmtMultiCurrency } from "@/lib/format";
+import { useAuth } from "@/app/AuthProvider";
+import { useOrgMetadata } from "@/lib/stores/orgMetadata";
+
 import { Button } from "@/components/ui/button";
 import { useRole, roleMeta } from "@/lib/stores/role";
 import { useDensity } from "@/lib/stores/density";

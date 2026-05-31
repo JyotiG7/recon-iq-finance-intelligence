@@ -103,6 +103,7 @@ export const SEEDED_RULE_IDS = new Set(seed.map((r) => r.id));
 interface OrgContext {
   orgId: string | null;
   isDemo: boolean;
+  actorLabel?: string | null;
 }
 
 interface State {
@@ -131,10 +132,11 @@ async function auditRule(
     await supabase.from("audit_events").insert({
       organization_id: ctx.orgId,
       actor: u?.user?.id ?? null,
+      actor_label: ctx.actorLabel ?? u?.user?.email ?? null,
       action,
       target,
       details: details as never,
-    });
+    }).throwOnError();
   } catch (e) {
     console.error("[matchRules] audit failed", e);
   }
@@ -144,7 +146,7 @@ export const useMatchRules = create<State>()(
   persist(
     (set, get) => ({
       rules: seed,
-      orgContext: { orgId: null, isDemo: true },
+      orgContext: { orgId: null, isDemo: true, actorLabel: null },
       setOrgContext: (ctx) => set({ orgContext: ctx }),
       add: (r) => {
         const id = `rule-${Date.now().toString(36)}`;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Search, Download, Bot, User, Shield, ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,6 +37,19 @@ interface AuditRow {
   after?: unknown;
 }
 
+interface AuditEventPayload {
+  id: string;
+  actor: string | null;
+  actor_label: string | null;
+  action: string;
+  target: string | null;
+  details: { changes?: Record<string, FieldChange> } | null;
+  created_at: string;
+  organization_id: string;
+}
+
+interface OrgNameRow { id: string; name: string }
+
 function categoryFor(action: string): string {
   if (action.startsWith("match")) return "match";
   if (action.startsWith("exception")) return "exception";
@@ -61,13 +74,17 @@ export default function AuditTrail() {
 
   const canRevert = isSuperAdmin || membership?.role === "owner" || membership?.role === "admin";
 
-  const loadLive = async () => {
-    if (!activeOrg?.id) return;
+  const loadLive = useCallback(async () => {
+    if (!activeOrg?.id) {
+      setLiveRows([]);
+      return;
+    }
     setLoadingLive(true);
     try {
       const { data, error } = await supabase.functions.invoke("audit-events", { method: "GET" });
       if (error) throw error;
-      const rows: AuditRow[] = (((data as { events?: unknown[] } | null)?.events ?? []) as any[]).map((r) => ({
+      const events = ((data as { events?: AuditEventPayload[] } | null)?.events ?? []);
+      const rows: AuditRow[] = events.map((r) => ({
         id: r.id,
         actor: { name: r.actor_label ?? (r.actor ? r.actor.slice(0, 8) : "System"), role: r.actor ? "human" : "system" },
         action: r.action,
@@ -82,7 +99,7 @@ export default function AuditTrail() {
       // Load org names for parent_entity prettification
       const { data: orgs } = await supabase.from("organizations").select("id, name");
       const map: Record<string, string> = {};
-      for (const o of (orgs ?? []) as any[]) map[o.id] = o.name;
+      for (const o of (orgs ?? []) as OrgNameRow[]) map[o.id] = o.name;
       setOrgNames(map);
     } catch (err) {
       console.error("[audit] load failed", err);
@@ -91,9 +108,9 @@ export default function AuditTrail() {
     } finally {
       setLoadingLive(false);
     }
-  };
+  }, [activeOrg?.id]);
 
-  useEffect(() => { loadLive(); /* eslint-disable-next-line */ }, [activeOrg?.id]);
+  useEffect(() => { void loadLive(); }, [loadLive]);
 
   const all: AuditRow[] = useMemo(() => {
     if (liveRows.length > 0) return liveRows;

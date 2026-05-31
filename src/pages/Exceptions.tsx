@@ -34,6 +34,31 @@ const ROOT_CAUSE_LABEL: Record<RootCause, string> = {
   amount_variance: "Amount variance",
 };
 
+/**
+ * Derive a sensible Dr / Cr account pair for the suggested journal entry on an
+ * exception. Driven by the AI-classified root cause; counterparty defaults to
+ * the resolved entity name so the suggestion reads naturally.
+ */
+function suggestJournalEntry(rootCause: RootCause, entity: string): { dr: string; cr: string } {
+  const counterparty = entity || "Counterparty";
+  switch (rootCause) {
+    case "fx_revaluation":
+      return { dr: "FX Loss", cr: `IC Payable — ${counterparty}` };
+    case "amount_variance":
+      return { dr: "Variance Suspense", cr: counterparty };
+    case "timing":
+      return { dr: "Accrual", cr: counterparty };
+    case "missing_entry":
+      return { dr: "Suspense", cr: counterparty };
+    case "duplicate":
+      // Reversing a duplicate payment
+      return { dr: counterparty, cr: "Cash / Bank Clearing" };
+    case "reference_mismatch":
+    default:
+      return { dr: "Suspense", cr: counterparty };
+  }
+}
+
 export default function Exceptions() {
   const allItems = useExceptions((s) => s.items);
   const selectedReconId = useReconciliations((s) => s.selectedId);

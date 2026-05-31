@@ -375,7 +375,9 @@ export default function RuleEngine() {
         setDraft={setDraft}
         save={save}
         aiSuggest={aiSuggest}
+        entityChoices={entityChoices}
       />
+
     </div>
   );
 }

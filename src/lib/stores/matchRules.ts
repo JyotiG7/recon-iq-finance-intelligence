@@ -1,7 +1,9 @@
 import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { idbStorage } from "./persistStorage";
+import { supabase } from "@/integrations/supabase/client";
 import type { EntityCode } from "@/lib/types";
+
 
 export type RuleType = "exact" | "transformation" | "tolerance" | "aggregation" | "net_amount" | "dr_vs_cr";
 export type RuleScope = "global" | "vendor" | "account";

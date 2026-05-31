@@ -410,10 +410,16 @@ export default function Exceptions() {
                 </div>
                 <div className="mt-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px]">
                   <div className="font-medium mb-1">Suggested journal entry</div>
-                  <div className="font-mono text-[11.5px] mt-1">
-                    <div>Dr  FX Loss             {fmtCurrency(active.impact, active.currency)}</div>
-                    <div>  Cr  IC Payable     {fmtCurrency(active.impact, active.currency)}</div>
-                  </div>
+                  {(() => {
+                    const entries = suggestJournalEntry(active.rootCause, active.entity);
+                    const amount = fmtCurrency(active.impact, active.currency);
+                    return (
+                      <div className="font-mono text-[11.5px] mt-1">
+                        <div>Dr&nbsp;&nbsp;{entries.dr.padEnd(28, " ")}{amount}</div>
+                        <div>&nbsp;&nbsp;Cr&nbsp;&nbsp;{entries.cr.padEnd(26, " ")}{amount}</div>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="mt-2 rounded-lg border border-border bg-surface-2 p-3 text-[12.5px]">
                   <div className="font-medium mb-1">Risk score</div>

@@ -102,7 +102,13 @@ function buildPreview(d: Draft): string[] {
 }
 
 export default function RuleEngine() {
-  const { rules, add, update, remove, toggle, reorder } = useMatchRules();
+  const { rules: allRules, add, update, remove, toggle, reorder } = useMatchRules();
+  const isDemo = useDemoMode();
+  // Real orgs must not see demo-seeded rules ("AR Distributors", "Stripe payouts", etc.).
+  const rules = useMemo(
+    () => (isDemo ? allRules : allRules.filter((r) => !SEEDED_RULE_IDS.has(r.id))),
+    [allRules, isDemo],
+  );
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [filterType, setFilterType] = useState<"all" | RuleType>("all");

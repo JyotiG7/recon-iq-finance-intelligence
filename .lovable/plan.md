@@ -1,49 +1,40 @@
 ## Goal
-Produce a single PDF (`/mnt/documents/ReconIQ-Walkthrough.pdf`) styled as an internal product walkthrough, grouped by module, with multiple screenshots per page where it makes sense.
+Get clean full-page screenshots for the four routes that came back thin (~12 KB) and then build the final `/mnt/documents/ReconIQ-Walkthrough.pdf`.
 
-## Coverage
+## Thin routes to re-shoot
+- `/reconciliation-engine` (+ open Playback Theater for a drill-down shot)
+- `/rule-engine`
+- `/whats-changed`
+- `/audit-trail`
 
-**Public site**
-- `/` Landing
-- `/features` Features overview
-- `/sitemap` (if useful as a map)
+## Re-shoot approach
+Update `/tmp/capture.mjs` so each problem route:
+1. `page.goto(url, { waitUntil: "networkidle" })`
+2. Wait for the page's `h1` (PageHeader title) to be visible.
+3. Wait for any skeleton/loading element to detach (`[data-loading]`, `.animate-pulse`) with a fallback `waitForTimeout(2500)`.
+4. Trigger a small interaction to force lazy content to mount:
+   - Reconciliation Engine: click the first row in the matches table, then capture; then click "Playback" to open the theater and capture a second shot.
+   - Rule Engine: click the first rule card to expand its detail panel.
+   - What's Changed: click the first delta entry to expand the diff.
+   - Audit Trail: click the first audit row to open the side panel.
+5. `page.waitForLoadState("networkidle")` again, scroll to bottom and back to top to trigger any virtualized renders, then `screenshot({ fullPage: true })`.
+6. Validate: reject any output `< 60 KB` and retry once with a longer 4s settle.
 
-**Logged-in app** (requires a demo session — see "Open question" below)
-- `/app` Dashboard / Command Center
-- `/reconciliations` Reconciliations list
-- `/reconciliation-engine` Reconciliation Engine + playback
-- `/exceptions` Exceptions inbox (+ drill-down panel open)
-- `/rule-engine` Rule Engine
-- `/ai-learning` AI Learning
-- `/risk-heatmap` Risk Heatmap
-- `/whats-changed` What's Changed / delta report
-- `/audit-trail` Audit Trail
-- `/copilot` Finance Copilot
-- `/upload` Upload Center
-- `/team` Team & roles
-- `/settings` Settings
+Other already-good captures from the previous run are kept as-is.
 
-## Approach
+## PDF assembly (after screenshots are clean)
+Python + ReportLab, Letter landscape, FICXIT brand (teal `hsl(172 66% 40%)`, violet accent, Space Grotesk / Inter, light theme).
+- Cover page: ReconIQ wordmark block, "Product Walkthrough", date, "Internal" tag.
+- Module dividers: Overview · Reconciliation · Exceptions & Rules · Intelligence · Audit & Team.
+- Each feature page: H1 + 1–2 sentence description pulled verbatim from the page's `PageHeader` props, one large screenshot (or two stacked when a drill-down exists), route in caption, page-number footer.
 
-1. Launch the browser at 1440×900, capture full-page PNG of each public route.
-2. For app routes, sign in once with the demo account, then walk through each route capturing full-page PNGs. Open one representative drill-down (exception detail, reconciliation playback) so the PDF shows depth, not just list views.
-3. Save raw screenshots to `/tmp/walkthrough/` (not persisted).
-4. Generate the PDF with ReportLab using the FICXIT brand: teal primary `hsl(172 66% 40%)`, violet accent, Space Grotesk / Inter, light theme.
-   - Cover page: ReconIQ logo block, title "Product Walkthrough", date, "Internal" tag.
-   - Module section dividers (one per group: Overview, Reconciliation, Exceptions & Rules, Intelligence, Audit & Team).
-   - Each feature page: H1 feature name, 1–2 sentence description pulled from the existing page header copy, one large screenshot (or 2 stacked when a drill-down is included), small caption with the route.
-   - Footer with page number + "ReconIQ · Internal walkthrough".
-5. Render every PDF page to JPG, visually QA each one (clipping, blank pages, blurry screenshots, ordering), fix and re-render until clean.
-6. Emit `<presentation-artifact>` for the final PDF.
+## QA
+`pdftoppm -jpeg -r 120` every page, read each image, fix any clipping / blank / mis-ordered pages, re-render until clean. QA images stay in `/tmp/`.
 
-## Technical details
-- Browser: `browser--navigate_to_sandbox` + `browser--screenshot { full_page: true }` per route. `act` only used to (a) sign in and (b) open one exception drill-down + one reconciliation playback.
-- PDF: Python + ReportLab (Platypus). Letter landscape so screenshots stay legible. Images downscaled to fit content area with aspect preserved.
-- QA: `pdftoppm -jpeg -r 120` then read each page image; iterate until clean.
+## Cleanup
+After the PDF ships, revert the temporary demo bypass:
+- Migration to unset `is_demo` / `kyc_status` overrides on the walkthrough org/profile (or delete the demo user row).
+- Restore previous `auto_confirm_email` auth setting.
 
-## Open question (will ask once in build mode if unresolved)
-Do you have a demo login I should use, or should I use the in-app "Try demo" / seeded demo account if one exists? If neither is available, I'll deliver the public-site portion and stub the app section with a note.
-
-## Out of scope
-- No code changes to the app.
-- No new marketing copy — descriptions are pulled verbatim from existing `PageHeader` props.
+## Deliverable
+Single `<presentation-artifact>` pointing at `/mnt/documents/ReconIQ-Walkthrough.pdf`.

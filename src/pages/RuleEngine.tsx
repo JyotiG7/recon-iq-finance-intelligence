@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
-import { useMatchRules, type MatchRule, type RulePriority, type RuleScope, type RuleType } from "@/lib/stores/matchRules";
+import { useMatchRules, SEEDED_RULE_IDS, type MatchRule, type RulePriority, type RuleScope, type RuleType } from "@/lib/stores/matchRules";
+import { useDemoMode } from "@/lib/useDemoMode";
 import { entities as ENTITIES } from "@/lib/mock/data";
 import type { EntityCode } from "@/lib/types";
 import { cn } from "@/lib/utils";

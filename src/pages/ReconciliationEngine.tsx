@@ -43,7 +43,6 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { logAuditEvent } from "@/lib/audit";
-import { useAuth as useAuthCtx } from "@/app/AuthProvider";
 
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.
@@ -247,6 +246,18 @@ export default function ReconciliationEngine() {
         const value =
           Math.abs(sourceA.stats?.sumAmount ?? 0) + Math.abs(sourceB.stats?.sumAmount ?? 0);
         applyRunResult(activeReconId, { matched, total, exceptions, value, status: "in_progress" });
+        if (!isDemo) {
+          void logAuditEvent("reconciliation.run", activeReconId, {
+            reconciliation: reconItem?.name ?? activeReconId,
+            total,
+            matched,
+            exceptions,
+            exact: result.stats.exact,
+            fuzzy: result.stats.fuzzy,
+            many_to_many: result.stats.mm,
+            avg_confidence: result.stats.avgConfidence,
+          });
+        }
       }
       toast.success(`AI match complete · ${result.matches.length} matches`, {
         description: `${result.stats.exact} exact · ${result.stats.fuzzy} fuzzy · ${result.stats.mm} M:M · avg confidence ${result.stats.avgConfidence}%`,

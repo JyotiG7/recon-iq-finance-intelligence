@@ -362,7 +362,7 @@ function Heatmap() {
   const matrix = entities.map((e) => ({
     e,
     cells: types.map((t) => {
-      const recs = reconciliations.filter((r) => r.entity === e.code && r.type === t);
+      const recs = mockReconciliations.filter((r) => r.entity === e.code && r.type === t);
       const exc = recs.reduce((a, r) => a + r.exceptions, 0);
       const val = recs.reduce((a, r) => a + (r.exceptions > 0 ? r.value * 0.02 : 0), 0);
       return { type: t, exc, val };

@@ -322,7 +322,18 @@ export default function RuleEngine() {
         ))}
         {filtered.length === 0 && (
           <Card className="p-10 text-center text-sm text-muted-foreground">
-            No rules match the current filters.
+            {rules.length === 0 ? (
+              <div className="space-y-3">
+                <Settings2 className="size-6 mx-auto text-muted-foreground" />
+                <div className="font-medium text-foreground">No rules yet</div>
+                <div>Create matching rules to control how ReconIQ pairs transactions.</div>
+                <Button onClick={openCreate} className="gap-1.5 mx-auto">
+                  <Plus className="size-4" /> Create your first rule
+                </Button>
+              </div>
+            ) : (
+              "No rules match the current filters."
+            )}
           </Card>
         )}
       </div>

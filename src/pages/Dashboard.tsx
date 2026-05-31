@@ -30,6 +30,8 @@ import { LayoutDashboard } from "lucide-react";
 export default function Dashboard() {
   const isDemo = useDemoMode();
   const liveItems = useReconciliations((s) => s.items);
+  const { org: activeOrg } = useAuth();
+  const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
   // Demo accounts keep the rich seeded narrative. Real orgs see their own
   // reconciliations; if they haven't created any yet, show a focused empty
   // state so the page isn't blank.
@@ -40,6 +42,7 @@ export default function Dashboard() {
   const density = useDensity((s) => s.density);
   const toggleDensity = useDensity((s) => s.toggle);
   const [exportOpen, setExportOpen] = useState(false);
+
 
   const stats = useMemo(() => {
     const total = reconciliations.length || 1;

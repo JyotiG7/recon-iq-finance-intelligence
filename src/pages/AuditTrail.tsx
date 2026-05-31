@@ -96,6 +96,9 @@ export default function AuditTrail() {
 
   const all: AuditRow[] = useMemo(() => {
     if (liveRows.length > 0) return liveRows;
+    // Only surface the seeded demo audit trail for demo accounts. Real orgs
+    // with no live audit_events yet should see an empty state, not Acme rows.
+    if (!isDemo) return [];
     return mockAudit.map((e) => ({
       id: e.id,
       actor: { name: e.actor.name, role: e.actor.role },
@@ -107,7 +110,7 @@ export default function AuditTrail() {
       before: e.before,
       after: e.after,
     }));
-  }, [liveRows, mockAudit]);
+  }, [liveRows, mockAudit, isDemo]);
 
   const filtered = all.filter((e) => {
     if (!q) return true;

@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { persist, createJSONStorage } from "zustand/middleware";
+import { idbStorage } from "./persistStorage";
 import type { MatchRow } from "@/lib/types";
 import type { ParsedTxn } from "@/lib/recon/types";
 
@@ -9,7 +11,9 @@ import type { ParsedTxn } from "@/lib/recon/types";
  * without waiting for them to be persisted to the reconciliation record.
  *
  * Also persists the engine's match/unmatched output per reconId so navigating
- * away from the Matching Dashboard and back doesn't wipe the run results.
+ * away from the Matching Dashboard (or hard-refreshing) doesn't wipe the run
+ * results. Backed by IndexedDB via idbStorage; we cap each recon's rows to
+ * keep storage size bounded.
  */
 export interface EngineStats {
   total: number;
@@ -35,23 +39,48 @@ interface EngineStatsState {
   clearResults: (reconId: string) => void;
 }
 
-export const useEngineStats = create<EngineStatsState>((set) => ({
-  byRecon: {},
-  resultsByRecon: {},
-  set: (reconId, stats) =>
-    set((s) => ({ byRecon: { ...s.byRecon, [reconId]: stats } })),
-  clear: (reconId) =>
-    set((s) => {
-      const next = { ...s.byRecon };
-      delete next[reconId];
-      return { byRecon: next };
+// Cap each persisted recon's result rows to avoid blowing up localStorage /
+// IndexedDB on very large reconciliations. The full in-memory copy still
+// holds the complete set; persistence is best-effort.
+const ROW_CAP = 2000;
+const capResults = (r: EngineResults): EngineResults => ({
+  matches: r.matches.slice(0, ROW_CAP),
+  unmatchedA: r.unmatchedA.slice(0, ROW_CAP),
+  unmatchedB: r.unmatchedB.slice(0, ROW_CAP),
+  hasResults: r.hasResults,
+});
+
+export const useEngineStats = create<EngineStatsState>()(
+  persist(
+    (set) => ({
+      byRecon: {},
+      resultsByRecon: {},
+      set: (reconId, stats) =>
+        set((s) => ({ byRecon: { ...s.byRecon, [reconId]: stats } })),
+      clear: (reconId) =>
+        set((s) => {
+          const next = { ...s.byRecon };
+          delete next[reconId];
+          return { byRecon: next };
+        }),
+      setResults: (reconId, results) =>
+        set((s) => ({ resultsByRecon: { ...s.resultsByRecon, [reconId]: results } })),
+      clearResults: (reconId) =>
+        set((s) => {
+          const next = { ...s.resultsByRecon };
+          delete next[reconId];
+          return { resultsByRecon: next };
+        }),
     }),
-  setResults: (reconId, results) =>
-    set((s) => ({ resultsByRecon: { ...s.resultsByRecon, [reconId]: results } })),
-  clearResults: (reconId) =>
-    set((s) => {
-      const next = { ...s.resultsByRecon };
-      delete next[reconId];
-      return { resultsByRecon: next };
-    }),
-}));
+    {
+      name: "engine-stats-v1",
+      storage: createJSONStorage(() => idbStorage),
+      partialize: (s) => ({
+        byRecon: s.byRecon,
+        resultsByRecon: Object.fromEntries(
+          Object.entries(s.resultsByRecon).map(([k, v]) => [k, capResults(v)]),
+        ),
+      }),
+    },
+  ),
+);

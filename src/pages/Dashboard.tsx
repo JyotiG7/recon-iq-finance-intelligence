@@ -88,15 +88,26 @@ export default function Dashboard() {
     });
   }, [isDemo, liveItems, reconciliations]);
 
-  // Real orgs with zero reconciliations: focused empty state instead of mock-shaped page.
+  // Real orgs with zero reconciliations: keep the page header + a focused
+  // inline empty card instead of replacing the whole page or rendering
+  // mock-shaped sections with zero data.
   if (!isDemo && liveItems.length === 0) {
     return (
-      <EmptyState
-        icon={<LayoutDashboard className="size-6" />}
-        title="Your dashboard is empty"
-        description="Create a reconciliation and upload bank or ledger files to start. Once you run a match, KPIs, trends and alerts will appear here."
-        action={{ label: "Open Reconciliation Manager", to: "/reconciliations/manage" }}
-      />
+      <div data-density={density} className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
+        <PageHeader
+          eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
+          title="Financial Close — Command Center"
+          description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
+        />
+        <div className="mt-4 rounded-xl border border-border bg-surface-1 shadow-card">
+          <EmptyState
+            icon={<LayoutDashboard className="size-6" />}
+            title="No reconciliations yet"
+            description="Create a reconciliation and upload bank or ledger files to start. Once you run a match, KPIs, trends and alerts will appear here."
+            action={{ label: "Open Reconciliation Manager", to: "/reconciliations/manage" }}
+          />
+        </div>
+      </div>
     );
   }
 

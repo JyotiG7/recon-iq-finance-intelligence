@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { AlertTriangle, Sparkles, Check, X, MessageSquare, Paperclip, Filter, Search, ChevronRight, Clock, Bot, Send, FileText, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,9 @@ import { useExceptionRules } from "@/lib/stores/exceptionRules";
 import { useRole, can, roleMeta } from "@/lib/stores/role";
 import { fmtCurrency } from "@/lib/format";
 import { resolveCurrency } from "@/lib/recon/currency";
+import { useEngineStats } from "@/lib/stores/engineStats";
+import { buildExceptionFromMatch } from "@/lib/recon/buildException";
+import { useAuth } from "@/app/AuthProvider";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { ExceptionItem, RootCause } from "@/lib/types";

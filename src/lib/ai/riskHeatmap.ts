@@ -1,5 +1,6 @@
 import type { ExceptionItem, EntityCode } from "../types";
-import { entities } from "../mock/data";
+
+
 
 export type HeatDimension = "entity" | "category" | "rootCause";
 

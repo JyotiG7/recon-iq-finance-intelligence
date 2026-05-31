@@ -229,6 +229,11 @@ export default function AuditTrail() {
               </motion.li>
             );
           })}
+          {!loadingLive && filtered.length === 0 && (
+            <li className="p-10 text-center text-sm text-muted-foreground">
+              No audit events yet. Actions on reconciliations, exceptions and settings will appear here.
+            </li>
+          )}
         </ul>
       </div>
     </div>

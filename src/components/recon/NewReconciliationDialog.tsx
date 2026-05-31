@@ -94,11 +94,12 @@ function ReconFormFields({
                 <>
                   <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Your organisations</div>
                   {userOrgs.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>🏢 {o.name}</SelectItem>
+                    <SelectItem key={o.id} value={o.name}>🏢 {o.name}</SelectItem>
                   ))}
                   {isDemo && <div className="my-1 border-t border-border" />}
                 </>
               )}
+
               {isDemo && (
                 <>
                   <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Demo entities</div>

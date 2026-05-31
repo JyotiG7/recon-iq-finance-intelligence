@@ -195,41 +195,43 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Trend + AI insights */}
-      <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
-        <div className="col-span-12 lg:col-span-8 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close progression</div>
-              <div className="font-display text-lg font-semibold mt-0.5">% Reconciliations complete · last 4 closes</div>
+      {/* Trend + AI insights — demo narrative only (mock closeTrend) */}
+      {isDemo && (
+        <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
+          <div className="col-span-12 lg:col-span-8 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close progression</div>
+                <div className="font-display text-lg font-semibold mt-0.5">% Reconciliations complete · last 4 closes</div>
+              </div>
+              <div className="flex items-center gap-3 text-[11px]">
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ai" />Actual</span>
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-muted-foreground/40" />Target</span>
+              </div>
             </div>
-            <div className="flex items-center gap-3 text-[11px]">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ai" />Actual</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-muted-foreground/40" />Target</span>
+            <div className="h-[220px] density-h-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={closeTrend} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="g-ai" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--accent-ai))" stopOpacity={0.5} />
+                      <stop offset="100%" stopColor="hsl(var(--accent-ai))" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} domain={[0, 100]} />
+                  <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                  <Area type="monotone" dataKey="target" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" fill="transparent" strokeWidth={1.5} />
+                  <Area type="monotone" dataKey="complete" stroke="hsl(var(--accent-ai))" fill="url(#g-ai)" strokeWidth={2.5} />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
           </div>
-          <div className="h-[220px] density-h-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={closeTrend} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="g-ai" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--accent-ai))" stopOpacity={0.5} />
-                    <stop offset="100%" stopColor="hsl(var(--accent-ai))" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} domain={[0, 100]} />
-                <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
-                <Area type="monotone" dataKey="target" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" fill="transparent" strokeWidth={1.5} />
-                <Area type="monotone" dataKey="complete" stroke="hsl(var(--accent-ai))" fill="url(#g-ai)" strokeWidth={2.5} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
 
-        <div className="col-span-12 lg:col-span-4"><ClosePredictionCard /></div>
-      </div>
+          <div className="col-span-12 lg:col-span-4"><ClosePredictionCard /></div>
+        </div>
+      )}
 
       {/* Entity grid + heatmap */}
       <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">

@@ -235,7 +235,7 @@ export default function Dashboard() {
 
       {/* Entity grid + heatmap */}
       <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
-        <div className="col-span-12 lg:col-span-7 rounded-xl border border-border bg-surface-1 shadow-glass">
+        <div className={cn("col-span-12 rounded-xl border border-border bg-surface-1 shadow-glass", isDemo ? "lg:col-span-7" : "")}>
           <div className="flex items-center justify-between p-4 pb-2 density-pad">
             <div>
               <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Entity status</div>
@@ -274,24 +274,28 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Risk heatmap */}
-        <div className="col-span-12 lg:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Risk heatmap</div>
-              <div className="font-display text-lg font-semibold mt-0.5">Entity × recon-type</div>
+        {/* Risk heatmap — demo narrative only (uses mock entities × recons) */}
+        {isDemo && (
+          <div className="col-span-12 lg:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Risk heatmap</div>
+                <div className="font-display text-lg font-semibold mt-0.5">Entity × recon-type</div>
+              </div>
+              <span className="text-[10px] text-muted-foreground">intensity = exception value</span>
             </div>
-            <span className="text-[10px] text-muted-foreground">intensity = exception value</span>
+            <Heatmap />
           </div>
-          <Heatmap />
-        </div>
+        )}
       </div>
 
-      {/* Live activity + insights */}
-      <div className="grid grid-cols-12 gap-4">
-        <div className="col-span-12 lg:col-span-7"><ActivityFeed /></div>
-        <div className="col-span-12 lg:col-span-5 min-h-[420px]"><LiveActivityStream /></div>
-      </div>
+      {/* Live activity + insights — demo narrative only (hardcoded events) */}
+      {isDemo && (
+        <div className="grid grid-cols-12 gap-4">
+          <div className="col-span-12 lg:col-span-7"><ActivityFeed /></div>
+          <div className="col-span-12 lg:col-span-5 min-h-[420px]"><LiveActivityStream /></div>
+        </div>
+      )}
     </div>
   );
 }

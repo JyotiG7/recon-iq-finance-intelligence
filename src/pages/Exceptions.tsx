@@ -82,6 +82,41 @@ export default function Exceptions() {
   const canApprove = can(role, "approve_exception");
   const { policyTolerance, rules } = useExceptionRules();
 
+  // Re-hydrate exceptions from any persisted rejected matches in the engine
+  // results store. Without this, a tab change or hard refresh wipes the live
+  // exception list because the exceptions store is in-memory only.
+  const upsertException = useExceptions((s) => s.upsertItem);
+  const resultsByRecon = useEngineStats((s) => s.resultsByRecon);
+  const { org } = useAuth();
+  useEffect(() => {
+    const existingIds = new Set(allItems.map((e) => e.id));
+    Object.entries(resultsByRecon).forEach(([reconId, res]) => {
+      const recon = useReconciliations.getState().items.find((r) => r.id === reconId);
+      const reconCurrency = resolveCurrency({
+        reconDefault: recon?.currency,
+        fallback: recon?.currency || "USD",
+      });
+      for (const m of res.matches) {
+        if (m.status !== "rejected") continue;
+        const id = `EXC-${m.id}`;
+        if (existingIds.has(id)) continue;
+        upsertException(
+          buildExceptionFromMatch({
+            match: m,
+            reconCurrency,
+            reconItem: recon ?? null,
+            org: org ?? null,
+            activeReconId: reconId,
+            roleLabel: "System",
+          }),
+        );
+      }
+    });
+    // Only run when persisted results change — not on every items mutation,
+    // otherwise we'd churn on every upsert.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultsByRecon, org]);
+
   const [view, setView] = useState<"list" | "graph">("list");
   const [impactView, setImpactView] = useState<"impact" | "non_impact" | "both">("impact");
   const [categoryFilter, setCategoryFilter] = useState<"all" | ExceptionCategory>("all");

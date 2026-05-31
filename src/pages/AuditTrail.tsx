@@ -41,8 +41,9 @@ function categoryFor(action: string): string {
   if (action.startsWith("match")) return "match";
   if (action.startsWith("exception")) return "exception";
   if (action.startsWith("approval")) return "approval";
-  if (action.startsWith("upload")) return "upload";
+  if (action.startsWith("upload") || action.startsWith("ingest")) return "upload";
   if (action.startsWith("org_metadata") || action.startsWith("rule") || action.startsWith("organization")) return "config";
+  if (action.startsWith("reconciliation")) return "match";
   return "auth";
 }
 

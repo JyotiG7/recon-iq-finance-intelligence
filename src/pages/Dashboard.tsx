@@ -200,7 +200,14 @@ export default function Dashboard() {
 
       {/* Hero: readiness + KPIs */}
       <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
-        <ReadinessCard score={stats.readinessScore} pctComplete={stats.pctComplete} />
+        <ReadinessCard
+          score={stats.readinessScore}
+          pctComplete={stats.pctComplete}
+          isDemo={isDemo}
+          daysLeft={readiness.daysLeft}
+          atRiskEntities={readiness.atRisk}
+          totalEntities={readiness.totalEntities}
+        />
         <div className="col-span-12 lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard label="Auto-match rate" value={`${stats.autoMatchRate.toFixed(1)}%`} icon={Zap} accent="ai"
             delta={isDemo ? { dir: "up", value: "+4.1pp", tone: "good" } : undefined}
@@ -210,10 +217,11 @@ export default function Dashboard() {
             hint={isDemo ? "across 6 entities" : `across ${byEntity.length} ${byEntity.length === 1 ? "entity" : "entities"}`}
             accent="warning" />
           <KpiCard label="Financial impact"
-            value={isDemo ? fmtCurrency(2_412_840, "USD", true) : fmtCurrency(reconciliations.reduce((a, r) => a + (r.value ?? 0), 0), "USD", true)}
+            value={fmtMultiCurrency(financialBuckets)}
             icon={TrendingUp}
             delta={isDemo ? { dir: "down", value: "−18%", tone: "good" } : undefined}
-            hint={isDemo ? "exception value" : "total recon value"} />
+            hint={isDemo ? "exception value" : financialBuckets.length > 1 ? `${financialBuckets.length} currencies` : "total recon value"} />
+
           <KpiCard label="SLA breaches" value={String(stats.breached)} icon={Clock} accent="danger"
             delta={isDemo ? { dir: "up", value: "+1", tone: "bad" } : undefined}
             hint={isDemo ? "needs attention" : stats.breached > 0 ? "needs attention" : "none"} />

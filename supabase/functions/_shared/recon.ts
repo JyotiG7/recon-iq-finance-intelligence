@@ -34,6 +34,33 @@ export async function getUserClient(req: Request): Promise<{ supabase: SupabaseC
   return { supabase, userId: u.user.id, orgId };
 }
 
+export function getServiceClient(): SupabaseClient {
+  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+
+export async function recordAuditEvent(
+  orgId: string,
+  userId: string | null,
+  action: string,
+  target: string | null,
+  details: Record<string, unknown> = {},
+) {
+  const svc = getServiceClient();
+  const actorLabel = userId
+    ? await svc.from("profiles").select("full_name, email").eq("id", userId).maybeSingle()
+    : { data: null };
+  const label = actorLabel.data?.full_name ?? actorLabel.data?.email ?? null;
+  const { error } = await svc.from("audit_events").insert({
+    organization_id: orgId,
+    actor: userId,
+    actor_label: label,
+    action,
+    target,
+    details,
+  });
+  if (error) console.error("[audit] insert failed", error.message);
+}
+
 // --- Normalization (ported from src/lib/recon/normalize.ts) ---
 export function normalizeReference(raw: unknown): string {
   if (raw == null) return "";

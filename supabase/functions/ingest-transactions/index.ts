@@ -1,4 +1,4 @@
-import { corsHeaders, dedupeHash, getUserClient, json, normalizeAmount, normalizeDate, normalizeReference } from "../_shared/recon.ts";
+import { corsHeaders, dedupeHash, getUserClient, json, normalizeAmount, normalizeDate, normalizeReference, recordAuditEvent } from "../_shared/recon.ts";
 
 interface Body {
   side: "A" | "B";
@@ -92,12 +92,12 @@ Deno.serve(async (req) => {
     duplicates += chunk.length - (data?.length ?? 0);
   }
 
-  await supabase.from("audit_events").insert({
-    organization_id: orgId,
-    actor: userId,
-    action: "ingest_transactions",
-    target: uv.id,
-    details: { side: body.side, source_file: body.source_file, inserted, duplicates, invalid: invalid.length },
+  await recordAuditEvent(orgId, userId, "upload.ingested", uv.id, {
+    side: body.side,
+    source_file: body.source_file,
+    inserted,
+    duplicates,
+    invalid: invalid.length,
   });
 
   return json({ upload_version_id: uv.id, total: body.rows.length, inserted, duplicates, invalid });

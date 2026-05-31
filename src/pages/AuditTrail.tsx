@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { Search, Download, Bot, User, Shield, ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,12 +37,26 @@ interface AuditRow {
   after?: unknown;
 }
 
+interface AuditEventPayload {
+  id: string;
+  actor: string | null;
+  actor_label: string | null;
+  action: string;
+  target: string | null;
+  details: { changes?: Record<string, FieldChange> } | null;
+  created_at: string;
+  organization_id: string;
+}
+
+interface OrgNameRow { id: string; name: string }
+
 function categoryFor(action: string): string {
   if (action.startsWith("match")) return "match";
   if (action.startsWith("exception")) return "exception";
   if (action.startsWith("approval")) return "approval";
-  if (action.startsWith("upload")) return "upload";
+  if (action.startsWith("upload") || action.startsWith("ingest")) return "upload";
   if (action.startsWith("org_metadata") || action.startsWith("rule") || action.startsWith("organization")) return "config";
+  if (action.startsWith("reconciliation")) return "match";
   return "auth";
 }
 
@@ -60,17 +74,17 @@ export default function AuditTrail() {
 
   const canRevert = isSuperAdmin || membership?.role === "owner" || membership?.role === "admin";
 
-  const loadLive = async () => {
-    if (!activeOrg?.id) return;
+  const loadLive = useCallback(async () => {
+    if (!activeOrg?.id) {
+      setLiveRows([]);
+      return;
+    }
     setLoadingLive(true);
     try {
-      const { data } = await supabase
-        .from("audit_events")
-        .select("id, action, target, details, created_at, actor, actor_label, organization_id")
-        .eq("organization_id", activeOrg.id)
-        .order("created_at", { ascending: false })
-        .limit(200);
-      const rows: AuditRow[] = ((data ?? []) as any[]).map((r) => ({
+      const { data, error } = await supabase.functions.invoke("audit-events", { method: "GET" });
+      if (error) throw error;
+      const events = ((data as { events?: AuditEventPayload[] } | null)?.events ?? []);
+      const rows: AuditRow[] = events.map((r) => ({
         id: r.id,
         actor: { name: r.actor_label ?? (r.actor ? r.actor.slice(0, 8) : "System"), role: r.actor ? "human" : "system" },
         action: r.action,
@@ -85,14 +99,18 @@ export default function AuditTrail() {
       // Load org names for parent_entity prettification
       const { data: orgs } = await supabase.from("organizations").select("id, name");
       const map: Record<string, string> = {};
-      for (const o of (orgs ?? []) as any[]) map[o.id] = o.name;
+      for (const o of (orgs ?? []) as OrgNameRow[]) map[o.id] = o.name;
       setOrgNames(map);
+    } catch (err) {
+      console.error("[audit] load failed", err);
+      toast.error("Audit trail could not load", { description: (err as Error).message });
+      setLiveRows([]);
     } finally {
       setLoadingLive(false);
     }
-  };
+  }, [activeOrg?.id]);
 
-  useEffect(() => { loadLive(); /* eslint-disable-next-line */ }, [activeOrg?.id]);
+  useEffect(() => { void loadLive(); }, [loadLive]);
 
   const all: AuditRow[] = useMemo(() => {
     if (liveRows.length > 0) return liveRows;
@@ -134,21 +152,21 @@ export default function AuditTrail() {
     setReverting(row.id);
     try {
       if (row.action === "org_metadata.created") {
-        const { error } = await (supabase as any).from("org_metadata").delete().eq("organization_id", orgId);
+        const { error } = await supabase.from("org_metadata").delete().eq("organization_id", orgId);
         if (error) throw error;
         useOrgMetadata.getState().remove(orgId);
       } else {
         // Build a draft from "from" values for the fields in the changeset; merge
         // with current row so untouched fields are preserved.
-        const { data: cur } = await (supabase as any).from("org_metadata").select("*").eq("organization_id", orgId).maybeSingle();
-        const merged: any = { ...(cur ?? { organization_id: orgId }) };
+        const { data: cur } = await supabase.from("org_metadata").select("*").eq("organization_id", orgId).maybeSingle();
+        const merged: Record<string, unknown> = { ...(cur ?? { organization_id: orgId }) };
         for (const [field, ch] of Object.entries(row.details.changes)) {
           merged[field] = ch.from ?? null;
         }
         // Use toDbRow to coerce + validate
-        const extras = fromDbRow(merged);
+        const extras = fromDbRow(merged as Parameters<typeof fromDbRow>[0]);
         const payload = toDbRow(orgId, extras);
-        const { error } = await (supabase as any).from("org_metadata").upsert(payload, { onConflict: "organization_id" });
+        const { error } = await supabase.from("org_metadata").upsert(payload, { onConflict: "organization_id" });
         if (error) throw error;
         setOrgExtras(orgId, extras);
       }

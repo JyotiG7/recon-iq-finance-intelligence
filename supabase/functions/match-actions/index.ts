@@ -1,4 +1,4 @@
-import { corsHeaders, getUserClient, json } from "../_shared/recon.ts";
+import { corsHeaders, getUserClient, json, recordAuditEvent } from "../_shared/recon.ts";
 
 interface Body { match_id: string; action: "approve" | "reject" | "comment"; comment?: string; }
 
@@ -40,10 +40,7 @@ Deno.serve(async (req) => {
   await supabase.from("match_actions").insert({
     organization_id: orgId, match_id: body.match_id, actor: userId, action: body.action, comment: body.comment,
   });
-  await supabase.from("audit_events").insert({
-    organization_id: orgId, actor: userId, action: `match_${body.action}`, target: body.match_id,
-    details: { comment: body.comment ?? null },
-  });
+  await recordAuditEvent(orgId, userId, `match.${body.action}`, body.match_id, { comment: body.comment ?? null });
 
   return json({ ok: true });
 });

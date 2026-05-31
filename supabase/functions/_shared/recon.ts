@@ -34,6 +34,33 @@ export async function getUserClient(req: Request): Promise<{ supabase: SupabaseC
   return { supabase, userId: u.user.id, orgId };
 }
 
+export function getServiceClient(): SupabaseClient {
+  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+}
+
+export async function recordAuditEvent(
+  orgId: string,
+  userId: string | null,
+  action: string,
+  target: string | null,
+  details: Record<string, unknown> = {},
+) {
+  const svc = getServiceClient();
+  const actorLabel = userId
+    ? await svc.from("profiles").select("full_name, email").eq("id", userId).maybeSingle()
+    : { data: null };
+  const label = actorLabel.data?.full_name ?? actorLabel.data?.email ?? null;
+  const { error } = await svc.from("audit_events").insert({
+    organization_id: orgId,
+    actor: userId,
+    actor_label: label,
+    action,
+    target,
+    details,
+  });
+  if (error) console.error("[audit] insert failed", error.message);
+}
+
 // --- Normalization (ported from src/lib/recon/normalize.ts) ---
 export function normalizeReference(raw: unknown): string {
   if (raw == null) return "";
@@ -65,9 +92,9 @@ export function normalizeDate(raw: unknown): string | null {
   }
   const s = String(raw).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  const m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
   if (m) {
-    let [, a, b, y] = m;
+    const [, a, b, y] = m;
     let yr = parseInt(y, 10);
     if (yr < 100) yr += 2000;
     const first = parseInt(a, 10);

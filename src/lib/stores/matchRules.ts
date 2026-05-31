@@ -128,15 +128,14 @@ async function auditRule(
 ) {
   if (!ctx.orgId || ctx.isDemo) return;
   try {
-    const { data: u } = await supabase.auth.getUser();
-    await supabase.from("audit_events").insert({
-      organization_id: ctx.orgId,
-      actor: u?.user?.id ?? null,
-      actor_label: ctx.actorLabel ?? u?.user?.email ?? null,
+    await supabase.functions.invoke("audit-events", {
+      method: "POST",
+      body: {
       action,
       target,
-      details: details as never,
-    }).throwOnError();
+        details,
+      },
+    });
   } catch (e) {
     console.error("[matchRules] audit failed", e);
   }

@@ -211,14 +211,13 @@ const syncAudit = async (
   details: Record<string, unknown>,
 ) => {
   try {
-    const { data: userData } = await supabase.auth.getUser();
-    const actor = userData?.user?.id ?? null;
-    const { error } = await supabase.from("audit_events").insert({
-      organization_id: orgId,
-      actor,
+    const { error } = await supabase.functions.invoke("audit-events", {
+      method: "POST",
+      body: {
       action,
       target,
-      details: details as never,
+        details,
+      },
     });
     if (error) throw error;
   } catch (e) {

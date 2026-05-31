@@ -159,74 +159,87 @@ export default function Dashboard() {
 
       <ExportBoardPackDialog open={exportOpen} onOpenChange={setExportOpen} />
 
-      {/* Command Center KPI strip */}
-      <div className="mb-4">
-        <CommandCenterKpis />
-      </div>
+      {/* Command Center KPI strip — demo narrative only */}
+      {isDemo && (
+        <div className="mb-4">
+          <CommandCenterKpis />
+        </div>
+      )}
 
-      {/* CFO board panel */}
-      <div className="mb-3 density-mb">
-        <CfoBoardPanel />
-      </div>
+      {/* CFO board panel — demo narrative only */}
+      {isDemo && (
+        <div className="mb-3 density-mb">
+          <CfoBoardPanel />
+        </div>
+      )}
 
       {/* Hero: readiness + KPIs */}
       <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
         <ReadinessCard score={stats.readinessScore} pctComplete={stats.pctComplete} />
         <div className="col-span-12 lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard label="Auto-match rate" value={`${stats.autoMatchRate.toFixed(1)}%`} icon={Zap} accent="ai"
-            delta={{ dir: "up", value: "+4.1pp", tone: "good" }} hint="vs last close" />
+            delta={isDemo ? { dir: "up", value: "+4.1pp", tone: "good" } : undefined}
+            hint={isDemo ? "vs last close" : `${stats.matched} of ${stats.totalTx} matched`} />
           <KpiCard label="Open exceptions" value={String(stats.exceptions)} icon={AlertTriangle}
-            delta={{ dir: "down", value: "−12", tone: "good" }} hint="across 6 entities" accent="warning" />
-          <KpiCard label="Financial impact" value={fmtCurrency(2_412_840, "USD", true)} icon={TrendingUp}
-            delta={{ dir: "down", value: "−18%", tone: "good" }} hint="exception value" />
+            delta={isDemo ? { dir: "down", value: "−12", tone: "good" } : undefined}
+            hint={isDemo ? "across 6 entities" : `across ${byEntity.length} ${byEntity.length === 1 ? "entity" : "entities"}`}
+            accent="warning" />
+          <KpiCard label="Financial impact"
+            value={isDemo ? fmtCurrency(2_412_840, "USD", true) : fmtCurrency(reconciliations.reduce((a, r) => a + (r.value ?? 0), 0), "USD", true)}
+            icon={TrendingUp}
+            delta={isDemo ? { dir: "down", value: "−18%", tone: "good" } : undefined}
+            hint={isDemo ? "exception value" : "total recon value"} />
           <KpiCard label="SLA breaches" value={String(stats.breached)} icon={Clock} accent="danger"
-            delta={{ dir: "up", value: "+1", tone: "bad" }} hint="needs attention" />
+            delta={isDemo ? { dir: "up", value: "+1", tone: "bad" } : undefined}
+            hint={isDemo ? "needs attention" : stats.breached > 0 ? "needs attention" : "none"} />
         </div>
       </div>
 
-      {/* Trend + AI insights */}
-      <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
-        <div className="col-span-12 lg:col-span-8 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close progression</div>
-              <div className="font-display text-lg font-semibold mt-0.5">% Reconciliations complete · last 4 closes</div>
+      {/* Trend + AI insights — demo narrative only (mock closeTrend) */}
+      {isDemo && (
+        <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
+          <div className="col-span-12 lg:col-span-8 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Close progression</div>
+                <div className="font-display text-lg font-semibold mt-0.5">% Reconciliations complete · last 4 closes</div>
+              </div>
+              <div className="flex items-center gap-3 text-[11px]">
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ai" />Actual</span>
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-muted-foreground/40" />Target</span>
+              </div>
             </div>
-            <div className="flex items-center gap-3 text-[11px]">
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-ai" />Actual</span>
-              <span className="flex items-center gap-1.5"><span className="size-2 rounded-sm bg-muted-foreground/40" />Target</span>
+            <div className="h-[220px] density-h-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={closeTrend} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="g-ai" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="hsl(var(--accent-ai))" stopOpacity={0.5} />
+                      <stop offset="100%" stopColor="hsl(var(--accent-ai))" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} domain={[0, 100]} />
+                  <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                  <Area type="monotone" dataKey="target" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" fill="transparent" strokeWidth={1.5} />
+                  <Area type="monotone" dataKey="complete" stroke="hsl(var(--accent-ai))" fill="url(#g-ai)" strokeWidth={2.5} />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
           </div>
-          <div className="h-[220px] density-h-chart">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={closeTrend} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="g-ai" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--accent-ai))" stopOpacity={0.5} />
-                    <stop offset="100%" stopColor="hsl(var(--accent-ai))" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} domain={[0, 100]} />
-                <Tooltip contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
-                <Area type="monotone" dataKey="target" stroke="hsl(var(--muted-foreground))" strokeDasharray="4 4" fill="transparent" strokeWidth={1.5} />
-                <Area type="monotone" dataKey="complete" stroke="hsl(var(--accent-ai))" fill="url(#g-ai)" strokeWidth={2.5} />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
 
-        <div className="col-span-12 lg:col-span-4"><ClosePredictionCard /></div>
-      </div>
+          <div className="col-span-12 lg:col-span-4"><ClosePredictionCard /></div>
+        </div>
+      )}
 
       {/* Entity grid + heatmap */}
       <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
-        <div className="col-span-12 lg:col-span-7 rounded-xl border border-border bg-surface-1 shadow-glass">
+        <div className={cn("col-span-12 rounded-xl border border-border bg-surface-1 shadow-glass", isDemo ? "lg:col-span-7" : "")}>
           <div className="flex items-center justify-between p-4 pb-2 density-pad">
             <div>
               <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Entity status</div>
-              <div className="font-display text-lg font-semibold mt-0.5">6 entities · {currentPeriod}</div>
+              <div className="font-display text-lg font-semibold mt-0.5">{byEntity.length} {byEntity.length === 1 ? "entity" : "entities"} · {currentPeriod}</div>
             </div>
             <Link to="/reconciliations" className="text-[12px] text-ai hover:underline inline-flex items-center gap-1">View all <ArrowUpRight className="size-3" /></Link>
           </div>
@@ -261,24 +274,28 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Risk heatmap */}
-        <div className="col-span-12 lg:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Risk heatmap</div>
-              <div className="font-display text-lg font-semibold mt-0.5">Entity × recon-type</div>
+        {/* Risk heatmap — demo narrative only (uses mock entities × recons) */}
+        {isDemo && (
+          <div className="col-span-12 lg:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass p-4 density-card">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Risk heatmap</div>
+                <div className="font-display text-lg font-semibold mt-0.5">Entity × recon-type</div>
+              </div>
+              <span className="text-[10px] text-muted-foreground">intensity = exception value</span>
             </div>
-            <span className="text-[10px] text-muted-foreground">intensity = exception value</span>
+            <Heatmap />
           </div>
-          <Heatmap />
-        </div>
+        )}
       </div>
 
-      {/* Live activity + insights */}
-      <div className="grid grid-cols-12 gap-4">
-        <div className="col-span-12 lg:col-span-7"><ActivityFeed /></div>
-        <div className="col-span-12 lg:col-span-5 min-h-[420px]"><LiveActivityStream /></div>
-      </div>
+      {/* Live activity + insights — demo narrative only (hardcoded events) */}
+      {isDemo && (
+        <div className="grid grid-cols-12 gap-4">
+          <div className="col-span-12 lg:col-span-7"><ActivityFeed /></div>
+          <div className="col-span-12 lg:col-span-5 min-h-[420px]"><LiveActivityStream /></div>
+        </div>
+      )}
     </div>
   );
 }

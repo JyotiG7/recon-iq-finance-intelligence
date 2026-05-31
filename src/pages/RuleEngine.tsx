@@ -100,21 +100,7 @@ function buildPreview(d: Draft): string[] {
   return out;
 }
 
-import { useDemoMode } from "@/lib/useDemoMode";
-import { EmptyState } from "@/components/shared/EmptyState";
-
 export default function RuleEngine() {
-  const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<Settings2 className="size-6" />}
-        title="No rules yet"
-        description="Create matching rules once you have data flowing through your reconciliations."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
-    );
-  }
   const { rules, add, update, remove, toggle, reorder } = useMatchRules();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);

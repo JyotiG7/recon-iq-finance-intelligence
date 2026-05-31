@@ -523,8 +523,11 @@ function RuleDialog({
             </div>
             <Field label="Entity filter (empty = all)">
               <div className="flex flex-wrap gap-1.5">
-                {ENTITIES.map((e) => {
-                  const active = draft.entities.includes(e.code);
+                {entityChoices.length === 0 && (
+                  <span className="text-xs text-muted-foreground">No entities yet — create a reconciliation first.</span>
+                )}
+                {entityChoices.map((e) => {
+                  const active = draft.entities.includes(e.code as EntityCode);
                   return (
                     <button
                       key={e.code}
@@ -534,7 +537,7 @@ function RuleDialog({
                           ...draft,
                           entities: active
                             ? draft.entities.filter((c) => c !== e.code)
-                            : [...draft.entities, e.code],
+                            : [...draft.entities, e.code as EntityCode],
                         })
                       }
                       className={cn(
@@ -544,10 +547,11 @@ function RuleDialog({
                           : "bg-background hover:bg-muted border-border",
                       )}
                     >
-                      {e.flag} {e.code}
+                      {e.label}
                     </button>
                   );
                 })}
+
               </div>
             </Field>
           </TabsContent>

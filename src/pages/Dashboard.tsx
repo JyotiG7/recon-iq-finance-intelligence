@@ -5,7 +5,8 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { PageHeader } from "@/components/shared/PageHeader";
 import { KpiCard } from "@/components/shared/KpiCard";
 import { ReconStatusBadge } from "@/components/shared/StatusBadges";
-import { entities, reconciliations, aiInsights, closeTrend, currentPeriod } from "@/lib/mock/data";
+import { entities, reconciliations as mockReconciliations, aiInsights, closeTrend, currentPeriod } from "@/lib/mock/data";
+import { useReconciliations } from "@/lib/stores/reconciliations";
 import { fmtCurrency } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { useRole, roleMeta } from "@/lib/stores/role";
@@ -25,16 +26,12 @@ import { LayoutDashboard } from "lucide-react";
 
 export default function Dashboard() {
   const isDemo = useDemoMode();
-  if (!isDemo) {
-    return (
-      <EmptyState
-        icon={<LayoutDashboard className="size-6" />}
-        title="Your dashboard is empty"
-        description="Upload bank or ledger files to start your first reconciliation. Once you run a match, KPIs, trends and alerts will appear here."
-        action={{ label: "Upload data", to: "/upload" }}
-      />
-    );
-  }
+  const liveItems = useReconciliations((s) => s.items);
+  // Demo accounts keep the rich seeded narrative. Real orgs see their own
+  // reconciliations; if they haven't created any yet, show a focused empty
+  // state so the page isn't blank.
+  const reconciliations = isDemo ? mockReconciliations : liveItems;
+  const hasReal = !isDemo && liveItems.length > 0;
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
   const density = useDensity((s) => s.density);
@@ -42,29 +39,66 @@ export default function Dashboard() {
   const [exportOpen, setExportOpen] = useState(false);
 
   const stats = useMemo(() => {
-    const total = reconciliations.length;
+    const total = reconciliations.length || 1;
     const complete = reconciliations.filter((r) => r.status === "complete").length;
-    const exceptions = reconciliations.reduce((a, r) => a + r.exceptions, 0);
-    const matched = reconciliations.reduce((a, r) => a + r.matched, 0);
-    const totalTx = reconciliations.reduce((a, r) => a + r.total, 0);
+    const exceptions = reconciliations.reduce((a, r) => a + (r.exceptions ?? 0), 0);
+    const matched = reconciliations.reduce((a, r) => a + (r.matched ?? 0), 0);
+    const totalTx = reconciliations.reduce((a, r) => a + (r.total ?? 0), 0) || 1;
     const blocked = reconciliations.filter((r) => r.status === "blocked").length;
-    const breached = reconciliations.filter((r) => r.hoursToSla < 0).length;
+    const breached = reconciliations.filter((r) => (r.hoursToSla ?? 0) < 0).length;
     return {
       total, complete, exceptions, matched, totalTx, blocked, breached,
       pctComplete: Math.round((complete / total) * 100),
       autoMatchRate: ((matched / totalTx) * 100),
-      readinessScore: 73,
+      readinessScore: isDemo ? 73 : Math.max(0, Math.min(100, Math.round((complete / total) * 100))),
     };
-  }, []);
+  }, [reconciliations, isDemo]);
 
-  // entity rollup
-  const byEntity = entities.map((e) => {
-    const recs = reconciliations.filter((r) => r.entity === e.code);
-    const done = recs.filter((r) => r.status === "complete").length;
-    const exc = recs.reduce((a, r) => a + r.exceptions, 0);
-    const breach = recs.some((r) => r.hoursToSla < 0);
-    return { entity: e, total: recs.length, done, exc, breach, progress: recs.length ? Math.round((done / recs.length) * 100) : 0 };
-  });
+  // entity rollup — use mock entities for demo (rich) or derive from live recons.
+  const byEntity = useMemo(() => {
+    if (isDemo) {
+      return entities.map((e) => {
+        const recs = reconciliations.filter((r) => r.entity === e.code);
+        const done = recs.filter((r) => r.status === "complete").length;
+        const exc = recs.reduce((a, r) => a + (r.exceptions ?? 0), 0);
+        const breach = recs.some((r) => (r.hoursToSla ?? 0) < 0);
+        return { entity: e, total: recs.length, done, exc, breach, progress: recs.length ? Math.round((done / recs.length) * 100) : 0 };
+      });
+    }
+    // Live: group by the recon's entity field directly.
+    const groups = new Map<string, typeof liveItems>();
+    for (const r of liveItems) {
+      const key = r.entity || "—";
+      const arr = groups.get(key) ?? [];
+      arr.push(r);
+      groups.set(key, arr);
+    }
+    return Array.from(groups.entries()).map(([code, recs]) => {
+      const done = recs.filter((r) => r.status === "complete").length;
+      const exc = recs.reduce((a, r) => a + (r.exceptions ?? 0), 0);
+      const breach = recs.some((r) => (r.hoursToSla ?? 0) < 0);
+      return {
+        entity: { code, name: code, region: "—", currency: recs[0]?.currency ?? "—", flag: "🏢", owner: recs[0]?.owner ?? "—" },
+        total: recs.length,
+        done,
+        exc,
+        breach,
+        progress: recs.length ? Math.round((done / recs.length) * 100) : 0,
+      };
+    });
+  }, [isDemo, liveItems, reconciliations]);
+
+  // Real orgs with zero reconciliations: focused empty state instead of mock-shaped page.
+  if (!isDemo && liveItems.length === 0) {
+    return (
+      <EmptyState
+        icon={<LayoutDashboard className="size-6" />}
+        title="Your dashboard is empty"
+        description="Create a reconciliation and upload bank or ledger files to start. Once you run a match, KPIs, trends and alerts will appear here."
+        action={{ label: "Open Reconciliation Manager", to: "/reconciliations/manage" }}
+      />
+    );
+  }
 
   return (
     <div data-density={density} className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">

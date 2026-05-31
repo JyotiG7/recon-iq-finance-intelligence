@@ -19,6 +19,8 @@ interface ExceptionState {
   audit: AuditEvent[];
   analyses: Record<string, RootCauseAnalysis>;
   manualCategoryOverrides: Record<string, ExceptionCategory>;
+  hydrated: boolean;
+  hydrate: (isDemo: boolean) => void;
   setStatus: (id: string, status: ExceptionStatus, actor: { name: string; role: Role }) => void;
   addComment: (id: string, comment: ExceptionItem["comments"][number]) => void;
   approveLevel: (id: string, level: number, actor: { name: string; role: Role }) => void;
@@ -31,12 +33,24 @@ interface ExceptionState {
 
 
 
-export const useExceptions = create<ExceptionState>((set) => ({
-  items: seedExc,
-  audit: seedAudit,
+export const useExceptions = create<ExceptionState>((set, get) => ({
+  // Start empty — real orgs should never see demo Acme exceptions. Demo accounts
+  // get the seeded narrative via the `hydrate(true)` call from AppShell.
+  items: [],
+  audit: [],
   analyses: {},
   manualCategoryOverrides: {},
+  hydrated: false,
+  hydrate: (isDemo) => {
+    if (get().hydrated) return;
+    set({
+      items: isDemo ? seedExc : [],
+      audit: isDemo ? seedAudit : [],
+      hydrated: true,
+    });
+  },
   setAnalysis: (id, a) => set((s) => ({ analyses: { ...s.analyses, [id]: a } })),
+
   setCategoryOverride: (id, category, actor) =>
     set((s) => {
       const next = { ...s.manualCategoryOverrides };

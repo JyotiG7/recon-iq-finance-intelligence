@@ -94,11 +94,12 @@ function ReconFormFields({
                 <>
                   <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Your organisations</div>
                   {userOrgs.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>🏢 {o.name}</SelectItem>
+                    <SelectItem key={o.id} value={o.name}>🏢 {o.name}</SelectItem>
                   ))}
                   {isDemo && <div className="my-1 border-t border-border" />}
                 </>
               )}
+
               {isDemo && (
                 <>
                   <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">Demo entities</div>
@@ -180,7 +181,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
   const select = useReconciliations((s) => s.select);
   const { userOrgs, ownerOptions, periods, orgExtras, activeOrg, isDemo } = useReconFormHelpers(open);
 
-  const defaultEntity = () => (isDemo ? entities[0].code : activeOrg?.id ?? userOrgs[0]?.id ?? "");
+  const defaultEntity = () => (isDemo ? entities[0].code : activeOrg?.name ?? userOrgs[0]?.name ?? "");
   const defaultOwner = () => ownerOptions[0] ?? (isDemo ? entities[0].owner : "");
   const defaultCurrency = () => orgExtras?.defaultCurrency ?? (isDemo ? entities[0].currency : "USD");
 

@@ -22,8 +22,11 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Separator } from "@/components/ui/separator";
 import { useMatchRules, SEEDED_RULE_IDS, type MatchRule, type RulePriority, type RuleScope, type RuleType } from "@/lib/stores/matchRules";
 import { useDemoMode } from "@/lib/useDemoMode";
-import { entities as ENTITIES } from "@/lib/mock/data";
+import { useReconciliations } from "@/lib/stores/reconciliations";
+import { useAuth } from "@/app/AuthProvider";
+import { entities as DEMO_ENTITIES } from "@/lib/mock/data";
 import type { EntityCode } from "@/lib/types";
+
 import { cn } from "@/lib/utils";
 import { toast } from "@/hooks/use-toast";
 import { ExecutionPanel } from "@/components/recon/ExecutionPanel";
@@ -104,6 +107,20 @@ function buildPreview(d: Draft): string[] {
 export default function RuleEngine() {
   const { rules: allRules, add, update, remove, toggle, reorder } = useMatchRules();
   const isDemo = useDemoMode();
+  const { org: activeOrg } = useAuth();
+  const recons = useReconciliations((s) => s.items);
+
+  // Entity chips: demo mode uses Acme fixtures; real orgs derive from their
+  // own reconciliations (distinct `entity`), with the active org name as a
+  // guaranteed fallback so the filter is never empty.
+  const entityChoices = useMemo(() => {
+    if (isDemo) return DEMO_ENTITIES.map((e) => ({ code: e.code, label: `${e.flag} ${e.code}` }));
+    const distinct = new Set<string>();
+    for (const r of recons) if (r.entity) distinct.add(r.entity);
+    if (activeOrg?.name) distinct.add(activeOrg.name);
+    return Array.from(distinct).map((code) => ({ code, label: `🏢 ${code}` }));
+  }, [isDemo, recons, activeOrg?.name]);
+
   // Real orgs must not see demo-seeded rules ("AR Distributors", "Stripe payouts", etc.).
   const rules = useMemo(
     () => (isDemo ? allRules : allRules.filter((r) => !SEEDED_RULE_IDS.has(r.id))),
@@ -114,6 +131,7 @@ export default function RuleEngine() {
   const [filterType, setFilterType] = useState<"all" | RuleType>("all");
   const [filterScope, setFilterScope] = useState<"all" | RuleScope>("all");
   const [search, setSearch] = useState("");
+
 
   const filtered = useMemo(() => {
     const order: RulePriority[] = ["high", "medium", "low"];
@@ -357,7 +375,9 @@ export default function RuleEngine() {
         setDraft={setDraft}
         save={save}
         aiSuggest={aiSuggest}
+        entityChoices={entityChoices}
       />
+
     </div>
   );
 }
@@ -377,7 +397,7 @@ function StatCard({
 }
 
 function RuleDialog({
-  open, setOpen, draft, setDraft, save, aiSuggest,
+  open, setOpen, draft, setDraft, save, aiSuggest, entityChoices,
 }: {
   open: boolean;
   setOpen: (b: boolean) => void;
@@ -385,8 +405,10 @@ function RuleDialog({
   setDraft: React.Dispatch<React.SetStateAction<Draft>>;
   save: () => void;
   aiSuggest: () => void;
+  entityChoices: { code: string; label: string }[];
 }) {
   const preview = buildPreview(draft);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -505,8 +527,11 @@ function RuleDialog({
             </div>
             <Field label="Entity filter (empty = all)">
               <div className="flex flex-wrap gap-1.5">
-                {ENTITIES.map((e) => {
-                  const active = draft.entities.includes(e.code);
+                {entityChoices.length === 0 && (
+                  <span className="text-xs text-muted-foreground">No entities yet — create a reconciliation first.</span>
+                )}
+                {entityChoices.map((e) => {
+                  const active = draft.entities.includes(e.code as EntityCode);
                   return (
                     <button
                       key={e.code}
@@ -516,7 +541,7 @@ function RuleDialog({
                           ...draft,
                           entities: active
                             ? draft.entities.filter((c) => c !== e.code)
-                            : [...draft.entities, e.code],
+                            : [...draft.entities, e.code as EntityCode],
                         })
                       }
                       className={cn(
@@ -526,10 +551,11 @@ function RuleDialog({
                           : "bg-background hover:bg-muted border-border",
                       )}
                     >
-                      {e.flag} {e.code}
+                      {e.label}
                     </button>
                   );
                 })}
+
               </div>
             </Field>
           </TabsContent>

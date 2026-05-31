@@ -7,7 +7,10 @@ import { KpiCard } from "@/components/shared/KpiCard";
 import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { entities, reconciliations as mockReconciliations, aiInsights, closeTrend, currentPeriod } from "@/lib/mock/data";
 import { useReconciliations } from "@/lib/stores/reconciliations";
-import { fmtCurrency } from "@/lib/format";
+import { fmtCurrency, resolveEntityLabel, groupByCurrency, fmtMultiCurrency } from "@/lib/format";
+import { useAuth } from "@/app/AuthProvider";
+import { useOrgMetadata } from "@/lib/stores/orgMetadata";
+
 import { Button } from "@/components/ui/button";
 import { useRole, roleMeta } from "@/lib/stores/role";
 import { useDensity } from "@/lib/stores/density";
@@ -27,6 +30,8 @@ import { LayoutDashboard } from "lucide-react";
 export default function Dashboard() {
   const isDemo = useDemoMode();
   const liveItems = useReconciliations((s) => s.items);
+  const { org: activeOrg } = useAuth();
+  const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
   // Demo accounts keep the rich seeded narrative. Real orgs see their own
   // reconciliations; if they haven't created any yet, show a focused empty
   // state so the page isn't blank.
@@ -37,6 +42,7 @@ export default function Dashboard() {
   const density = useDensity((s) => s.density);
   const toggleDensity = useDensity((s) => s.toggle);
   const [exportOpen, setExportOpen] = useState(false);
+
 
   const stats = useMemo(() => {
     const total = reconciliations.length || 1;
@@ -77,8 +83,9 @@ export default function Dashboard() {
       const done = recs.filter((r) => r.status === "complete").length;
       const exc = recs.reduce((a, r) => a + (r.exceptions ?? 0), 0);
       const breach = recs.some((r) => (r.hoursToSla ?? 0) < 0);
+      const label = resolveEntityLabel(code, activeOrg);
       return {
-        entity: { code, name: code, region: "—", currency: recs[0]?.currency ?? "—", flag: "🏢", owner: recs[0]?.owner ?? "—" },
+        entity: { code: label, name: label, region: "—", currency: recs[0]?.currency ?? "—", flag: "🏢", owner: recs[0]?.owner ?? "—" },
         total: recs.length,
         done,
         exc,
@@ -86,7 +93,25 @@ export default function Dashboard() {
         progress: recs.length ? Math.round((done / recs.length) * 100) : 0,
       };
     });
-  }, [isDemo, liveItems, reconciliations]);
+  }, [isDemo, liveItems, reconciliations, activeOrg]);
+
+  // Real-data readiness signals for the ReadinessCard (non-demo accounts).
+  const readiness = useMemo(() => {
+    const totalEntities = byEntity.length;
+    const atRisk = byEntity.filter((b) => b.breach || (b.total > 0 && b.progress < 50)).length;
+    const closeEnd = orgExtras?.closePeriodEnd;
+    const daysLeft = closeEnd
+      ? Math.ceil((new Date(closeEnd).getTime() - Date.now()) / 86_400_000)
+      : null;
+    return { totalEntities, atRisk, daysLeft };
+  }, [byEntity, orgExtras?.closePeriodEnd]);
+
+  // Financial impact grouped by currency (no FX conversion).
+  const financialBuckets = useMemo(() => {
+    if (isDemo) return [{ currency: "USD", total: 2_412_840 }];
+    return groupByCurrency(reconciliations, (r) => r.currency, (r) => r.value ?? 0);
+  }, [isDemo, reconciliations]);
+
 
   // Real orgs with zero reconciliations: keep the page header + a focused
   // inline empty card instead of replacing the whole page or rendering
@@ -175,7 +200,14 @@ export default function Dashboard() {
 
       {/* Hero: readiness + KPIs */}
       <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
-        <ReadinessCard score={stats.readinessScore} pctComplete={stats.pctComplete} />
+        <ReadinessCard
+          score={stats.readinessScore}
+          pctComplete={stats.pctComplete}
+          isDemo={isDemo}
+          daysLeft={readiness.daysLeft}
+          atRiskEntities={readiness.atRisk}
+          totalEntities={readiness.totalEntities}
+        />
         <div className="col-span-12 lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard label="Auto-match rate" value={`${stats.autoMatchRate.toFixed(1)}%`} icon={Zap} accent="ai"
             delta={isDemo ? { dir: "up", value: "+4.1pp", tone: "good" } : undefined}
@@ -185,10 +217,11 @@ export default function Dashboard() {
             hint={isDemo ? "across 6 entities" : `across ${byEntity.length} ${byEntity.length === 1 ? "entity" : "entities"}`}
             accent="warning" />
           <KpiCard label="Financial impact"
-            value={isDemo ? fmtCurrency(2_412_840, "USD", true) : fmtCurrency(reconciliations.reduce((a, r) => a + (r.value ?? 0), 0), "USD", true)}
+            value={fmtMultiCurrency(financialBuckets)}
             icon={TrendingUp}
             delta={isDemo ? { dir: "down", value: "−18%", tone: "good" } : undefined}
-            hint={isDemo ? "exception value" : "total recon value"} />
+            hint={isDemo ? "exception value" : financialBuckets.length > 1 ? `${financialBuckets.length} currencies` : "total recon value"} />
+
           <KpiCard label="SLA breaches" value={String(stats.breached)} icon={Clock} accent="danger"
             delta={isDemo ? { dir: "up", value: "+1", tone: "bad" } : undefined}
             hint={isDemo ? "needs attention" : stats.breached > 0 ? "needs attention" : "none"} />
@@ -300,8 +333,28 @@ export default function Dashboard() {
   );
 }
 
-function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: number }) {
+function ReadinessCard({
+  score, pctComplete, isDemo, daysLeft, atRiskEntities, totalEntities,
+}: {
+  score: number;
+  pctComplete: number;
+  isDemo: boolean;
+  daysLeft: number | null;
+  atRiskEntities: number;
+  totalEntities: number;
+}) {
   const progressDeg = Math.max(0, Math.min(score, 100)) * 3.6;
+  const timeValue = isDemo
+    ? "9 days left"
+    : daysLeft === null
+      ? "—"
+      : daysLeft < 0
+        ? `${Math.abs(daysLeft)}d overdue`
+        : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`;
+  const atRiskValue = isDemo ? "2 of 6" : `${atRiskEntities} of ${totalEntities || 0}`;
+  const onTrack = isDemo
+    ? true
+    : (daysLeft === null || daysLeft >= 7) && atRiskEntities === 0;
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -331,17 +384,22 @@ function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: num
           </div>
           <div className="min-w-0 flex-1 space-y-2">
             <Row icon={CheckCircle2} tone="success" label="Reconciliations" value={`${pctComplete}% complete`} />
-            <Row icon={Clock} tone="warning" label="Time to close" value="9 days left" />
-            <Row icon={AlertTriangle} tone="danger" label="At-risk entities" value="2 of 6" />
+            <Row icon={Clock} tone="warning" label="Time to close" value={timeValue} />
+            <Row icon={AlertTriangle} tone="danger" label="At-risk entities" value={atRiskValue} />
           </div>
         </div>
         <div className="mt-4 text-[12px] text-muted-foreground">
-          AI projection: on-time close <span className="text-foreground font-medium">probable</span> · confidence <span className="font-mono text-foreground">68%</span>
+          {isDemo ? (
+            <>AI projection: on-time close <span className="text-foreground font-medium">probable</span> · confidence <span className="font-mono text-foreground">68%</span></>
+          ) : (
+            <>Status: <span className={cn("font-medium", onTrack ? "text-success" : "text-warning")}>{onTrack ? "on-track" : "at-risk"}</span> · {totalEntities} {totalEntities === 1 ? "entity" : "entities"} tracked</>
+          )}
         </div>
       </div>
     </motion.div>
   );
 }
+
 
 function Row({ icon: Icon, tone, label, value }: { icon: typeof CheckCircle2; tone: "success" | "warning" | "danger"; label: string; value: string }) {
   const cls = { success: "text-success bg-success/10", warning: "text-warning bg-warning/10", danger: "text-danger bg-danger/10" }[tone];

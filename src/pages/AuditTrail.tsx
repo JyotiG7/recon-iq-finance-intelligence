@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/app/AuthProvider";
 import { FieldDiffTable, type FieldChange } from "@/components/audit/FieldDiffTable";
 import { useOrgMetadata, fromDbRow, toDbRow } from "@/lib/stores/orgMetadata";
+import { useDemoMode } from "@/lib/useDemoMode";
 
 const CAT_TONE: Record<string, string> = {
   match: "bg-ai/10 text-ai",

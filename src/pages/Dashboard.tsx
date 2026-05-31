@@ -333,8 +333,28 @@ export default function Dashboard() {
   );
 }
 
-function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: number }) {
+function ReadinessCard({
+  score, pctComplete, isDemo, daysLeft, atRiskEntities, totalEntities,
+}: {
+  score: number;
+  pctComplete: number;
+  isDemo: boolean;
+  daysLeft: number | null;
+  atRiskEntities: number;
+  totalEntities: number;
+}) {
   const progressDeg = Math.max(0, Math.min(score, 100)) * 3.6;
+  const timeValue = isDemo
+    ? "9 days left"
+    : daysLeft === null
+      ? "—"
+      : daysLeft < 0
+        ? `${Math.abs(daysLeft)}d overdue`
+        : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`;
+  const atRiskValue = isDemo ? "2 of 6" : `${atRiskEntities} of ${totalEntities || 0}`;
+  const onTrack = isDemo
+    ? true
+    : (daysLeft === null || daysLeft >= 7) && atRiskEntities === 0;
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
@@ -364,17 +384,22 @@ function ReadinessCard({ score, pctComplete }: { score: number; pctComplete: num
           </div>
           <div className="min-w-0 flex-1 space-y-2">
             <Row icon={CheckCircle2} tone="success" label="Reconciliations" value={`${pctComplete}% complete`} />
-            <Row icon={Clock} tone="warning" label="Time to close" value="9 days left" />
-            <Row icon={AlertTriangle} tone="danger" label="At-risk entities" value="2 of 6" />
+            <Row icon={Clock} tone="warning" label="Time to close" value={timeValue} />
+            <Row icon={AlertTriangle} tone="danger" label="At-risk entities" value={atRiskValue} />
           </div>
         </div>
         <div className="mt-4 text-[12px] text-muted-foreground">
-          AI projection: on-time close <span className="text-foreground font-medium">probable</span> · confidence <span className="font-mono text-foreground">68%</span>
+          {isDemo ? (
+            <>AI projection: on-time close <span className="text-foreground font-medium">probable</span> · confidence <span className="font-mono text-foreground">68%</span></>
+          ) : (
+            <>Status: <span className={cn("font-medium", onTrack ? "text-success" : "text-warning")}>{onTrack ? "on-track" : "at-risk"}</span> · {totalEntities} {totalEntities === 1 ? "entity" : "entities"} tracked</>
+          )}
         </div>
       </div>
     </motion.div>
   );
 }
+
 
 function Row({ icon: Icon, tone, label, value }: { icon: typeof CheckCircle2; tone: "success" | "warning" | "danger"; label: string; value: string }) {
   const cls = { success: "text-success bg-success/10", warning: "text-warning bg-warning/10", danger: "text-danger bg-danger/10" }[tone];

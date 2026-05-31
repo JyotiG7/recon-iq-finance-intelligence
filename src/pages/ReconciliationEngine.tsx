@@ -42,6 +42,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { logAuditEvent } from "@/lib/audit";
+import { useAuth as useAuthCtx } from "@/app/AuthProvider";
 
 
 // Build a fallback dataset from mock fixtures so the engine demos out-of-the-box.

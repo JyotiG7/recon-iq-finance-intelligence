@@ -64,13 +64,9 @@ export default function AuditTrail() {
     if (!activeOrg?.id) return;
     setLoadingLive(true);
     try {
-      const { data } = await supabase
-        .from("audit_events")
-        .select("id, action, target, details, created_at, actor, actor_label, organization_id")
-        .eq("organization_id", activeOrg.id)
-        .order("created_at", { ascending: false })
-        .limit(200);
-      const rows: AuditRow[] = ((data ?? []) as any[]).map((r) => ({
+      const { data, error } = await supabase.functions.invoke("audit-events", { method: "GET" });
+      if (error) throw error;
+      const rows: AuditRow[] = (((data as { events?: unknown[] } | null)?.events ?? []) as any[]).map((r) => ({
         id: r.id,
         actor: { name: r.actor_label ?? (r.actor ? r.actor.slice(0, 8) : "System"), role: r.actor ? "human" : "system" },
         action: r.action,
@@ -87,6 +83,10 @@ export default function AuditTrail() {
       const map: Record<string, string> = {};
       for (const o of (orgs ?? []) as any[]) map[o.id] = o.name;
       setOrgNames(map);
+    } catch (err) {
+      console.error("[audit] load failed", err);
+      toast.error("Audit trail could not load", { description: (err as Error).message });
+      setLiveRows([]);
     } finally {
       setLoadingLive(false);
     }

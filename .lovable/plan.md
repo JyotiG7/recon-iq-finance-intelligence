@@ -1,55 +1,91 @@
-## Goal
+# Fix Issue List from Issue_1.docx
 
-Lock in the currency precedence rule — **staged file → reconciliation currency → organization currency** — with automated tests so the INR-recon-over-EUR-org regression cannot reappear silently.
+Seven defects, grouped by root cause. All are frontend-only.
 
-## Where the rule lives today
+---
 
-- `src/lib/recon/currency.ts` → `resolveCurrency()` returns `reconDefault || orgDefault || fallback` when no row carries a currency.
-- `src/pages/ReconciliationEngine.tsx` →
-  - Line ~89: computes `reconCurrency` via `resolveCurrency` for the whole page (KPIs, tables, breakdown chart).
-  - Line ~299 `buildExceptionFromMatch`: stamps `currency: reconCurrency` on each `ExceptionItem` pushed into the exceptions store.
+## P1 — Close Overview tab is empty (Issue 1)
 
-Existing `src/lib/recon/currency.test.ts` covers the pure helper. There is no test guarding the engine→exceptions wiring, which is exactly where the bug kept reappearing.
+`src/pages/Dashboard.tsx` is gated by `useDemoMode()`; real users only see an EmptyState. Replace the empty state with a real-data view driven by `useReconciliations()`:
 
-## Plan
+- Compute `stats` (total, complete, exceptions, matched, totalTx, blocked, breached, pctComplete, autoMatchRate) from the live `items` array instead of the mock `reconciliations` import.
+- Compute `byEntity` rollup from organisations / the recon list's distinct `entity` values, falling back to the active org name when entity is the org UUID (same pattern already used in `buildException.ts`).
+- Keep the existing KPI cards, ClosePredictionCard, LiveActivityStream and CfoBoardPanel; pass them the live data. Hide demo-only panels (e.g. AI insights from `mock/data`) for non-demo users instead of rendering the whole page as empty.
+- If the user truly has zero reconciliations, keep a smaller empty state inline (not a whole-page replacement).
 
-### 1. Strengthen `currency.test.ts` (pure helper regression)
+## P1 — Rule Engine blank and can't create (Issue 2)
 
-Add an explicit, named regression case so the intent is unmissable in diffs:
+`src/pages/RuleEngine.tsx` short-circuits to `<EmptyState/>` for any non-demo user (lines 107–117), which is why "New Rule" is unreachable.
 
-- `"regression: recon INR must override org EUR when no staged currency"` → `resolveCurrency({ sourceA: ds(), sourceB: ds(), orgDefault: "EUR", reconDefault: "INR" })` → `"INR"`.
-- `"regression: staged EUR still wins over recon INR and org USD"` → confirms staged data is still top priority (so a future "fix" doesn't over-rotate).
-- `"regression: org EUR only used when neither staged nor recon currency present"` → `orgDefault: "EUR"` alone → `"EUR"`.
+- Remove the `isDemo` short-circuit. The page already runs off `useMatchRules` (a zustand store), so non-demo users can create/edit/delete rules.
+- Keep the empty-list affordance: when `rules.length === 0`, render the page header + an inline EmptyState inside the list area with a "Create your first rule" button that opens the existing `RuleDialog`. The four AI panels (AiAssistPanel, ExecutionPanel, SimulationPanel, RuleHealthPanel) stay visible.
 
-### 2. Extract the exception-currency wiring into a pure helper
+## P1 — Audit Trail shows demo data (Issue 3)
 
-Move `buildExceptionFromMatch` out of `ReconciliationEngine.tsx` into a new pure module so it is testable without rendering the page.
+`src/pages/AuditTrail.tsx` merges `mockAudit` (from `useExceptions`) with live `audit_events`. For real orgs the mock rows are leaking in.
 
-- New file: `src/lib/recon/buildException.ts`
-  - Export `buildExceptionFromMatch(input: { match: MatchRow; reconCurrency: string; reconItem; org; activeReconId; roleLabel })` returning `ExceptionItem`.
-  - Logic copied verbatim — no behavior change.
-- Update `ReconciliationEngine.tsx` to import and call the helper (thin wrapper preserving the current closure values).
+- Only include `mockAudit` when `useDemoMode()` is true. For real users, render `liveRows` exclusively (scoped to `activeOrg.id`, which the query already does).
+- Update the empty-state copy so a brand-new org sees "No audit events yet" instead of demo rows.
 
-### 3. Add `src/lib/recon/buildException.test.ts` (engine→exception regression)
+## P2 — Suggested journal entry Dr/Cr always shows FX Loss / IC Payable (Issue 4)
 
-Cover the exact scenario the user reported:
+`src/pages/Exceptions.tsx` lines 414–415 hard-code:
 
-- Given a `MatchRow` with two transactions, `reconItem.currency = "INR"`, `org.defaultCurrency = "EUR"`, no staged currency on the rows → `buildExceptionFromMatch(...)` returns `currency: "INR"`.
-- Given staged rows that carry `"USD"`, recon `"INR"`, org `"EUR"` → exception currency is `"USD"` (staged wins). This catches a future regression in the opposite direction.
-- Entity-name regression: when `reconItem.entity === org.id`, exception's `entity` resolves to `org.name`, not the UUID. (Pairs with prior fix from earlier in the thread.)
+```
+Dr  FX Loss
+  Cr  IC Payable
+```
 
-### 4. Run vitest
+- Derive the Dr/Cr accounts from `active.rootCause`:
+  - `fx_revaluation` → Dr FX Loss / Cr IC Payable
+  - `amount_variance` → Dr Variance Suspense / Cr Counterparty
+  - `timing` → Dr Accrual / Cr Counterparty
+  - `missing_entry` → Dr Suspense / Cr Counterparty
+  - `duplicate` → Dr Counterparty / Cr Suspense (reversing entry)
+  - `reference_mismatch` → Dr Suspense / Cr Counterparty
+- Use `active.entity` (already resolved to a friendly name) as the counterparty label where possible (e.g. "Cr Receivable — {entity}").
+- Keep amount + currency using the existing `fmtCurrency(active.impact, active.currency)`.
 
-Run the existing test command (`bunx vitest run`) to confirm all currency + exception tests pass and no other suites regress.
+## P2 — Refresh wipes Matching Dashboard & Exceptions stats (Issues 5, 6, 7, 8)
 
-## Out of scope
+`src/lib/stores/engineStats.ts` is an in-memory zustand store, so a hard refresh empties both `byRecon` (KPI counts) and `resultsByRecon` (match/unmatched rows). The Workspace KPI bar and the rejected-match → exception pipeline then read zeros.
 
-- No UI changes, no styling changes, no edge-function changes.
-- No change to `resolveCurrency` precedence — it's already correct; the tests just lock it down.
+- Wrap the store in `persist` (using the project's existing `persistStorage` helper) with key `engine-stats-v1`, persisting both `byRecon` and `resultsByRecon`.
+- Cap each persisted recon's `matches`/`unmatchedA`/`unmatchedB` at a reasonable size (e.g. 2 000 rows each) so localStorage doesn't blow up; if the cap is hit, mark `hasResults: true` and reload from the DB run on next mount.
+- In `ReconciliationEngine.tsx`, on mount, if `resultsByRecon[activeReconId]` is present, re-hydrate the local `matches`/`unmatched` state from it before kicking off any new run — this already partially works for `byRecon`; extend it to `resultsByRecon`.
+- In `Exceptions.tsx`, ensure rejected-match exceptions are regenerated from the persisted matches on mount (call the existing `buildExceptionFromMatch` for any `status === "rejected"` match) so issue 7/8 stop losing the exception row after a tab change or refresh.
+
+## P2 — Reco status reverts to "Not started" after rejection (Issue 9)
+
+`src/lib/stores/reconciliations.ts` `applyRunResult` (lines 386–394) computes status purely from `matched`/`total`:
+
+```
+matched === 0 → not_started
+matched < total → in_progress
+else → review
+```
+
+After a user rejects the only accepted match, `matched` drops to 0 and the reco snaps back to `not_started`, losing the "In Review" state.
+
+- Change the status derivation to never downgrade past `review` once the recon has entered review/approval. Concretely:
+  - If `result.status` is provided, honour it.
+  - Else if the current `r.status` is one of `review`, `blocked`, or `complete`, keep it.
+  - Else apply the existing `matched`/`total` rule.
+- Also when `ReconciliationEngine.reject()` runs, explicitly call `setStatus(reconId, "review")` so a rejection always parks the recon in review (matches the user's expectation from issue 11).
+
+---
 
 ## Files touched
 
-- edit `src/lib/recon/currency.test.ts` (add regression cases)
-- add `src/lib/recon/buildException.ts` (extract pure helper)
-- edit `src/pages/ReconciliationEngine.tsx` (call extracted helper)
-- add `src/lib/recon/buildException.test.ts` (new regression suite)
+- `src/pages/Dashboard.tsx` — live data, drop hard demo gate.
+- `src/pages/RuleEngine.tsx` — drop demo gate, inline empty state.
+- `src/pages/AuditTrail.tsx` — demo-only mock rows.
+- `src/pages/Exceptions.tsx` — root-cause-driven Dr/Cr accounts; rehydrate exceptions from persisted matches on mount.
+- `src/lib/stores/engineStats.ts` — add `persist` + size caps.
+- `src/pages/ReconciliationEngine.tsx` — rehydrate `matches`/`unmatched` from persisted store; force `setStatus("review")` on reject.
+- `src/lib/stores/reconciliations.ts` — don't downgrade status below `review` in `applyRunResult`.
+
+## Out of scope
+
+- Issues 10 & 11 in the doc are observations confirming current correct behaviour (only Issue 9's "rejected → Not started" is broken). No change needed for those.
+- No backend / schema changes; all fixes are client-side.

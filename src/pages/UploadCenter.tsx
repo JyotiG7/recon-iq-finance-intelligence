@@ -22,6 +22,7 @@ import { useDemoMode } from "@/lib/useDemoMode";
 import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
 import { NewReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
+import { logAuditEvent } from "@/lib/audit";
 
 type Stage = "drop" | "sheet" | "mapping";
 interface Pending {
@@ -176,6 +177,17 @@ export default function UploadCenter() {
     if (!activeReconId) { toast.error("Pick a reconciliation first"); return; }
     const ds: Dataset = { ...validated, side };
     setSource(activeReconId, side, ds);
+    if (!isDemo) {
+      void logAuditEvent("upload.staged", activeReconId, {
+        side,
+        reconciliation: activeRecon?.name ?? activeReconId,
+        source_file: ds.sourceFile,
+        sheet_name: ds.sheetName ?? null,
+        rows: ds.stats.validRows,
+        sum_amount: ds.stats.sumAmount,
+        currencies: ds.stats.currencies,
+      });
+    }
     toast.success(`Staged as Source ${side}`, { description: `${ds.stats.validRows.toLocaleString()} rows · ${activeRecon?.name ?? activeReconId}` });
     if (pending && pending.parsed.sheets.length > 1) {
       const otherStaged = side === "A" ? sourceB : sourceA;

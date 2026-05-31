@@ -92,9 +92,9 @@ export function normalizeDate(raw: unknown): string | null {
   }
   const s = String(raw).trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  const m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
   if (m) {
-    let [, a, b, y] = m;
+    const [, a, b, y] = m;
     let yr = parseInt(y, 10);
     if (yr < 100) yr += 2000;
     const first = parseInt(a, 10);

@@ -159,28 +159,39 @@ export default function Dashboard() {
 
       <ExportBoardPackDialog open={exportOpen} onOpenChange={setExportOpen} />
 
-      {/* Command Center KPI strip */}
-      <div className="mb-4">
-        <CommandCenterKpis />
-      </div>
+      {/* Command Center KPI strip — demo narrative only */}
+      {isDemo && (
+        <div className="mb-4">
+          <CommandCenterKpis />
+        </div>
+      )}
 
-      {/* CFO board panel */}
-      <div className="mb-3 density-mb">
-        <CfoBoardPanel />
-      </div>
+      {/* CFO board panel — demo narrative only */}
+      {isDemo && (
+        <div className="mb-3 density-mb">
+          <CfoBoardPanel />
+        </div>
+      )}
 
       {/* Hero: readiness + KPIs */}
       <div className="grid grid-cols-12 gap-3 mb-3 density-gap density-mb">
         <ReadinessCard score={stats.readinessScore} pctComplete={stats.pctComplete} />
         <div className="col-span-12 lg:col-span-8 grid grid-cols-2 md:grid-cols-4 gap-4">
           <KpiCard label="Auto-match rate" value={`${stats.autoMatchRate.toFixed(1)}%`} icon={Zap} accent="ai"
-            delta={{ dir: "up", value: "+4.1pp", tone: "good" }} hint="vs last close" />
+            delta={isDemo ? { dir: "up", value: "+4.1pp", tone: "good" } : undefined}
+            hint={isDemo ? "vs last close" : `${stats.matched} of ${stats.totalTx} matched`} />
           <KpiCard label="Open exceptions" value={String(stats.exceptions)} icon={AlertTriangle}
-            delta={{ dir: "down", value: "−12", tone: "good" }} hint="across 6 entities" accent="warning" />
-          <KpiCard label="Financial impact" value={fmtCurrency(2_412_840, "USD", true)} icon={TrendingUp}
-            delta={{ dir: "down", value: "−18%", tone: "good" }} hint="exception value" />
+            delta={isDemo ? { dir: "down", value: "−12", tone: "good" } : undefined}
+            hint={isDemo ? "across 6 entities" : `across ${byEntity.length} ${byEntity.length === 1 ? "entity" : "entities"}`}
+            accent="warning" />
+          <KpiCard label="Financial impact"
+            value={isDemo ? fmtCurrency(2_412_840, "USD", true) : fmtCurrency(reconciliations.reduce((a, r) => a + (r.value ?? 0), 0), "USD", true)}
+            icon={TrendingUp}
+            delta={isDemo ? { dir: "down", value: "−18%", tone: "good" } : undefined}
+            hint={isDemo ? "exception value" : "total recon value"} />
           <KpiCard label="SLA breaches" value={String(stats.breached)} icon={Clock} accent="danger"
-            delta={{ dir: "up", value: "+1", tone: "bad" }} hint="needs attention" />
+            delta={isDemo ? { dir: "up", value: "+1", tone: "bad" } : undefined}
+            hint={isDemo ? "needs attention" : stats.breached > 0 ? "needs attention" : "none"} />
         </div>
       </div>
 

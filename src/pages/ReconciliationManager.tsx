@@ -198,10 +198,13 @@ export default function ReconciliationManager() {
                       <div className="flex items-center gap-2">
                         <span className={cn("text-sm truncate", active ? "font-semibold text-foreground" : "font-medium")}>{r.name}</span>
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5">
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         <span className="font-mono text-[10.5px] text-muted-foreground">{r.id}</span>
                         <span className="text-[10.5px] text-muted-foreground">· {r.type}</span>
                         <span className="text-[10.5px] text-muted-foreground">· {entityName(r.entity)}</span>
+                        <span className="text-[10.5px] text-muted-foreground">· {r.period}</span>
+                        <span className="text-[10.5px] text-muted-foreground">· SLA {liveHoursToSla(r)}h</span>
+                        <span className="text-[10.5px] text-muted-foreground">· {formatLastRun(r)}</span>
                       </div>
                     </div>
                     <ReconStatusBadge status={r.status} />

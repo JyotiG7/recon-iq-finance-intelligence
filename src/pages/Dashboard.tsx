@@ -135,7 +135,7 @@ export default function Dashboard() {
     return (
       <div data-density={density} className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
         <PageHeader
-          eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
+          eyebrow={`${meta.label} · Financial Close Command Center · ${selectedPeriod}`}
           title="Financial Close — Command Center"
           description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
         />
@@ -154,7 +154,7 @@ export default function Dashboard() {
   return (
     <div data-density={density} className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
+        eyebrow={`${meta.label} · Financial Close Command Center · ${selectedPeriod}`}
         title="Financial Close — Command Center"
         description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
         actions={

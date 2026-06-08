@@ -12,6 +12,7 @@ import { useAuth } from "@/app/AuthProvider";
 import { useOrgMetadata } from "@/lib/stores/orgMetadata";
 
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRole, roleMeta } from "@/lib/stores/role";
 import { useDensity } from "@/lib/stores/density";
 import { Link } from "react-router-dom";
@@ -35,13 +36,27 @@ export default function Dashboard() {
   // Demo accounts keep the rich seeded narrative. Real orgs see their own
   // reconciliations; if they haven't created any yet, show a focused empty
   // state so the page isn't blank.
-  const reconciliations = isDemo ? mockReconciliations : liveItems;
-  const hasReal = !isDemo && liveItems.length > 0;
+  const allReconciliations = isDemo ? mockReconciliations : liveItems;
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
   const density = useDensity((s) => s.density);
   const toggleDensity = useDensity((s) => s.toggle);
   const [exportOpen, setExportOpen] = useState(false);
+
+  // Period filter — drives the eyebrow label *and* the data shown below it,
+  // so users can flip between past close periods.
+  const periodOptions = useMemo(() => {
+    const set = new Set<string>([currentPeriod, ...allReconciliations.map((r) => r.period).filter(Boolean)]);
+    return Array.from(set);
+  }, [allReconciliations]);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(currentPeriod);
+  const reconciliations = useMemo(
+    () => (isDemo ? allReconciliations : allReconciliations.filter((r) => r.period === selectedPeriod)),
+    [allReconciliations, isDemo, selectedPeriod],
+  );
+  const hasReal = !isDemo && liveItems.length > 0;
+
+
 
 
   const stats = useMemo(() => {
@@ -120,7 +135,7 @@ export default function Dashboard() {
     return (
       <div data-density={density} className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
         <PageHeader
-          eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
+          eyebrow={`${meta.label} · Financial Close Command Center · ${selectedPeriod}`}
           title="Financial Close — Command Center"
           description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
         />
@@ -139,7 +154,7 @@ export default function Dashboard() {
   return (
     <div data-density={density} className="px-3 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 w-full max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`${meta.label} · Financial Close Command Center · ${currentPeriod}`}
+        eyebrow={`${meta.label} · Financial Close Command Center · ${selectedPeriod}`}
         title="Financial Close — Command Center"
         description="Real-time operational intelligence across reconciliations, exceptions, exposure, and SLA risk for the period in close."
         actions={
@@ -155,7 +170,17 @@ export default function Dashboard() {
               {density === "comfortable" ? <Rows2 className="size-3.5" /> : <Rows3 className="size-3.5" />}
               <span className="hidden sm:inline">{density === "comfortable" ? "Compact" : "Comfortable"}</span>
             </Button>
-            <Button variant="outline" size="sm" className="gap-2"><Calendar className="size-3.5" />Period: {currentPeriod}</Button>
+            <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
+              <SelectTrigger className="h-9 w-[180px] gap-2">
+                <Calendar className="size-3.5" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {periodOptions.map((p) => (
+                  <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => setExportOpen(true)}>
               <FileDown className="size-3.5" /> Export Board Pack
             </Button>
@@ -272,7 +297,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between p-4 pb-2 density-pad">
             <div>
               <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Entity status</div>
-              <div className="font-display text-lg font-semibold mt-0.5">{byEntity.length} {byEntity.length === 1 ? "entity" : "entities"} · {currentPeriod}</div>
+              <div className="font-display text-lg font-semibold mt-0.5">{byEntity.length} {byEntity.length === 1 ? "entity" : "entities"} · {selectedPeriod}</div>
             </div>
             <Link to="/reconciliations" className="text-[12px] text-ai hover:underline inline-flex items-center gap-1">View all <ArrowUpRight className="size-3" /></Link>
           </div>

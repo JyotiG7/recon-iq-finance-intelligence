@@ -62,9 +62,20 @@ interface ReconState {
   reset: () => void;
 }
 
-const nextDisplayId = (items: StoredRecon[]) => {
+// Parse a "Mon YYYY" period into YYMM ("May 2026" -> "2605"). Falls back to current month.
+const periodToYYMM = (period?: string): string => {
+  if (period) {
+    const d = new Date(`${period} 01`);
+    if (!Number.isNaN(d.getTime())) {
+      return `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+  }
   const now = new Date();
-  const yymm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const nextDisplayId = (items: StoredRecon[], period?: string) => {
+  const yymm = periodToYYMM(period);
   const prefix = `REC-${yymm}-`;
   const max = items
     .map((r) => r.id)
@@ -303,12 +314,14 @@ export const useReconciliations = create<ReconState>()(
       },
       create: (input) => {
         const { orgId, isDemo } = get().orgContext;
+        const period = input.period || currentMonthPeriod();
+        const nowIso = new Date().toISOString();
         const item: StoredRecon = {
-          id: nextDisplayId(get().items),
+          id: nextDisplayId(get().items, period),
           name: input.name.trim(),
           entity: input.entity as EntityCode,
           type: input.type,
-          period: input.period || currentMonthPeriod(),
+          period,
           status: "not_started",
           owner: input.owner,
           exceptions: 0,
@@ -317,6 +330,8 @@ export const useReconciliations = create<ReconState>()(
           value: 0,
           currency: input.currency,
           lastRun: "—",
+          lastRunAt: undefined,
+          createdAt: nowIso,
           slaHours: input.slaHours ?? 36,
           hoursToSla: input.slaHours ?? 36,
           ...(input.approvalHierarchy ? { approvalHierarchy: input.approvalHierarchy } : {}),
@@ -396,6 +411,7 @@ export const useReconciliations = create<ReconState>()(
           const status: ReconStatus =
             result.status ??
             (sticky.includes(r.status) ? r.status : derived);
+          const nowIso = new Date().toISOString();
           return {
             ...r,
             matched,
@@ -403,7 +419,9 @@ export const useReconciliations = create<ReconState>()(
             exceptions: result.exceptions ?? r.exceptions,
             value: result.value ?? r.value,
             status,
-            lastRun: result.lastRun ?? "just now",
+            lastRun: result.lastRun ?? nowIso,
+            lastRunAt: nowIso,
+            hoursToSla: r.slaHours,
           };
         });
         set({ items: next });
@@ -449,13 +467,14 @@ export const useReconciliations = create<ReconState>()(
         const cur = get().items.find((r) => r.id === id);
         if (!cur) return null;
         const { orgId, isDemo } = get().orgContext;
+        const nowIso = new Date().toISOString();
         // mark current complete
         const closedItems = get().items.map((r) =>
-          r.id === id ? { ...r, status: "complete" as ReconStatus, lastRun: "just now" } : r,
+          r.id === id ? { ...r, status: "complete" as ReconStatus, lastRun: nowIso, lastRunAt: nowIso } : r,
         );
         set({ items: closedItems });
         if (cur.dbId && !isDemo) {
-          void syncUpdate(cur.dbId, { status: "complete", lastRun: "just now" });
+          void syncUpdate(cur.dbId, { status: "complete", lastRun: nowIso });
           if (orgId) {
             void syncAudit(orgId, "reconciliation.closed", id, {
               from: cur.status,
@@ -465,16 +484,19 @@ export const useReconciliations = create<ReconState>()(
           }
         }
         // create next-period clone, carrying open exceptions over
+        const nextPer = nextPeriod(cur.period);
         const item: StoredRecon = {
           ...cur,
-          id: nextDisplayId(get().items),
+          id: nextDisplayId(get().items, nextPer),
           dbId: undefined,
-          period: nextPeriod(cur.period),
+          period: nextPer,
           status: "not_started" as ReconStatus,
           matched: 0,
           total: cur.exceptions ?? 0,
           exceptions: cur.exceptions ?? 0,
           lastRun: "—",
+          lastRunAt: undefined,
+          createdAt: nowIso,
           hoursToSla: cur.slaHours,
         };
         set({ items: [item, ...get().items] });

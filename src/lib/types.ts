@@ -28,6 +28,10 @@ export interface ReconciliationSummary {
   value: number;
   currency: string;
   lastRun: string;
+  /** ISO timestamp of last successful run; used to render a fresh relative label. */
+  lastRunAt?: string;
+  /** ISO timestamp when the recon was created; used for live SLA computation. */
+  createdAt?: string;
   slaHours: number;
   hoursToSla: number;
 }

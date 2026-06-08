@@ -45,7 +45,11 @@ function eventIcon(t: PlaybackEvent["type"]) {
 }
 
 export function PlaybackTheater({ run, onClose }: Props) {
-  const events = useMemo(() => buildPlaybackEvents(run), [run]);
+  // Demo-shaped seed runs (id starts with REC-2611-) keep the curated
+  // sample-match narrative. Real recons render only their own stats so we
+  // don't fabricate transactions from a different recon.
+  const includeSeedMatches = /^REC-2611-/.test(run.id);
+  const events = useMemo(() => buildPlaybackEvents(run, { includeSeedMatches }), [run, includeSeedMatches]);
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<1 | 2 | 4>(1);
@@ -131,7 +135,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
         </div>
         <div className="min-w-0">
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Recon Playback Theater</div>
-          <div className="font-display font-semibold truncate">{run.name} <span className="text-muted-foreground font-normal">· {run.id}</span></div>
+          <div className="font-display font-semibold truncate">{run.name} <span className="text-muted-foreground font-normal">· {run.id} · {run.period}</span></div>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <span className="text-[11px] text-muted-foreground hidden md:inline">Press <kbd className="font-mono px-1.5 py-0.5 rounded bg-surface-2 text-foreground">Space</kbd> to play/pause · <kbd className="font-mono px-1.5 py-0.5 rounded bg-surface-2 text-foreground">Esc</kbd> to close</span>
@@ -142,7 +146,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
       {/* Body: stats + center stage + event log */}
       <div className="flex-1 grid grid-cols-12 gap-4 p-4 overflow-hidden">
         {/* Stats */}
-        <div className="col-span-12 lg:col-span-3 space-y-3 overflow-y-auto scrollbar-thin">
+        <div className="col-span-12 md:col-span-4 lg:col-span-3 min-w-0 space-y-3 overflow-y-auto scrollbar-thin">
           <StatTile label="Matched" value={stats.matched.toLocaleString()} sub={`of ${run.total.toLocaleString()}`} icon={CheckCircle2} accent="success" />
           <StatTile label="AI fuzzy matches" value={stats.fuzzy.toLocaleString()} sub="≥80% confidence" icon={Sparkles} accent="ai" />
           <StatTile label="Exceptions" value={String(stats.exceptions)} sub="raised so far" icon={AlertTriangle} accent={stats.exceptions > 0 ? "danger" : "muted"} />
@@ -151,7 +155,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
         </div>
 
         {/* Stage */}
-        <div className="col-span-12 lg:col-span-6 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
+        <div className="col-span-12 md:col-span-8 lg:col-span-6 min-w-0 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface-2/50">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Live decision stream</div>
             <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">

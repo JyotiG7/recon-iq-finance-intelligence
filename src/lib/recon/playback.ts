@@ -16,7 +16,11 @@ export interface PlaybackEvent {
  * Synthesize a deterministic event timeline from a recon run.
  * Uses sampleMatches + the run summary to build a believable playback stream.
  */
-export function buildPlaybackEvents(run: ReconciliationSummary): PlaybackEvent[] {
+export function buildPlaybackEvents(
+  run: ReconciliationSummary,
+  options: { includeSeedMatches?: boolean } = {},
+): PlaybackEvent[] {
+  const includeSeedMatches = options.includeSeedMatches ?? false;
   const events: PlaybackEvent[] = [];
   const total = run.total;
   const matched = run.matched;
@@ -26,7 +30,7 @@ export function buildPlaybackEvents(run: ReconciliationSummary): PlaybackEvent[]
   events.push({
     t: 0, type: "scan", severity: "info",
     title: "Loading source datasets",
-    detail: `Loaded ${total.toLocaleString()} transactions from sources A and B for ${run.name}.`,
+    detail: `Loaded ${total.toLocaleString()} transactions from sources A and B for ${run.name} (${run.id} · ${run.period}).`,
   });
   events.push({
     t: 0.04, type: "scan", severity: "info",
@@ -36,7 +40,7 @@ export function buildPlaybackEvents(run: ReconciliationSummary): PlaybackEvent[]
   events.push({
     t: 0.07, type: "ai_decision", severity: "ai",
     title: "AI feature extraction",
-    detail: "Extracted reference, amount, party, date, and contextual features for 12,840 candidate pairs.",
+    detail: `Extracted reference, amount, party, date, and contextual features for ${Math.max(total, 1).toLocaleString()} candidate pairs.`,
   });
 
   // Stage 2: matches
@@ -44,23 +48,27 @@ export function buildPlaybackEvents(run: ReconciliationSummary): PlaybackEvent[]
   const fuzzyCount = Math.floor(matched * 0.28);
   const otmCount = matched - exactCount - fuzzyCount;
 
-  // Stream sample matches at varying timestamps
-  const seedMatches = sampleMatches.slice(0, 6);
-  seedMatches.forEach((m, i) => {
-    const t = 0.10 + (i / seedMatches.length) * 0.55;
-    const type = m.type === "exact" ? "match_exact" : m.type === "fuzzy" ? "match_fuzzy" : "match_one_to_many";
-    const sev = m.confidence >= 95 ? "good" : m.confidence >= 80 ? "ai" : "warn";
-    events.push({
-      t,
-      type,
-      severity: sev,
-      title: `Matched ${m.aSide[0]?.reference} ↔ ${m.bSide.map((b) => b.reference).join(" + ")}`,
-      detail: m.reasoning.join(" · "),
-      confidence: m.confidence,
-      amount: m.aSide[0]?.amount,
-      refs: [m.aSide[0]?.reference ?? "", ...m.bSide.map((b) => b.reference)],
+  // Stream sample matches at varying timestamps. Only include the
+  // hard-coded sample seeds for demo / explainer runs — for real recons
+  // these would misrepresent the actual transactions.
+  if (includeSeedMatches) {
+    const seedMatches = sampleMatches.slice(0, 6);
+    seedMatches.forEach((m, i) => {
+      const t = 0.10 + (i / seedMatches.length) * 0.55;
+      const type = m.type === "exact" ? "match_exact" : m.type === "fuzzy" ? "match_fuzzy" : "match_one_to_many";
+      const sev = m.confidence >= 95 ? "good" : m.confidence >= 80 ? "ai" : "warn";
+      events.push({
+        t,
+        type,
+        severity: sev,
+        title: `Matched ${m.aSide[0]?.reference} ↔ ${m.bSide.map((b) => b.reference).join(" + ")}`,
+        detail: m.reasoning.join(" · "),
+        confidence: m.confidence,
+        amount: m.aSide[0]?.amount,
+        refs: [m.aSide[0]?.reference ?? "", ...m.bSide.map((b) => b.reference)],
+      });
     });
-  });
+  }
 
   // Bulk match summaries
   events.push({

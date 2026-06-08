@@ -14,6 +14,7 @@ import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
+import { liveHoursToSla, formatLastRun } from "@/lib/recon/sla";
 import { resolveCurrency } from "@/lib/recon/currency";
 import { cn } from "@/lib/utils";
 import { NewReconciliationDialog, RenameReconciliationDialog, EditReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
@@ -44,6 +45,8 @@ export default function ReconciliationManager() {
   const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
 
   const [q, setQ] = useState("");
+  const [periodFilter, setPeriodFilter] = useState<string>("all");
+  const [entityFilter, setEntityFilter] = useState<string>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
   const [editTarget, setEditTarget] = useState<ReconciliationSummary | null>(null);
@@ -69,23 +72,38 @@ export default function ReconciliationManager() {
     return () => { cancelled = true; };
   }, [user?.id]);
 
+  // Build period and entity option lists from items + LOVs.
+  const periodOptions = useMemo(() => {
+    const set = new Set<string>([...periodLOV(), ...items.map((r) => r.period).filter(Boolean)]);
+    return Array.from(set);
+  }, [items]);
+  const entityOptions = useMemo(() => {
+    const set = new Set<string>(items.map((r) => r.entity as string).filter(Boolean));
+    return Array.from(set);
+  }, [items]);
+
   const filtered = useMemo(
     () =>
       items.filter(
         (r) =>
-          !q ||
-          r.name.toLowerCase().includes(q.toLowerCase()) ||
-          r.id.toLowerCase().includes(q.toLowerCase()),
+          (periodFilter === "all" || r.period === periodFilter) &&
+          (entityFilter === "all" || r.entity === entityFilter) &&
+          (!q ||
+            r.name.toLowerCase().includes(q.toLowerCase()) ||
+            r.id.toLowerCase().includes(q.toLowerCase())),
       ),
-    [items, q],
+    [items, q, periodFilter, entityFilter],
   );
 
   const selected = useMemo(() => items.find((r) => r.id === selectedId) ?? null, [items, selectedId]);
 
-  // Auto-select first item if nothing selected
+  // Auto-select first filtered item if nothing selected or selection out of scope.
   useEffect(() => {
-    if (!selected && items.length > 0) select(items[0].id);
-  }, [selected, items, select]);
+    if (filtered.length === 0) return;
+    if (!selected || !filtered.some((r) => r.id === selected.id)) {
+      select(filtered[0].id);
+    }
+  }, [filtered, selected, select]);
 
   const entityName = (code: string) => {
     const demo = entities.find((e) => e.code === code);
@@ -130,10 +148,34 @@ export default function ReconciliationManager() {
         {/* LEFT: list */}
         {!detailFullWidth && (
         <div className="rounded-xl border border-border bg-surface-1 shadow-card overflow-hidden flex flex-col max-h-[calc(100vh-220px)]">
-          <div className="p-3 border-b border-border">
+          <div className="p-3 border-b border-border space-y-2">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or ID…" className="pl-8 h-9" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Select value={periodFilter} onValueChange={setPeriodFilter}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Period" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">All periods</SelectItem>
+                  {periodOptions.map((p) => (
+                    <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={entityFilter} onValueChange={setEntityFilter}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Entity" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">All entities</SelectItem>
+                  {entityOptions.map((e) => (
+                    <SelectItem key={e} value={e} className="text-xs">{entityName(e)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <ul className="overflow-y-auto scrollbar-thin divide-y divide-border">
@@ -157,10 +199,13 @@ export default function ReconciliationManager() {
                       <div className="flex items-center gap-2">
                         <span className={cn("text-sm truncate", active ? "font-semibold text-foreground" : "font-medium")}>{r.name}</span>
                       </div>
-                      <div className="flex items-center gap-2 mt-0.5">
+                      <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                         <span className="font-mono text-[10.5px] text-muted-foreground">{r.id}</span>
                         <span className="text-[10.5px] text-muted-foreground">· {r.type}</span>
                         <span className="text-[10.5px] text-muted-foreground">· {entityName(r.entity)}</span>
+                        <span className="text-[10.5px] text-muted-foreground">· {r.period}</span>
+                        <span className="text-[10.5px] text-muted-foreground">· SLA {liveHoursToSla(r)}h</span>
+                        <span className="text-[10.5px] text-muted-foreground">· {formatLastRun(r)}</span>
                       </div>
                     </div>
                     <ReconStatusBadge status={r.status} />

@@ -62,9 +62,20 @@ interface ReconState {
   reset: () => void;
 }
 
-const nextDisplayId = (items: StoredRecon[]) => {
+// Parse a "Mon YYYY" period into YYMM ("May 2026" -> "2605"). Falls back to current month.
+const periodToYYMM = (period?: string): string => {
+  if (period) {
+    const d = new Date(`${period} 01`);
+    if (!Number.isNaN(d.getTime())) {
+      return `${String(d.getFullYear()).slice(2)}${String(d.getMonth() + 1).padStart(2, "0")}`;
+    }
+  }
   const now = new Date();
-  const yymm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
+};
+
+const nextDisplayId = (items: StoredRecon[], period?: string) => {
+  const yymm = periodToYYMM(period);
   const prefix = `REC-${yymm}-`;
   const max = items
     .map((r) => r.id)

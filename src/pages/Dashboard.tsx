@@ -35,13 +35,27 @@ export default function Dashboard() {
   // Demo accounts keep the rich seeded narrative. Real orgs see their own
   // reconciliations; if they haven't created any yet, show a focused empty
   // state so the page isn't blank.
-  const reconciliations = isDemo ? mockReconciliations : liveItems;
-  const hasReal = !isDemo && liveItems.length > 0;
+  const allReconciliations = isDemo ? mockReconciliations : liveItems;
   const role = useRole((s) => s.role);
   const meta = roleMeta(role);
   const density = useDensity((s) => s.density);
   const toggleDensity = useDensity((s) => s.toggle);
   const [exportOpen, setExportOpen] = useState(false);
+
+  // Period filter — drives the eyebrow label *and* the data shown below it,
+  // so users can flip between past close periods.
+  const periodOptions = useMemo(() => {
+    const set = new Set<string>([currentPeriod, ...allReconciliations.map((r) => r.period).filter(Boolean)]);
+    return Array.from(set);
+  }, [allReconciliations]);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(currentPeriod);
+  const reconciliations = useMemo(
+    () => (isDemo ? allReconciliations : allReconciliations.filter((r) => r.period === selectedPeriod)),
+    [allReconciliations, isDemo, selectedPeriod],
+  );
+  const hasReal = !isDemo && liveItems.length > 0;
+
+
 
 
   const stats = useMemo(() => {

@@ -411,6 +411,7 @@ export const useReconciliations = create<ReconState>()(
           const status: ReconStatus =
             result.status ??
             (sticky.includes(r.status) ? r.status : derived);
+          const nowIso = new Date().toISOString();
           return {
             ...r,
             matched,
@@ -418,7 +419,9 @@ export const useReconciliations = create<ReconState>()(
             exceptions: result.exceptions ?? r.exceptions,
             value: result.value ?? r.value,
             status,
-            lastRun: result.lastRun ?? "just now",
+            lastRun: result.lastRun ?? nowIso,
+            lastRunAt: nowIso,
+            hoursToSla: r.slaHours,
           };
         });
         set({ items: next });

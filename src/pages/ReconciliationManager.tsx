@@ -44,6 +44,8 @@ export default function ReconciliationManager() {
   const orgExtras = useOrgMetadata((s) => (activeOrg ? s.byOrg[activeOrg.id] : undefined));
 
   const [q, setQ] = useState("");
+  const [periodFilter, setPeriodFilter] = useState<string>("all");
+  const [entityFilter, setEntityFilter] = useState<string>("all");
   const [createOpen, setCreateOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
   const [editTarget, setEditTarget] = useState<ReconciliationSummary | null>(null);
@@ -69,23 +71,38 @@ export default function ReconciliationManager() {
     return () => { cancelled = true; };
   }, [user?.id]);
 
+  // Build period and entity option lists from items + LOVs.
+  const periodOptions = useMemo(() => {
+    const set = new Set<string>([...periodLOV(), ...items.map((r) => r.period).filter(Boolean)]);
+    return Array.from(set);
+  }, [items]);
+  const entityOptions = useMemo(() => {
+    const set = new Set<string>(items.map((r) => r.entity as string).filter(Boolean));
+    return Array.from(set);
+  }, [items]);
+
   const filtered = useMemo(
     () =>
       items.filter(
         (r) =>
-          !q ||
-          r.name.toLowerCase().includes(q.toLowerCase()) ||
-          r.id.toLowerCase().includes(q.toLowerCase()),
+          (periodFilter === "all" || r.period === periodFilter) &&
+          (entityFilter === "all" || r.entity === entityFilter) &&
+          (!q ||
+            r.name.toLowerCase().includes(q.toLowerCase()) ||
+            r.id.toLowerCase().includes(q.toLowerCase())),
       ),
-    [items, q],
+    [items, q, periodFilter, entityFilter],
   );
 
   const selected = useMemo(() => items.find((r) => r.id === selectedId) ?? null, [items, selectedId]);
 
-  // Auto-select first item if nothing selected
+  // Auto-select first filtered item if nothing selected or selection out of scope.
   useEffect(() => {
-    if (!selected && items.length > 0) select(items[0].id);
-  }, [selected, items, select]);
+    if (filtered.length === 0) return;
+    if (!selected || !filtered.some((r) => r.id === selected.id)) {
+      select(filtered[0].id);
+    }
+  }, [filtered, selected, select]);
 
   const entityName = (code: string) => {
     const demo = entities.find((e) => e.code === code);

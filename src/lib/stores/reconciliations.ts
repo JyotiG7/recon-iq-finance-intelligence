@@ -314,12 +314,14 @@ export const useReconciliations = create<ReconState>()(
       },
       create: (input) => {
         const { orgId, isDemo } = get().orgContext;
+        const period = input.period || currentMonthPeriod();
+        const nowIso = new Date().toISOString();
         const item: StoredRecon = {
-          id: nextDisplayId(get().items),
+          id: nextDisplayId(get().items, period),
           name: input.name.trim(),
           entity: input.entity as EntityCode,
           type: input.type,
-          period: input.period || currentMonthPeriod(),
+          period,
           status: "not_started",
           owner: input.owner,
           exceptions: 0,
@@ -328,6 +330,8 @@ export const useReconciliations = create<ReconState>()(
           value: 0,
           currency: input.currency,
           lastRun: "—",
+          lastRunAt: undefined,
+          createdAt: nowIso,
           slaHours: input.slaHours ?? 36,
           hoursToSla: input.slaHours ?? 36,
           ...(input.approvalHierarchy ? { approvalHierarchy: input.approvalHierarchy } : {}),

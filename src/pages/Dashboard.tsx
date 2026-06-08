@@ -169,7 +169,17 @@ export default function Dashboard() {
               {density === "comfortable" ? <Rows2 className="size-3.5" /> : <Rows3 className="size-3.5" />}
               <span className="hidden sm:inline">{density === "comfortable" ? "Compact" : "Comfortable"}</span>
             </Button>
-            <Button variant="outline" size="sm" className="gap-2"><Calendar className="size-3.5" />Period: {currentPeriod}</Button>
+            <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
+              <SelectTrigger className="h-9 w-[180px] gap-2">
+                <Calendar className="size-3.5" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {periodOptions.map((p) => (
+                  <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => setExportOpen(true)}>
               <FileDown className="size-3.5" /> Export Board Pack
             </Button>

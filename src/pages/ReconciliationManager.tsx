@@ -147,10 +147,34 @@ export default function ReconciliationManager() {
         {/* LEFT: list */}
         {!detailFullWidth && (
         <div className="rounded-xl border border-border bg-surface-1 shadow-card overflow-hidden flex flex-col max-h-[calc(100vh-220px)]">
-          <div className="p-3 border-b border-border">
+          <div className="p-3 border-b border-border space-y-2">
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
               <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or ID…" className="pl-8 h-9" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Select value={periodFilter} onValueChange={setPeriodFilter}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Period" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">All periods</SelectItem>
+                  {periodOptions.map((p) => (
+                    <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select value={entityFilter} onValueChange={setEntityFilter}>
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue placeholder="Entity" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all" className="text-xs">All entities</SelectItem>
+                  {entityOptions.map((e) => (
+                    <SelectItem key={e} value={e} className="text-xs">{entityName(e)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
           <ul className="overflow-y-auto scrollbar-thin divide-y divide-border">

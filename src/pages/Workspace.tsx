@@ -81,6 +81,7 @@ export default function Workspace() {
         </TabsContent>
 
         <TabsContent value="matching" className="mt-4 space-y-4">
+          {selectedRecon && <ScopeBanner recon={selectedRecon} />}
           <KpiBar
             total={kpis.total}
             autoPct={kpis.autoPct}
@@ -94,7 +95,8 @@ export default function Workspace() {
           </EmbeddedPage>
         </TabsContent>
 
-        <TabsContent value="exceptions" className="mt-4">
+        <TabsContent value="exceptions" className="mt-4 space-y-4">
+          {selectedRecon && <ScopeBanner recon={selectedRecon} />}
           <EmbeddedPage>
             <Exceptions />
           </EmbeddedPage>

@@ -467,13 +467,14 @@ export const useReconciliations = create<ReconState>()(
         const cur = get().items.find((r) => r.id === id);
         if (!cur) return null;
         const { orgId, isDemo } = get().orgContext;
+        const nowIso = new Date().toISOString();
         // mark current complete
         const closedItems = get().items.map((r) =>
-          r.id === id ? { ...r, status: "complete" as ReconStatus, lastRun: "just now" } : r,
+          r.id === id ? { ...r, status: "complete" as ReconStatus, lastRun: nowIso, lastRunAt: nowIso } : r,
         );
         set({ items: closedItems });
         if (cur.dbId && !isDemo) {
-          void syncUpdate(cur.dbId, { status: "complete", lastRun: "just now" });
+          void syncUpdate(cur.dbId, { status: "complete", lastRun: nowIso });
           if (orgId) {
             void syncAudit(orgId, "reconciliation.closed", id, {
               from: cur.status,
@@ -483,16 +484,19 @@ export const useReconciliations = create<ReconState>()(
           }
         }
         // create next-period clone, carrying open exceptions over
+        const nextPer = nextPeriod(cur.period);
         const item: StoredRecon = {
           ...cur,
-          id: nextDisplayId(get().items),
+          id: nextDisplayId(get().items, nextPer),
           dbId: undefined,
-          period: nextPeriod(cur.period),
+          period: nextPer,
           status: "not_started" as ReconStatus,
           matched: 0,
           total: cur.exceptions ?? 0,
           exceptions: cur.exceptions ?? 0,
           lastRun: "—",
+          lastRunAt: undefined,
+          createdAt: nowIso,
           hoursToSla: cur.slaHours,
         };
         set({ items: [item, ...get().items] });

@@ -45,7 +45,11 @@ function eventIcon(t: PlaybackEvent["type"]) {
 }
 
 export function PlaybackTheater({ run, onClose }: Props) {
-  const events = useMemo(() => buildPlaybackEvents(run), [run]);
+  // Demo-shaped seed runs (id starts with REC-2611-) keep the curated
+  // sample-match narrative. Real recons render only their own stats so we
+  // don't fabricate transactions from a different recon.
+  const includeSeedMatches = /^REC-2611-/.test(run.id);
+  const events = useMemo(() => buildPlaybackEvents(run, { includeSeedMatches }), [run, includeSeedMatches]);
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<1 | 2 | 4>(1);

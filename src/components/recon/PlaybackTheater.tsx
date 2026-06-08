@@ -131,7 +131,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
         </div>
         <div className="min-w-0">
           <div className="text-[10px] uppercase tracking-wider text-muted-foreground">Recon Playback Theater</div>
-          <div className="font-display font-semibold truncate">{run.name} <span className="text-muted-foreground font-normal">· {run.id}</span></div>
+          <div className="font-display font-semibold truncate">{run.name} <span className="text-muted-foreground font-normal">· {run.id} · {run.period}</span></div>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <span className="text-[11px] text-muted-foreground hidden md:inline">Press <kbd className="font-mono px-1.5 py-0.5 rounded bg-surface-2 text-foreground">Space</kbd> to play/pause · <kbd className="font-mono px-1.5 py-0.5 rounded bg-surface-2 text-foreground">Esc</kbd> to close</span>

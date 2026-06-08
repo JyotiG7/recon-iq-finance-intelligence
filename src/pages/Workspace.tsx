@@ -111,6 +111,19 @@ function EmbeddedPage({ children }: { children: React.ReactNode }) {
   return <div className="[&>div:first-child]:!px-0 [&>div:first-child]:!py-0 [&>div:first-child]:!max-w-none">{children}</div>;
 }
 
+function ScopeBanner({ recon }: { recon: { id: string; name: string; period: string } }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface-2/40 px-3 py-2 text-[12px] text-muted-foreground flex items-center gap-2 flex-wrap">
+      <span className="text-[10.5px] uppercase tracking-wider font-medium text-foreground">Scope</span>
+      <span className="font-mono">{recon.id}</span>
+      <span>·</span>
+      <span>{recon.name}</span>
+      <span>·</span>
+      <span>{recon.period}</span>
+    </div>
+  );
+}
+
 function TabTrigger({
   value,
   icon: Icon,

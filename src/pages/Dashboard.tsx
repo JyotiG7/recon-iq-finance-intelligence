@@ -12,6 +12,7 @@ import { useAuth } from "@/app/AuthProvider";
 import { useOrgMetadata } from "@/lib/stores/orgMetadata";
 
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useRole, roleMeta } from "@/lib/stores/role";
 import { useDensity } from "@/lib/stores/density";
 import { Link } from "react-router-dom";

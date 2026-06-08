@@ -297,7 +297,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between p-4 pb-2 density-pad">
             <div>
               <div className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground font-medium">Entity status</div>
-              <div className="font-display text-lg font-semibold mt-0.5">{byEntity.length} {byEntity.length === 1 ? "entity" : "entities"} · {currentPeriod}</div>
+              <div className="font-display text-lg font-semibold mt-0.5">{byEntity.length} {byEntity.length === 1 ? "entity" : "entities"} · {selectedPeriod}</div>
             </div>
             <Link to="/reconciliations" className="text-[12px] text-ai hover:underline inline-flex items-center gap-1">View all <ArrowUpRight className="size-3" /></Link>
           </div>

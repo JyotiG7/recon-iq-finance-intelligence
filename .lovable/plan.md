@@ -1,45 +1,42 @@
-## Goal
-Address the 11 issues from the screenshot/docx around Reconciliation Manager filtering, Playback, Matching/Exception/Close visibility for old recons, period sync, SLA/Last-run staleness, and Recon ID prefix.
+## Plan to fix the 11 reported issues
 
-## Changes by file
+### 1) Stop cross-entity / cross-organization leakage
+- Scope reconciliation hydration to the active organization in normal app views, even for admin users.
+- Keep any all-organization admin visibility out of the Reconciliation Manager / Workspace / Dashboard paths.
+- Fix the real-organization entity values so filters compare the same stable value that rows store.
 
-### 1. `src/pages/ReconciliationManager.tsx` — Issues #1, #2, #9, #10
-- Add two filter dropdowns to the list header (next to the search box):
-  - **Period** (built from `periodLOV()` + all periods present in items, plus `All`).
-  - **Entity** (built from `entities` + `userOrgs` + distinct entities present in items, plus `All`).
-- Apply both filters in the `filtered` memo (in addition to text search).
-- Auto-select first item in the *filtered* result when current selection is out of scope.
-- **SLA fresh value (#9)**: compute `displayHoursToSla = slaHours - hoursSinceLastUpdate(updated_at | created_at)` for the badge, instead of showing the stored static value. Add a helper `liveHoursToSla(r)` in the same file.
-- **Last run fresh (#10)**: render `lastRun` via a `formatRelative(lastRunAt)` helper (uses `updated_at` from DB when `lastRun` is `"just now"` or `"—"`); for legacy string values keep the string but stop hard-coding "just now" when nothing actually ran.
+### 2) Make reconciliation selection deterministic everywhere
+- Add URL `reconId` handling to Workspace so Matching and Exceptions use the requested old reconciliation instead of the latest/global selection.
+- Update table/list navigation buttons to include `?reconId=...` and set the selected reconciliation before opening Engine, Workspace, Upload, or Exceptions.
+- Fix the Reconciliation Engine header, description, active banner, and data source selection to use the active reconciliation, not the first mock/seed reconciliation.
 
-### 2. `src/lib/stores/reconciliations.ts` — Issues #10, #11
-- **Recon ID from period (#11)**: change `nextDisplayId(items, period?)` to derive `yymm` from the recon's `period` (e.g. `May-26` → `2605`) when provided, falling back to current month. Call sites: `create` passes `input.period`, `closeAndRollover` passes `nextPeriod(cur.period)`.
-- Persist `lastRunAt` (ISO timestamp) alongside `lastRun`. Add column-less store field (kept in JSON; DB column already has `last_run` text — we'll write ISO into it and format on read). Update `applyRunResult` and `closeAndRollover` to set `lastRunAt = new Date().toISOString()` and `lastRun` to that ISO; UI formats relative.
-- When `update()` changes `period`, recompute the display id prefix only for *new* recons (don't rewrite existing ids — note this in code, but expose a helper `regenerateIdForPeriod` used only by `create`).
+### 3) Restore old reconciliation data in Matching Dashboard
+- Wait for persisted upload/results stores to hydrate before showing empty states or clearing match results.
+- Rehydrate matches, unmatched rows, and KPIs from the per-reconciliation engine results store whenever `reconId` changes.
+- Avoid demo fixture fallback for real reconciliations without staged data.
 
-### 3. `src/pages/Dashboard.tsx` (Close Overview) — Issues #7, #8
-- Add a Period selector in the page header (already shows `currentPeriod` in eyebrow). State `selectedPeriod`, defaulting to `orgExtras?.closePeriodEnd`-derived period or `currentPeriod`.
-- Use `selectedPeriod` in the eyebrow (`· {selectedPeriod}`) instead of hard-coded `currentPeriod`.
-- Filter `reconciliations` (live branch) by `r.period === selectedPeriod` before computing `stats`, `byEntity`, `financialBuckets`, and the empty-state check — so old-period recons appear when selected (#7) and the header/data stay in sync (#8).
+### 4) Restore old reconciliation data in Exception Review
+- Scope exceptions from the URL/active reconciliation consistently.
+- Rebuild visible exceptions from persisted per-reconciliation engine results, including rejected matches and unmatched rows, so the Exceptions page matches the KPI count for old recons.
+- Keep the existing filters, category tabs, and impact/non-impact toggle working after rehydration.
 
-### 4. `src/pages/Workspace.tsx` (Matching Dashboard + Exceptions tabs) — Issues #5, #6
-- The KPI bar already reads from `selectedRecon` — but for old recons with no `engineStats` and no scoped exceptions, KPIs render zero. Change the fallback chain to always prefer `selectedRecon` values (`matched`, `total`, `exceptions`) over `engineStats` when `engineStats` is undefined, and surface `selectedRecon` even when no live matches exist.
-- In the `Exceptions` embedded view, pass `reconId={selectedReconId}` via search param so the exceptions list shows historical exception rows for the selected (old) recon. Add a small banner "Showing data for {recon.id} · {recon.period}" so the user knows what scope they're in.
-- Ensure the matching engine page loads stored matches for the selected recon (not only freshly-run ones) — adjust the data-fetch in `ReconciliationEngine.tsx` to query `matches` by `reconciliation_id` on mount when none are in memory.
+### 5) Fix Playback Theater correctness and layout
+- Build playback timelines from the selected reconciliation’s persisted matches/unmatched results when available.
+- Only use seed/sample playback for demo seed reconciliations.
+- Reset playback cursor/selection when changing runs, and key the overlay by reconciliation ID.
+- Make the playback layout scroll safely at medium widths so the left stats column is always visible.
 
-### 5. `src/components/recon/PlaybackTheater.tsx` + `src/lib/recon/playback.ts` — Issues #3, #4
-- **Layout fix (#4)**: the modal uses `grid grid-cols-12` with the left stats column hidden on small screens (`lg:col-span-3`). Change to `md:col-span-3` and add `min-w-0` so the left panel is visible on the current viewport.
-- **Wrong info for old recos (#3)**: `buildPlaybackEvents` always slices `sampleMatches.slice(0,6)` for *any* recon. Replace with a per-recon fetch: in `PlaybackTheater`, when `run.dbId` exists, call a new helper `loadRunMatches(run)` that queries `supabase.from("matches").select(...).eq("reconciliation_id", run.dbId).limit(6)` and feeds the result into `buildPlaybackEvents(run, matchesForRun)`. Fall back to `sampleMatches` only in demo mode.
-- Update the header to show `run.period` next to `run.id` so it is obvious which run is being played back.
+### 6) Fix Close Overview period behavior
+- Initialize Dashboard period from the top close-period setting when available.
+- Ensure Dashboard KPIs, entity status, readiness labels, and financial impact all use the selected period.
+- Fix the live entity rollup to group only the period-filtered reconciliations, not all periods.
 
-## Out of scope
-- No DB migrations (we keep `last_run` as text and store ISO into it).
-- No new tables.
-- No backend function changes beyond the existing `matches` query the engine already uses.
+### 7) Fix SLA, Last Run, and Recon ID behavior
+- Render SLA and Last Run using live helper functions in every reconciliation list/table, not raw stored values.
+- Map persisted `created_at` / ISO `last_run` into `createdAt` / `lastRunAt` so old rows age correctly after reload.
+- When a reconciliation period changes, regenerate the display ID prefix from that period and migrate local per-recon uploads/results/exceptions from the old ID to the new ID.
+- Default new reconciliation period from the active close period, so May close creates `REC-2605-###` instead of June IDs.
 
-## Validation
-- Create two recons in different periods (May-26, Jun-26), verify list filter shows each independently.
-- Select an old recon → Matching tab shows its matched/exceptions, Exceptions tab shows its rows, Close Overview reflects selected period.
-- Run reconciliation → `Last run` shows "just now" then ticks to "5m ago", SLA decreases over time.
-- Create a recon with period `May-26` → ID starts with `REC-2605-`.
-- Open Playback on an old recon → events reference that recon's matches, left stats column visible.
+### 8) Validate fixes
+- Run the relevant unit/e2e tests for reconciliation manager, engine, dashboard, exceptions, and playback.
+- Manually verify the flows in preview: entity filter, period filter, old recon matching data, old recon exceptions, dashboard May/June switch, playback old recon, SLA/Last Run, and May-period ID generation.

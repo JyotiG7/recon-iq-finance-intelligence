@@ -95,9 +95,10 @@ export default function Dashboard() {
         return { entity: e, total: recs.length, done, exc, breach, progress: recs.length ? Math.round((done / recs.length) * 100) : 0 };
       });
     }
-    // Live: group by the recon's entity field directly.
+    // Live: group by the recon's entity field directly, scoped to the
+    // selected period so the rollup matches the KPIs above.
     const groups = new Map<string, typeof liveItems>();
-    for (const r of liveItems) {
+    for (const r of reconciliations) {
       const key = r.entity || "—";
       const arr = groups.get(key) ?? [];
       arr.push(r);

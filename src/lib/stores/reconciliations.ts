@@ -165,6 +165,7 @@ const toDbInsert = (r: StoredRecon, orgId: string) => ({
 
 const toDbPatch = (patch: Partial<StoredRecon>) => {
   const out: Record<string, unknown> = {};
+  if (patch.id !== undefined) out.display_id = patch.id;
   if (patch.name !== undefined) out.name = patch.name;
   if (patch.entity !== undefined) out.entity = patch.entity;
   if (patch.type !== undefined) out.type = patch.type;

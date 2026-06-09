@@ -300,7 +300,7 @@ export default function ReconciliationEngine() {
     return true;
   });
 
-  const recon = reconciliations[0];
+  const recon = reconItem ?? reconciliations[0];
 
   const recordLearning = useLearning((s) => s.record);
   const learnPatterns = useLearning((s) => s.patterns);

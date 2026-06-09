@@ -220,7 +220,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
         name: "",
         entity: defaultEntity(),
         type: "AR",
-        period: currentMonthPeriod(),
+        period: defaultPeriod(),
         owner: defaultOwner(),
         currency: defaultCurrency(),
         slaHours: 36,
@@ -228,7 +228,7 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, orgExtras?.approvalHierarchy, orgExtras?.defaultCurrency, activeOrg?.id, isDemo, userOrgs.length]);
+  }, [open, orgExtras?.approvalHierarchy, orgExtras?.defaultCurrency, orgExtras?.closePeriodEnd, activeOrg?.id, isDemo, userOrgs.length]);
 
   const submit = (thenUpload: boolean) => {
     if (!state.name.trim()) { toast.error("Please enter a name"); return; }

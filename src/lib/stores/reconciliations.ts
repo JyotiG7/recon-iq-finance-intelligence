@@ -113,28 +113,33 @@ type DbRow = {
   updated_at?: string | null;
 };
 
-const fromDb = (r: DbRow): StoredRecon => ({
-  id: r.display_id,
-  dbId: r.id,
-  organizationId: r.organization_id,
-  name: r.name,
-  entity: r.entity as EntityCode,
-  type: r.type as ReconType,
-  period: r.period,
-  status: r.status as ReconStatus,
-  owner: r.owner,
-  currency: r.currency,
-  slaHours: r.sla_hours,
-  hoursToSla: r.hours_to_sla,
-  matched: r.matched,
-  total: r.total,
-  exceptions: r.exceptions,
-  value: Number(r.value ?? 0),
-  lastRun: r.last_run,
-  ...(r.approval_hierarchy ? { approvalHierarchy: r.approval_hierarchy } : {}),
-  ...(r.parent_entity ? { parentEntity: r.parent_entity } : {}),
-  ...(r.tax_id ? { taxId: r.tax_id } : {}),
-});
+const fromDb = (r: DbRow): StoredRecon => {
+  const lastRunIso = r.last_run && /^\d{4}-\d{2}-\d{2}T/.test(r.last_run) ? r.last_run : undefined;
+  return {
+    id: r.display_id,
+    dbId: r.id,
+    organizationId: r.organization_id,
+    name: r.name,
+    entity: r.entity as EntityCode,
+    type: r.type as ReconType,
+    period: r.period,
+    status: r.status as ReconStatus,
+    owner: r.owner,
+    currency: r.currency,
+    slaHours: r.sla_hours,
+    hoursToSla: r.hours_to_sla,
+    matched: r.matched,
+    total: r.total,
+    exceptions: r.exceptions,
+    value: Number(r.value ?? 0),
+    lastRun: r.last_run,
+    lastRunAt: lastRunIso,
+    createdAt: r.created_at ?? undefined,
+    ...(r.approval_hierarchy ? { approvalHierarchy: r.approval_hierarchy } : {}),
+    ...(r.parent_entity ? { parentEntity: r.parent_entity } : {}),
+    ...(r.tax_id ? { taxId: r.tax_id } : {}),
+  };
+};
 
 const toDbInsert = (r: StoredRecon, orgId: string) => ({
   organization_id: orgId,

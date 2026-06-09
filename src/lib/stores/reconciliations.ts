@@ -312,13 +312,35 @@ export const useReconciliations = create<ReconState>()(
         ) {
           effectivePatch.hoursToSla = patch.slaHours;
         }
+        // If the period changed, regenerate the display_id so its YYMM prefix
+        // matches the new period (e.g. REC-2606-001 → REC-2605-001 for May).
+        let renamedTo: string | null = null;
+        if (
+          patch.period !== undefined &&
+          target &&
+          patch.period !== target.period
+        ) {
+          const others = get().items.filter((r) => r.id !== id);
+          const newId = nextDisplayId(others, patch.period);
+          if (newId !== id) {
+            renamedTo = newId;
+            (effectivePatch as Partial<StoredRecon>).id = newId as never;
+          }
+        }
         const changes = diffPatch(target, effectivePatch);
-        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...effectivePatch } : r)) });
+        set({
+          items: get().items.map((r) =>
+            r.id === id ? { ...r, ...effectivePatch, ...(renamedTo ? { id: renamedTo } : {}) } : r,
+          ),
+          selectedId: renamedTo && get().selectedId === id ? renamedTo : get().selectedId,
+        });
         const { orgId, isDemo } = get().orgContext;
         if (target?.dbId && !isDemo) {
-          void syncUpdate(target.dbId, effectivePatch as Partial<StoredRecon>);
+          const dbPatch: Partial<StoredRecon> = { ...(effectivePatch as Partial<StoredRecon>) };
+          // dbId stays the same; only display_id is renamed via the `id` field.
+          void syncUpdate(target.dbId, dbPatch);
           if (orgId && Object.keys(changes).length > 0) {
-            void syncAudit(orgId, "reconciliation.updated", id, { changes });
+            void syncAudit(orgId, "reconciliation.updated", renamedTo ?? id, { changes });
           }
         }
       },

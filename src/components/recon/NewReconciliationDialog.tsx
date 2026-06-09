@@ -184,12 +184,22 @@ export function NewReconciliationDialog({ open, onOpenChange }: Props) {
   const defaultEntity = () => (isDemo ? entities[0].code : activeOrg?.name ?? userOrgs[0]?.name ?? "");
   const defaultOwner = () => ownerOptions[0] ?? (isDemo ? entities[0].owner : "");
   const defaultCurrency = () => orgExtras?.defaultCurrency ?? (isDemo ? entities[0].currency : "USD");
+  // Default new reconciliations to the org's configured close period (top bar)
+  // so a May close creates REC-2605-### rather than the current calendar month.
+  const defaultPeriod = (): string => {
+    const iso = orgExtras?.closePeriodEnd;
+    if (iso) {
+      const d = new Date(`${iso}T00:00:00`);
+      if (!Number.isNaN(d.getTime())) return d.toLocaleString("en-US", { month: "short", year: "numeric" });
+    }
+    return currentMonthPeriod();
+  };
 
   const [state, setStateRaw] = useState<FormState>({
     name: "",
     entity: defaultEntity(),
     type: "AR",
-    period: currentMonthPeriod(),
+    period: defaultPeriod(),
     owner: defaultOwner(),
     currency: defaultCurrency(),
     slaHours: 36,

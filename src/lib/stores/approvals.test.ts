@@ -130,7 +130,9 @@ describe("Reconciliation SLA / status transitions", () => {
       .getState()
       .items.find((r) => r.id === created.id)!;
     expect(closed.status).toBe("complete");
-    expect(closed.lastRun).toBe("just now");
+    // lastRun is now an ISO timestamp; lastRunAt mirrors it.
+    expect(closed.lastRunAt).toBeTruthy();
+    expect(closed.lastRun).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
   it("flags SLA breach when hoursToSla goes negative and clears it after manual status update", () => {

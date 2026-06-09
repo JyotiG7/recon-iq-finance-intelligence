@@ -371,9 +371,19 @@ export default function ReconciliationEngine() {
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`${recon.id} · ${typeof recon.entity === "string" ? recon.entity : ""} · ${recon.period ?? ""}`}
+        eyebrow={
+          reconItem
+            ? `${reconItem.id} · ${typeof reconItem.entity === "string" ? reconItem.entity : ""} · ${reconItem.period ?? ""}`
+            : (isDemo ? `${recon.id} · ${typeof recon.entity === "string" ? recon.entity : ""} · ${recon.period ?? ""}` : "No reconciliation selected")
+        }
         title="AI Reconciliation Engine"
-        description={`${recon.name} — match transactions across two sources with explainable AI.`}
+        description={
+          reconItem
+            ? `${reconItem.name} — match transactions across two sources with explainable AI.`
+            : (isDemo
+                ? `${recon.name} — match transactions across two sources with explainable AI.`
+                : "Create a reconciliation from the Manager, then upload sources to run AI matching.")
+        }
         actions={
           <>
             <Button variant="outline" size="sm" className="gap-2" onClick={() => navigate("/upload")}><Upload className="size-3.5" />Upload data</Button>

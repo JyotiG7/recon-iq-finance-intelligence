@@ -1,42 +1,31 @@
-## Plan to fix the 11 reported issues
+## Test Plan: Validate Reconciliation Fixes
 
-### 1) Stop cross-entity / cross-organization leakage
-- Scope reconciliation hydration to the active organization in normal app views, even for admin users.
-- Keep any all-organization admin visibility out of the Reconciliation Manager / Workspace / Dashboard paths.
-- Fix the real-organization entity values so filters compare the same stable value that rows store.
+Run a mix of automated checks and live browser walkthroughs against the preview to confirm the recent fixes hold.
 
-### 2) Make reconciliation selection deterministic everywhere
-- Add URL `reconId` handling to Workspace so Matching and Exceptions use the requested old reconciliation instead of the latest/global selection.
-- Update table/list navigation buttons to include `?reconId=...` and set the selected reconciliation before opening Engine, Workspace, Upload, or Exceptions.
-- Fix the Reconciliation Engine header, description, active banner, and data source selection to use the active reconciliation, not the first mock/seed reconciliation.
+### 1. Automated checks
+- `bun run lint:tokens` — confirm no raw-color regressions in touched files.
+- `bunx vitest run` — run unit suite (covers `ApprovalPanel`, `NewReconciliationDialog`, `buildException`, `currency`, `design-tokens`).
+- `bunx playwright test e2e/reconciliations.spec.ts e2e/dashboard.spec.ts e2e/exceptions.spec.ts` — targeted e2e for the screens we changed.
 
-### 3) Restore old reconciliation data in Matching Dashboard
-- Wait for persisted upload/results stores to hydrate before showing empty states or clearing match results.
-- Rehydrate matches, unmatched rows, and KPIs from the per-reconciliation engine results store whenever `reconId` changes.
-- Avoid demo fixture fallback for real reconciliations without staged data.
+### 2. Browser walkthrough (preview)
+Open the preview and verify each of the 11 originally-reported issues:
 
-### 4) Restore old reconciliation data in Exception Review
-- Scope exceptions from the URL/active reconciliation consistently.
-- Rebuild visible exceptions from persisted per-reconciliation engine results, including rejected matches and unmatched rows, so the Exceptions page matches the KPI count for old recons.
-- Keep the existing filters, category tabs, and impact/non-impact toggle working after rehydration.
+1. **Cross-entity leakage** — Switch active org; Reconciliation Manager only shows that org's rows.
+2. **Cross-recon leakage in Workspace** — Open two reconciliations in turn; matches/KPIs swap correctly with `reconId`.
+3. **Engine header** — `/engine?reconId=...` shows the selected recon's name + period, not the first seed.
+4. **Dashboard period** — Default selected period matches the org's active close period; KPIs/entity rollup filter to it.
+5. **Old-month dashboard data** — Switch to May 2026; no June data leaks in.
+6. **Exception Review hydration** — Open an older recon; exceptions list rebuilds from persisted results, filters still work.
+7. **Playback Theater data** — Old recon uses persisted matches (not seed); demo recon still shows seed timeline.
+8. **Playback cursor reset** — Change selected run; cursor + selection reset to start.
+9. **Playback responsive layout** — At ~940 px width (current viewport) the left stats column stays visible.
+10. **SLA live countdown** — `Reconciliations` page shows decreasing hours derived from `createdAt`/`lastRunAt`.
+11. **New recon period default + display_id sync** — Create a recon (defaults to active close period); edit its period and confirm `REC-YYMM-###` prefix updates.
 
-### 5) Fix Playback Theater correctness and layout
-- Build playback timelines from the selected reconciliation’s persisted matches/unmatched results when available.
-- Only use seed/sample playback for demo seed reconciliations.
-- Reset playback cursor/selection when changing runs, and key the overlay by reconciliation ID.
-- Make the playback layout scroll safely at medium widths so the left stats column is always visible.
+### 3. Reporting
+Capture a screenshot per fix and summarize pass/fail. If anything regresses, list the file + symptom; no code changes in this pass.
 
-### 6) Fix Close Overview period behavior
-- Initialize Dashboard period from the top close-period setting when available.
-- Ensure Dashboard KPIs, entity status, readiness labels, and financial impact all use the selected period.
-- Fix the live entity rollup to group only the period-filtered reconciliations, not all periods.
-
-### 7) Fix SLA, Last Run, and Recon ID behavior
-- Render SLA and Last Run using live helper functions in every reconciliation list/table, not raw stored values.
-- Map persisted `created_at` / ISO `last_run` into `createdAt` / `lastRunAt` so old rows age correctly after reload.
-- When a reconciliation period changes, regenerate the display ID prefix from that period and migrate local per-recon uploads/results/exceptions from the old ID to the new ID.
-- Default new reconciliation period from the active close period, so May close creates `REC-2605-###` instead of June IDs.
-
-### 8) Validate fixes
-- Run the relevant unit/e2e tests for reconciliation manager, engine, dashboard, exceptions, and playback.
-- Manually verify the flows in preview: entity filter, period filter, old recon matching data, old recon exceptions, dashboard May/June switch, playback old recon, SLA/Last Run, and May-period ID generation.
+### Technical notes
+- Browser session shares the preview's Supabase auth. If a login wall appears I'll stop and ask you to sign in first.
+- Destructive actions (delete recon, close & rollover) will be skipped unless you confirm.
+- Vitest/Playwright run headless in the sandbox; failures are reported with file + line.

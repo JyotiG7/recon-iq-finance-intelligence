@@ -44,12 +44,21 @@ export default function Dashboard() {
   const [exportOpen, setExportOpen] = useState(false);
 
   // Period filter — drives the eyebrow label *and* the data shown below it,
-  // so users can flip between past close periods.
+  // so users can flip between past close periods. Default to the org-configured
+  // close period (top bar) so the dashboard matches the close period selector.
+  const closePeriodLabel = useMemo(() => {
+    if (!orgExtras?.closePeriodEnd) return currentPeriod;
+    const d = new Date(`${orgExtras.closePeriodEnd}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return currentPeriod;
+    return d.toLocaleString("en-US", { month: "short", year: "numeric" });
+  }, [orgExtras?.closePeriodEnd]);
   const periodOptions = useMemo(() => {
-    const set = new Set<string>([currentPeriod, ...allReconciliations.map((r) => r.period).filter(Boolean)]);
+    const set = new Set<string>([closePeriodLabel, currentPeriod, ...allReconciliations.map((r) => r.period).filter(Boolean)]);
     return Array.from(set);
-  }, [allReconciliations]);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>(currentPeriod);
+  }, [allReconciliations, closePeriodLabel]);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(closePeriodLabel);
+  // Keep dashboard period in sync with org close-period changes from top bar.
+  useEffect(() => { setSelectedPeriod(closePeriodLabel); }, [closePeriodLabel]);
   const reconciliations = useMemo(
     () => (isDemo ? allReconciliations : allReconciliations.filter((r) => r.period === selectedPeriod)),
     [allReconciliations, isDemo, selectedPeriod],

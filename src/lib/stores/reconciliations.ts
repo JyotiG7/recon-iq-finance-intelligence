@@ -109,6 +109,8 @@ type DbRow = {
   approval_hierarchy: string | null;
   parent_entity: string | null;
   tax_id: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 };
 
 const fromDb = (r: DbRow): StoredRecon => ({

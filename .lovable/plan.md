@@ -1,31 +1,39 @@
-## Test Plan: Validate Reconciliation Fixes
+# End-to-end QA test: sample reconciliation for VS Associates Limited
 
-Run a mix of automated checks and live browser walkthroughs against the preview to confirm the recent fixes hold.
+Target org: **VS Associates Limited** (`vishal-saxena-s-workspace-31bbf3`, id `1748fbec-…d26a92`) — interpreting "Vishal saxena data".
 
-### 1. Automated checks
-- `bun run lint:tokens` — confirm no raw-color regressions in touched files.
-- `bunx vitest run` — run unit suite (covers `ApprovalPanel`, `NewReconciliationDialog`, `buildException`, `currency`, `design-tokens`).
-- `bunx playwright test e2e/reconciliations.spec.ts e2e/dashboard.spec.ts e2e/exceptions.spec.ts` — targeted e2e for the screens we changed.
+## 1. Generate sample Excel files
+Create two small .xlsx workbooks under `/mnt/documents/` (also accessible to upload):
+- `ar_subledger.xlsx` (Source A — AR): 8 rows, columns `invoice_id, customer, invoice_date, amount, currency`.
+- `invoice_register.xlsx` (Source B — Invoices): 8 rows, columns `invoice_no, customer_name, date, amount, currency`.
+- Seed 6 clean matches, 1 amount mismatch (exception), 1 missing-in-B (exception). Current close period (Jun 2026).
 
-### 2. Browser walkthrough (preview)
-Open the preview and verify each of the 11 originally-reported issues:
+## 2. Create the reconciliation in-app
+Drive the preview browser as the logged-in VS Associates user:
+- Open `/reconciliations`, click **New Reconciliation**.
+- Name: `AR ↔ Invoices QA Sample`, Entity: org's default, Type: **AR**, Period: auto (current close — Jun 2026), Owner: current user, Currency: org default, SLA: 36h.
+- Confirm new ID follows `REC-2606-###` prefix (validates period→YYMM sync fix).
 
-1. **Cross-entity leakage** — Switch active org; Reconciliation Manager only shows that org's rows.
-2. **Cross-recon leakage in Workspace** — Open two reconciliations in turn; matches/KPIs swap correctly with `reconId`.
-3. **Engine header** — `/engine?reconId=...` shows the selected recon's name + period, not the first seed.
-4. **Dashboard period** — Default selected period matches the org's active close period; KPIs/entity rollup filter to it.
-5. **Old-month dashboard data** — Switch to May 2026; no June data leaks in.
-6. **Exception Review hydration** — Open an older recon; exceptions list rebuilds from persisted results, filters still work.
-7. **Playback Theater data** — Old recon uses persisted matches (not seed); demo recon still shows seed timeline.
-8. **Playback cursor reset** — Change selected run; cursor + selection reset to start.
-9. **Playback responsive layout** — At ~940 px width (current viewport) the left stats column stays visible.
-10. **SLA live countdown** — `Reconciliations` page shows decreasing hours derived from `createdAt`/`lastRunAt`.
-11. **New recon period default + display_id sync** — Create a recon (defaults to active close period); edit its period and confirm `REC-YYMM-###` prefix updates.
+## 3. Upload both sources
+- Go to engine workspace for the new recon, upload `ar_subledger.xlsx` as Source A, `invoice_register.xlsx` as Source B via the Smart Upload dropzone.
+- Confirm uploads land in the per-recon slot (no leakage to other recons).
 
-### 3. Reporting
-Capture a screenshot per fix and summarize pass/fail. If anything regresses, list the file + symptom; no code changes in this pass.
+## 4. Run the matching engine
+- Click **Run reconciliation**.
+- Expect: 6 matched, 2 exceptions (1 amount mismatch routed to Exceptions, 1 unmatched).
+- Verify `last_run` timestamp, status moves to `review`, matched/total/exceptions/value persist to DB.
 
-### Technical notes
-- Browser session shares the preview's Supabase auth. If a login wall appears I'll stop and ask you to sign in first.
-- Destructive actions (delete recon, close & rollover) will be skipped unless you confirm.
-- Vitest/Playwright run headless in the sandbox; failures are reported with file + line.
+## 5. Validate the 4 behaviours
+1. **SLA**: badge shows live countdown from `lastRunAt`/`createdAt`; refresh page → still counts down (not static "36h").
+2. **Run/period**: header eyebrow reads `REC-2606-### · <entity> · Jun 2026`; dashboard "Close Overview" filters to Jun 2026 and includes this recon's KPIs.
+3. **Playback Theater**: open it on the new recon → timeline rebuilt from persisted matches (6 accept events + exceptions), cursor resets to 0. Switch to another recon via URL `?reconId=` → playback rebuilds, no stale events.
+4. **No leakage**: switch back to manager → only VS Associates rows visible; no seed/demo entries.
+
+## 6. Report
+Screenshot each of the 4 validations, summarise pass/fail. No code changes expected; if a regression surfaces, stop and report before fixing.
+
+## Technical notes
+- Uses generated xlsx via `openpyxl` (script in `/tmp/`).
+- Browser actions need the user already signed in to the preview as a VS Associates member; if the browser hits the auth wall I'll stop and ask.
+- Destructive actions (delete, close & rollover) will NOT be triggered.
+- Test artefacts (xlsx files, screenshots) saved to `/mnt/documents/qa-recon/`.

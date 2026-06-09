@@ -7,6 +7,7 @@ import type { ReconciliationSummary } from "@/lib/types";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { toast } from "sonner";
 
 interface Props {

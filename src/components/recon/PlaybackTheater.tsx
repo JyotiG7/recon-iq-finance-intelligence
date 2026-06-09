@@ -7,6 +7,7 @@ import type { ReconciliationSummary } from "@/lib/types";
 import { fmtCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { toast } from "sonner";
 
 interface Props {
@@ -49,13 +50,28 @@ export function PlaybackTheater({ run, onClose }: Props) {
   // sample-match narrative. Real recons render only their own stats so we
   // don't fabricate transactions from a different recon.
   const includeSeedMatches = /^REC-2611-/.test(run.id);
-  const events = useMemo(() => buildPlaybackEvents(run, { includeSeedMatches }), [run, includeSeedMatches]);
+  // Pull this recon's persisted engine results so playback reflects the
+  // actual run instead of seed/sample matches from another recon.
+  const persisted = useEngineStats((s) => s.resultsByRecon[run.id]);
+  const events = useMemo(
+    () => buildPlaybackEvents(run, { includeSeedMatches, persistedMatches: persisted?.matches }),
+    [run, includeSeedMatches, persisted],
+  );
   const [cursor, setCursor] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<1 | 2 | 4>(1);
   const [selected, setSelected] = useState<PlaybackEvent | null>(null);
   const [explanation, setExplanation] = useState<string | null>(null);
   const [explaining, setExplaining] = useState(false);
+
+  // Reset playback when the user picks a different run so we don't render
+  // the previous run's cursor/selection against the new event list.
+  useEffect(() => {
+    setCursor(0);
+    setPlaying(true);
+    setSelected(null);
+    setExplanation(null);
+  }, [run.id]);
 
   const stats = useMemo(() => computeStatsAt(events, cursor, run), [events, cursor, run]);
   const visibleEvents = useMemo(() => events.filter((e) => e.t <= cursor), [events, cursor]);

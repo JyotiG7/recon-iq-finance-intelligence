@@ -18,6 +18,7 @@ import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { entities } from "@/lib/mock/data";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { fmtCurrency } from "@/lib/format";
+import { liveHoursToSla, formatLastRun } from "@/lib/recon/sla";
 import { cn } from "@/lib/utils";
 import { PlaybackTheater } from "@/components/recon/PlaybackTheater";
 import { NewReconciliationDialog, RenameReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
@@ -183,12 +184,17 @@ export default function Reconciliations() {
                   <td className={cn("px-4 py-3 text-right font-mono tabular text-[12px]", r.exceptions > 0 ? "text-warning font-semibold" : "text-muted-foreground")}>{r.exceptions || "—"}</td>
                   <td className="px-4 py-3 text-right font-mono tabular text-[12px]">{fmtCurrency(r.value, r.currency, true)}</td>
                   <td className="px-4 py-3 text-[11.5px]">
-                    <span className={cn("font-mono px-1.5 py-0.5 rounded",
-                      r.hoursToSla < 0 ? "bg-danger/10 text-danger" : r.hoursToSla < 12 ? "bg-warning/10 text-warning" : "text-muted-foreground")}>
-                      {r.hoursToSla < 0 ? `${Math.abs(r.hoursToSla)}h late` : `${r.hoursToSla}h left`}
-                    </span>
+                    {(() => {
+                      const hrs = liveHoursToSla(r);
+                      return (
+                        <span className={cn("font-mono px-1.5 py-0.5 rounded",
+                          hrs < 0 ? "bg-danger/10 text-danger" : hrs < 12 ? "bg-warning/10 text-warning" : "text-muted-foreground")}>
+                          {hrs < 0 ? `${Math.abs(hrs)}h late` : `${hrs}h left`}
+                        </span>
+                      );
+                    })()}
                   </td>
-                  <td className="px-4 py-3 text-[11.5px] text-muted-foreground">{r.lastRun}</td>
+                  <td className="px-4 py-3 text-[11.5px] text-muted-foreground">{formatLastRun(r)}</td>
                   <td className="px-4 py-3 text-center">
                     <button onClick={() => setPlaybackRun(r)}
                       className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-ai hover:bg-ai/10 transition-colors"

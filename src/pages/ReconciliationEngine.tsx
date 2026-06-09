@@ -300,7 +300,7 @@ export default function ReconciliationEngine() {
     return true;
   });
 
-  const recon = reconciliations[0];
+  const recon = reconItem ?? reconciliations[0];
 
   const recordLearning = useLearning((s) => s.record);
   const learnPatterns = useLearning((s) => s.patterns);
@@ -371,7 +371,7 @@ export default function ReconciliationEngine() {
   return (
     <div className="px-6 py-6 max-w-[1600px] mx-auto">
       <PageHeader
-        eyebrow={`${recon.id} · ${recon.entity}`}
+        eyebrow={`${recon.id} · ${typeof recon.entity === "string" ? recon.entity : ""} · ${recon.period ?? ""}`}
         title="AI Reconciliation Engine"
         description={`${recon.name} — match transactions across two sources with explainable AI.`}
         actions={

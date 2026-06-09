@@ -18,7 +18,7 @@ export interface PlaybackEvent {
  */
 export function buildPlaybackEvents(
   run: ReconciliationSummary,
-  options: { includeSeedMatches?: boolean } = {},
+  options: { includeSeedMatches?: boolean; persistedMatches?: MatchRow[] } = {},
 ): PlaybackEvent[] {
   const includeSeedMatches = options.includeSeedMatches ?? false;
   const events: PlaybackEvent[] = [];
@@ -48,27 +48,29 @@ export function buildPlaybackEvents(
   const fuzzyCount = Math.floor(matched * 0.28);
   const otmCount = matched - exactCount - fuzzyCount;
 
-  // Stream sample matches at varying timestamps. Only include the
-  // hard-coded sample seeds for demo / explainer runs — for real recons
-  // these would misrepresent the actual transactions.
-  if (includeSeedMatches) {
-    const seedMatches = sampleMatches.slice(0, 6);
-    seedMatches.forEach((m, i) => {
-      const t = 0.10 + (i / seedMatches.length) * 0.55;
-      const type = m.type === "exact" ? "match_exact" : m.type === "fuzzy" ? "match_fuzzy" : "match_one_to_many";
-      const sev = m.confidence >= 95 ? "good" : m.confidence >= 80 ? "ai" : "warn";
-      events.push({
-        t,
-        type,
-        severity: sev,
-        title: `Matched ${m.aSide[0]?.reference} ↔ ${m.bSide.map((b) => b.reference).join(" + ")}`,
-        detail: m.reasoning.join(" · "),
-        confidence: m.confidence,
-        amount: m.aSide[0]?.amount,
-        refs: [m.aSide[0]?.reference ?? "", ...m.bSide.map((b) => b.reference)],
-      });
+  // Stream real persisted matches when available (rebuilds the actual run's
+  // narrative for old recons). Fall back to demo sample matches only for
+  // demo seed runs.
+  const streamSource = options.persistedMatches?.length
+    ? options.persistedMatches.slice(0, 6)
+    : includeSeedMatches
+      ? sampleMatches.slice(0, 6)
+      : [];
+  streamSource.forEach((m, i) => {
+    const t = 0.10 + (i / Math.max(streamSource.length, 1)) * 0.55;
+    const type = m.type === "exact" ? "match_exact" : m.type === "fuzzy" ? "match_fuzzy" : "match_one_to_many";
+    const sev = m.confidence >= 95 ? "good" : m.confidence >= 80 ? "ai" : "warn";
+    events.push({
+      t,
+      type,
+      severity: sev,
+      title: `Matched ${m.aSide[0]?.reference} ↔ ${m.bSide.map((b) => b.reference).join(" + ")}`,
+      detail: (m.reasoning ?? []).join(" · "),
+      confidence: m.confidence,
+      amount: m.aSide[0]?.amount,
+      refs: [m.aSide[0]?.reference ?? "", ...m.bSide.map((b) => b.reference)],
     });
-  }
+  });
 
   // Bulk match summaries
   events.push({

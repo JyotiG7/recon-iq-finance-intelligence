@@ -109,30 +109,37 @@ type DbRow = {
   approval_hierarchy: string | null;
   parent_entity: string | null;
   tax_id: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
 };
 
-const fromDb = (r: DbRow): StoredRecon => ({
-  id: r.display_id,
-  dbId: r.id,
-  organizationId: r.organization_id,
-  name: r.name,
-  entity: r.entity as EntityCode,
-  type: r.type as ReconType,
-  period: r.period,
-  status: r.status as ReconStatus,
-  owner: r.owner,
-  currency: r.currency,
-  slaHours: r.sla_hours,
-  hoursToSla: r.hours_to_sla,
-  matched: r.matched,
-  total: r.total,
-  exceptions: r.exceptions,
-  value: Number(r.value ?? 0),
-  lastRun: r.last_run,
-  ...(r.approval_hierarchy ? { approvalHierarchy: r.approval_hierarchy } : {}),
-  ...(r.parent_entity ? { parentEntity: r.parent_entity } : {}),
-  ...(r.tax_id ? { taxId: r.tax_id } : {}),
-});
+const fromDb = (r: DbRow): StoredRecon => {
+  const lastRunIso = r.last_run && /^\d{4}-\d{2}-\d{2}T/.test(r.last_run) ? r.last_run : undefined;
+  return {
+    id: r.display_id,
+    dbId: r.id,
+    organizationId: r.organization_id,
+    name: r.name,
+    entity: r.entity as EntityCode,
+    type: r.type as ReconType,
+    period: r.period,
+    status: r.status as ReconStatus,
+    owner: r.owner,
+    currency: r.currency,
+    slaHours: r.sla_hours,
+    hoursToSla: r.hours_to_sla,
+    matched: r.matched,
+    total: r.total,
+    exceptions: r.exceptions,
+    value: Number(r.value ?? 0),
+    lastRun: r.last_run,
+    lastRunAt: lastRunIso,
+    createdAt: r.created_at ?? undefined,
+    ...(r.approval_hierarchy ? { approvalHierarchy: r.approval_hierarchy } : {}),
+    ...(r.parent_entity ? { parentEntity: r.parent_entity } : {}),
+    ...(r.tax_id ? { taxId: r.tax_id } : {}),
+  };
+};
 
 const toDbInsert = (r: StoredRecon, orgId: string) => ({
   organization_id: orgId,
@@ -158,6 +165,7 @@ const toDbInsert = (r: StoredRecon, orgId: string) => ({
 
 const toDbPatch = (patch: Partial<StoredRecon>) => {
   const out: Record<string, unknown> = {};
+  if (patch.id !== undefined) out.display_id = patch.id;
   if (patch.name !== undefined) out.name = patch.name;
   if (patch.entity !== undefined) out.entity = patch.entity;
   if (patch.type !== undefined) out.type = patch.type;
@@ -273,11 +281,14 @@ export const useReconciliations = create<ReconState>()(
           return;
         }
         try {
-          const query = supabase
+          // Always scope to the active organization. Super admins can switch
+          // orgs from the top bar; mixing reconciliations across orgs here
+          // leaks rows into the manager / dashboard / playback.
+          const { data, error } = await supabase
             .from("reconciliations" as never)
             .select("*")
+            .eq("organization_id", orgId)
             .order("created_at", { ascending: false });
-          const { data, error } = isSuperAdmin ? await query : await query.eq("organization_id", orgId);
           if (error) throw error;
           const rows = (data as unknown as DbRow[] | null) ?? [];
           const dbItems = rows.map(fromDb);
@@ -302,13 +313,35 @@ export const useReconciliations = create<ReconState>()(
         ) {
           effectivePatch.hoursToSla = patch.slaHours;
         }
+        // If the period changed, regenerate the display_id so its YYMM prefix
+        // matches the new period (e.g. REC-2606-001 → REC-2605-001 for May).
+        let renamedTo: string | null = null;
+        if (
+          patch.period !== undefined &&
+          target &&
+          patch.period !== target.period
+        ) {
+          const others = get().items.filter((r) => r.id !== id);
+          const newId = nextDisplayId(others, patch.period);
+          if (newId !== id) {
+            renamedTo = newId;
+            (effectivePatch as Partial<StoredRecon>).id = newId as never;
+          }
+        }
         const changes = diffPatch(target, effectivePatch);
-        set({ items: get().items.map((r) => (r.id === id ? { ...r, ...effectivePatch } : r)) });
+        set({
+          items: get().items.map((r) =>
+            r.id === id ? { ...r, ...effectivePatch, ...(renamedTo ? { id: renamedTo } : {}) } : r,
+          ),
+          selectedId: renamedTo && get().selectedId === id ? renamedTo : get().selectedId,
+        });
         const { orgId, isDemo } = get().orgContext;
         if (target?.dbId && !isDemo) {
-          void syncUpdate(target.dbId, effectivePatch as Partial<StoredRecon>);
+          const dbPatch: Partial<StoredRecon> = { ...(effectivePatch as Partial<StoredRecon>) };
+          // dbId stays the same; only display_id is renamed via the `id` field.
+          void syncUpdate(target.dbId, dbPatch);
           if (orgId && Object.keys(changes).length > 0) {
-            void syncAudit(orgId, "reconciliation.updated", id, { changes });
+            void syncAudit(orgId, "reconciliation.updated", renamedTo ?? id, { changes });
           }
         }
       },

@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Clock, Sparkles, TrendingUp, ArrowUpRight, Zap, Calendar, Building2, Brain, FileDown, GitCompare, Flame, Rows3, Rows2 } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -44,12 +44,21 @@ export default function Dashboard() {
   const [exportOpen, setExportOpen] = useState(false);
 
   // Period filter — drives the eyebrow label *and* the data shown below it,
-  // so users can flip between past close periods.
+  // so users can flip between past close periods. Default to the org-configured
+  // close period (top bar) so the dashboard matches the close period selector.
+  const closePeriodLabel = useMemo(() => {
+    if (!orgExtras?.closePeriodEnd) return currentPeriod;
+    const d = new Date(`${orgExtras.closePeriodEnd}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return currentPeriod;
+    return d.toLocaleString("en-US", { month: "short", year: "numeric" });
+  }, [orgExtras?.closePeriodEnd]);
   const periodOptions = useMemo(() => {
-    const set = new Set<string>([currentPeriod, ...allReconciliations.map((r) => r.period).filter(Boolean)]);
+    const set = new Set<string>([closePeriodLabel, currentPeriod, ...allReconciliations.map((r) => r.period).filter(Boolean)]);
     return Array.from(set);
-  }, [allReconciliations]);
-  const [selectedPeriod, setSelectedPeriod] = useState<string>(currentPeriod);
+  }, [allReconciliations, closePeriodLabel]);
+  const [selectedPeriod, setSelectedPeriod] = useState<string>(closePeriodLabel);
+  // Keep dashboard period in sync with org close-period changes from top bar.
+  useEffect(() => { setSelectedPeriod(closePeriodLabel); }, [closePeriodLabel]);
   const reconciliations = useMemo(
     () => (isDemo ? allReconciliations : allReconciliations.filter((r) => r.period === selectedPeriod)),
     [allReconciliations, isDemo, selectedPeriod],
@@ -86,9 +95,10 @@ export default function Dashboard() {
         return { entity: e, total: recs.length, done, exc, breach, progress: recs.length ? Math.round((done / recs.length) * 100) : 0 };
       });
     }
-    // Live: group by the recon's entity field directly.
+    // Live: group by the recon's entity field directly, scoped to the
+    // selected period so the rollup matches the KPIs above.
     const groups = new Map<string, typeof liveItems>();
-    for (const r of liveItems) {
+    for (const r of reconciliations) {
       const key = r.entity || "—";
       const arr = groups.get(key) ?? [];
       arr.push(r);

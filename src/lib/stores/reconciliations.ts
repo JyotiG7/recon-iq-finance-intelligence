@@ -280,11 +280,14 @@ export const useReconciliations = create<ReconState>()(
           return;
         }
         try {
-          const query = supabase
+          // Always scope to the active organization. Super admins can switch
+          // orgs from the top bar; mixing reconciliations across orgs here
+          // leaks rows into the manager / dashboard / playback.
+          const { data, error } = await supabase
             .from("reconciliations" as never)
             .select("*")
+            .eq("organization_id", orgId)
             .order("created_at", { ascending: false });
-          const { data, error } = isSuperAdmin ? await query : await query.eq("organization_id", orgId);
           if (error) throw error;
           const rows = (data as unknown as DbRow[] | null) ?? [];
           const dbItems = rows.map(fromDb);

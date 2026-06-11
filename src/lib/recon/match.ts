@@ -206,7 +206,7 @@ export async function runMatch(
   }
 
   // ============ Fuzzy pass on remaining ============
-  await phase(3);
+  await phase(4);
   const remainingA = sourceA.rows.filter((x) => !usedA.has(x.id));
   const remainingB = sourceB.rows.filter((x) => !usedB.has(x.id));
 

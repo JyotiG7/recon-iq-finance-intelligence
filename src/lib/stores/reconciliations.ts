@@ -4,6 +4,8 @@ import { reconciliations as seed } from "@/lib/mock/data";
 import type { ReconciliationSummary, ReconType, EntityCode, ReconStatus } from "@/lib/types";
 import { nextPeriod, currentMonthPeriod } from "./orgMetadata";
 import { supabase } from "@/integrations/supabase/client";
+import { useEngineStats } from "./engineStats";
+import { useExceptions } from "./exceptions";
 
 interface CreateInput {
   name: string;
@@ -566,6 +568,48 @@ export const useReconciliations = create<ReconState>()(
           hoursToSla: cur.slaHours,
         };
         set({ items: [item, ...get().items] });
+
+        // Carry forward unmatched engine inputs and open exceptions so the
+        // new period starts with prior open items pre-seeded.
+        const engine = useEngineStats.getState();
+        const priorResults = engine.resultsByRecon[cur.id];
+        const carriedA = priorResults?.unmatchedA ?? [];
+        const carriedB = priorResults?.unmatchedB ?? [];
+        if (carriedA.length || carriedB.length) {
+          engine.setResults(item.id, {
+            matches: [],
+            unmatchedA: carriedA,
+            unmatchedB: carriedB,
+            hasResults: true,
+          });
+          engine.set(item.id, {
+            total: carriedA.length + carriedB.length,
+            matched: 0,
+            pendingReview: 0,
+            exceptions: 0,
+            hasResults: true,
+          });
+        }
+
+        const excState = useExceptions.getState();
+        const openPrior = excState.items.filter(
+          (e) =>
+            e.reconId === cur.id &&
+            e.status !== "resolved" &&
+            e.status !== "disputed",
+        );
+        let seq = 1;
+        for (const exc of openPrior) {
+          excState.upsertItem({
+            ...exc,
+            id: `${item.id}-CF-${String(seq++).padStart(3, "0")}`,
+            reconId: item.id,
+            reconName: item.name,
+            status: "carried_forward",
+            carriedFrom: { reconId: cur.id, period: cur.period },
+          });
+        }
+
         if (orgId && !isDemo) {
           void syncInsert(item, orgId, (dbId) => {
             set({ items: get().items.map((r) => (r.id === item.id ? { ...r, dbId } : r)) });
@@ -574,7 +618,9 @@ export const useReconciliations = create<ReconState>()(
             from_id: cur.id,
             from_period: cur.period,
             to_period: item.period,
-            carried_exceptions: item.exceptions,
+            carried_exceptions: openPrior.length,
+            carried_unmatched_a: carriedA.length,
+            carried_unmatched_b: carriedB.length,
           });
         }
         return item;

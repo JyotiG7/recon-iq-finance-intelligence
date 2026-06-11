@@ -37,6 +37,7 @@ import { ApprovalPanel } from "@/components/recon/ApprovalPanel";
 import { useApprovals } from "@/lib/stores/approvals";
 import { useExceptions } from "@/lib/stores/exceptions";
 import { useEngineStats } from "@/lib/stores/engineStats";
+import { useMatchRules } from "@/lib/stores/matchRules";
 import { ReconBreakdownChart } from "@/components/recon/ReconBreakdownChart";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
@@ -228,7 +229,13 @@ export default function ReconciliationEngine() {
     if (!allowed) { toast.error("Your role can't run matches"); return; }
     setRunning(true); setHasResults(false); setMatches([]);
     try {
-      const result = await runMatch(sourceA, sourceB, { onPhase: (i) => setStep(i) });
+      const rules = useMatchRules.getState().rules;
+      const bumpHits = useMatchRules.getState().bumpHits;
+      const result = await runMatch(sourceA, sourceB, {
+        onPhase: (i) => setStep(i),
+        rules,
+        onRuleHits: (hits) => bumpHits(hits),
+      });
       setMatches(result.matches);
       setUnmatched({ a: result.unmatchedA, b: result.unmatchedB });
       setHasResults(true);

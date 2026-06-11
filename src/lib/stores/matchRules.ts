@@ -116,6 +116,7 @@ interface State {
   toggle: (id: string) => void;
   reorder: (id: string, dir: "up" | "down") => void;
   resetDefaults: () => void;
+  bumpHits: (hits: Record<string, number>) => void;
 }
 
 // Fire-and-forget audit insert for rule activity. Skipped for demo accounts
@@ -218,6 +219,14 @@ export const useMatchRules = create<State>()(
           };
         }),
       resetDefaults: () => set({ rules: seed }),
+      bumpHits: (hits) =>
+        set((s) => ({
+          rules: s.rules.map((r) =>
+            hits[r.id]
+              ? { ...r, hits: (r.hits ?? 0) + hits[r.id], updatedAt: new Date().toISOString() }
+              : r,
+          ),
+        })),
     }),
     {
       name: "match-rules",

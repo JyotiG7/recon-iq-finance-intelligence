@@ -25,6 +25,9 @@ function transformationsFor(t: Transaction): string[] {
 
 function rulesTriggered(m: MatchRow): { label: string; detail: string }[] {
   const out: { label: string; detail: string }[] = [];
+  if (m.ruleName) {
+    out.push({ label: "user-rule", detail: `Matched by user rule "${m.ruleName}"` });
+  }
   const factors = deriveFactors(m);
   const ref = factors.find((f) => f.key === "reference");
   const amt = factors.find((f) => f.key === "amount");

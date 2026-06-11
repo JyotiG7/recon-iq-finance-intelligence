@@ -60,10 +60,13 @@ export interface MatchRow {
   reasoning: string[];
   features: { label: string; weight: number; value: string }[];
   status: "auto" | "accepted" | "rejected" | "review";
+  /** When a user-defined Rule Engine rule produced this match. */
+  ruleId?: string;
+  ruleName?: string;
 }
 
 export type ExceptionPriority = "critical" | "high" | "medium" | "low";
-export type ExceptionStatus = "open" | "investigating" | "pending_approval" | "resolved" | "disputed";
+export type ExceptionStatus = "open" | "investigating" | "pending_approval" | "resolved" | "disputed" | "carried_forward";
 export type RootCause = "timing" | "missing_entry" | "fx_revaluation" | "duplicate" | "reference_mismatch" | "amount_variance";
 
 export interface ExceptionItem {
@@ -88,6 +91,8 @@ export interface ExceptionItem {
   approvalChain: { level: number; role: string; user: string; status: "pending" | "approved" | "rejected" | "waiting"; at?: string }[];
   attachments: { name: string; size: string; type: string }[];
   createdAt: string;
+  /** Set when this exception was rolled into a new period from a closed recon. */
+  carriedFrom?: { reconId: string; period: string };
 }
 
 export type AuditActor = { name: string; role: Role | "system" | "ai" };

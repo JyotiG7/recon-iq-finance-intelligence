@@ -91,6 +91,8 @@ export interface ExceptionItem {
   approvalChain: { level: number; role: string; user: string; status: "pending" | "approved" | "rejected" | "waiting"; at?: string }[];
   attachments: { name: string; size: string; type: string }[];
   createdAt: string;
+  /** Set when this exception was rolled into a new period from a closed recon. */
+  carriedFrom?: { reconId: string; period: string };
 }
 
 export type AuditActor = { name: string; role: Role | "system" | "ai" };

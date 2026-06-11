@@ -45,15 +45,29 @@ function scorePair(a: ParsedTxn, b: ParsedTxn): ScoredPair {
 export interface RunMatchOptions {
   amountTolerance?: number; // absolute
   onPhase?: (phase: number, label: string) => void;
+  /** User-defined Rule Engine rules. When provided, a deterministic rule pass
+   * runs before the built-in exact/many/fuzzy passes. */
+  rules?: MatchRule[];
+  /** Optional entity resolver for rule-engine entity scoring/filtering. */
+  entityOf?: (tx: Transaction) => string | undefined;
+  /** Invoked once after the rule pass with per-rule hit counts. */
+  onRuleHits?: (hits: Record<string, number>) => void;
 }
 
 const PHASES = [
   "Parsing files",
   "Normalizing references",
+  "Applying user rules",
   "Exact match pass",
   "AI fuzzy match",
   "Confidence scoring",
 ];
+
+function ruleTypeToMatchType(t: MatchRule["type"]): MatchType {
+  if (t === "exact") return "exact";
+  if (t === "aggregation") return "many_to_many";
+  return "fuzzy";
+}
 
 export async function runMatch(
   sourceA: Dataset,
@@ -73,9 +87,52 @@ export async function runMatch(
   let mid = 1;
   const usedA = new Set<string>();
   const usedB = new Set<string>();
+  const aById = new Map(sourceA.rows.map((r) => [r.id, r] as const));
+  const bById = new Map(sourceB.rows.map((r) => [r.id, r] as const));
 
-  // ============ Exact pass ============
+  // ============ User rule pass ============
   await phase(2);
+  const enabledRules = (opts.rules ?? []).filter((r) => r.enabled);
+  if (enabledRules.length) {
+    const txA = sourceA.rows.map((p) => toTxn(p, "A"));
+    const txB = sourceB.rows.map((p) => toTxn(p, "B"));
+    const summary = runRuleEngine(enabledRules, txA, txB, { entityOf: opts.entityOf });
+    const hits: Record<string, number> = {};
+    for (const r of summary.results) {
+      if (!r.b || !r.ruleId) continue;
+      const a = aById.get(r.a.id);
+      const b = bById.get(r.b.id);
+      if (!a || !b || usedA.has(a.id) || usedB.has(b.id)) continue;
+      usedA.add(a.id);
+      usedB.add(b.id);
+      hits[r.ruleId] = (hits[r.ruleId] ?? 0) + 1;
+      const variance = a.amount - b.amount;
+      const row = buildMatch(
+        `M-${pad(mid++)}`,
+        ruleTypeToMatchType(r.ruleType ?? "exact"),
+        r.confidence,
+        [a],
+        [b],
+        variance,
+        [
+          `Matched by rule "${r.ruleName}" (${r.ruleType})`,
+          r.reason,
+          ...r.trace.transformations.map(
+            (t) => `Transform ${t.op}: ${t.aRaw} → ${t.aOut} · ${t.bRaw} → ${t.bOut}`,
+          ),
+        ],
+        r.trace.signals.map((s) => ({
+          label: s.label,
+          weight: s.weight,
+          value: `${s.score}%`,
+        })),
+      );
+      row.ruleId = r.ruleId;
+      row.ruleName = r.ruleName ?? undefined;
+      matches.push(row);
+    }
+    if (Object.keys(hits).length) opts.onRuleHits?.(hits);
+  }
   const aByKey = new Map<string, ParsedTxn[]>();
   for (const a of sourceA.rows) {
     const key = `${a.normalizedRef}|${a.amount.toFixed(2)}`;

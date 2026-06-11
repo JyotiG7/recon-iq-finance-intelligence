@@ -234,6 +234,12 @@ export default function ReconciliationManager() {
             </div>
           ) : (
             <div className="p-5 space-y-5">
+              {selected.status === "complete" && (
+                <div className="rounded-lg border border-warning/30 bg-warning/10 text-warning px-3 py-2 text-[12px] flex items-center gap-2">
+                  <Lock className="size-3.5" />
+                  <span><span className="font-semibold">Period closed.</span> This reconciliation is frozen — uploads, edits, runs and deletion are disabled. Use the rollover to start the next period.</span>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
@@ -241,6 +247,7 @@ export default function ReconciliationManager() {
                     <span>·</span>
                     <Select
                       value={selected.period}
+                      disabled={selected.status === "complete"}
                       onValueChange={(v) => {
                         updateRecon(selected.id, { period: v });
                         toast.success(`Period updated · ${v}`);
@@ -264,13 +271,13 @@ export default function ReconciliationManager() {
                   </div>
                 </div>
                 <div className="flex gap-2 shrink-0 flex-wrap">
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditTarget(selected)}>
+                  <Button variant="outline" size="sm" className="gap-1.5" disabled={selected.status === "complete"} onClick={() => setEditTarget(selected)}>
                     <Settings2 className="size-3.5" /> Edit details
                   </Button>
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setRenameTarget(selected)}>
+                  <Button variant="outline" size="sm" className="gap-1.5" disabled={selected.status === "complete"} onClick={() => setRenameTarget(selected)}>
                     <Pencil className="size-3.5" /> Rename
                   </Button>
-                  <Button variant="outline" size="sm" className="gap-1.5 text-danger hover:text-danger" onClick={() => setDeleteTarget(selected)}>
+                  <Button variant="outline" size="sm" className="gap-1.5 text-danger hover:text-danger" disabled={selected.status === "complete"} onClick={() => setDeleteTarget(selected)}>
                     <Trash2 className="size-3.5" /> Delete
                   </Button>
                 </div>
@@ -280,7 +287,10 @@ export default function ReconciliationManager() {
 
               <StagedSources reconId={selected.id} />
 
-              <div className="rounded-lg border border-dashed border-border bg-surface-2/40 p-5">
+              <div className={cn(
+                "rounded-lg border border-dashed border-border bg-surface-2/40 p-5",
+                selected.status === "complete" && "opacity-60",
+              )}>
                 <div className="flex items-start gap-3">
                   <Upload className="size-5 text-ai mt-0.5" />
                   <div className="flex-1">
@@ -289,7 +299,7 @@ export default function ReconciliationManager() {
                       Upload your ledger and bank/statement files for <span className="text-foreground font-medium">{selected.name}</span>. We'll auto-map columns and run the matching engine.
                     </p>
                   </div>
-                  <Button className="gap-1.5" onClick={addData}>
+                  <Button className="gap-1.5" disabled={selected.status === "complete"} onClick={addData}>
                     <Upload className="size-3.5" /> Add data
                   </Button>
                 </div>

@@ -133,6 +133,9 @@ export async function runMatch(
     }
     if (Object.keys(hits).length) opts.onRuleHits?.(hits);
   }
+
+  // ============ Exact pass ============
+  await phase(3);
   const aByKey = new Map<string, ParsedTxn[]>();
   for (const a of sourceA.rows) {
     const key = `${a.normalizedRef}|${a.amount.toFixed(2)}`;

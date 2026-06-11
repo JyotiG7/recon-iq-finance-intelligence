@@ -302,6 +302,16 @@ export const useReconciliations = create<ReconState>()(
       },
       update: (id, patch) => {
         const target = get().items.find((r) => r.id === id);
+        // Freeze guard: once a recon is closed/complete, block all field edits
+        // unless the caller is explicitly reopening it via a status patch.
+        if (target?.status === "complete" && patch.status === undefined) {
+          if (typeof window !== "undefined") {
+            void import("sonner").then(({ toast }) =>
+              toast.error("Period closed", { description: "Reopen the reconciliation to edit." }),
+            );
+          }
+          return;
+        }
         // If SLA hours changed and the caller didn't supply a new hoursToSla,
         // reset hoursToSla to the new SLA so the badge reflects the change.
         const effectivePatch: Partial<ReconciliationSummary> = { ...patch };

@@ -546,10 +546,15 @@ export const useReconciliations = create<ReconState>()(
         }
         // create next-period clone, carrying open exceptions over
         const nextPer = nextPeriod(cur.period);
+        // Suffix the new recon name with the new period ("— Mon YYYY").
+        // Strip any prior " — Mon YYYY" suffix from the source name so
+        // repeated rollovers don't stack suffixes (e.g. "X — Jun 2026 — Jul 2026").
+        const baseName = cur.name.replace(/\s+[—-]\s+[A-Za-z]{3}\s+\d{4}\s*$/, "").trim();
         const item: StoredRecon = {
           ...cur,
           id: nextDisplayId(get().items, nextPer),
           dbId: undefined,
+          name: `${baseName} — ${nextPer}`,
           period: nextPer,
           status: "not_started" as ReconStatus,
           matched: 0,

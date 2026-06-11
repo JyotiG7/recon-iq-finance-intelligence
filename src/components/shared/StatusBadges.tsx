@@ -22,6 +22,7 @@ const EXC_STATUS: Record<ExceptionStatus, { label: string; cls: string }> = {
   pending_approval:   { label: "Pending approval",    cls: "bg-warning/10 text-warning" },
   resolved:           { label: "Resolved",            cls: "bg-success/10 text-success" },
   disputed:           { label: "Disputed",            cls: "bg-accent/10 text-accent" },
+  carried_forward:    { label: "Carried forward",     cls: "bg-muted text-muted-foreground" },
 };
 export function ExceptionStatusBadge({ status }: { status: ExceptionStatus }) {
   const m = EXC_STATUS[status];

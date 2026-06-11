@@ -403,6 +403,12 @@ export const useReconciliations = create<ReconState>()(
       rename: (id, name) => {
         const trimmed = name.trim();
         const target = get().items.find((r) => r.id === id);
+        if (target?.status === "complete") {
+          void import("sonner").then(({ toast }) =>
+            toast.error("Period closed", { description: "Reopen the reconciliation to rename." }),
+          );
+          return;
+        }
         if (target && target.name === trimmed) return;
         set({ items: get().items.map((r) => (r.id === id ? { ...r, name: trimmed } : r)) });
         const { orgId, isDemo } = get().orgContext;
@@ -418,6 +424,12 @@ export const useReconciliations = create<ReconState>()(
       },
       remove: (id) => {
         const target = get().items.find((r) => r.id === id);
+        if (target?.status === "complete") {
+          void import("sonner").then(({ toast }) =>
+            toast.error("Period closed", { description: "Closed reconciliations cannot be deleted." }),
+          );
+          return;
+        }
         set({
           items: get().items.filter((r) => r.id !== id),
           selectedId: get().selectedId === id ? null : get().selectedId,
@@ -436,6 +448,12 @@ export const useReconciliations = create<ReconState>()(
       },
       applyRunResult: (id, result) => {
         const before = get().items.find((r) => r.id === id);
+        if (before?.status === "complete") {
+          void import("sonner").then(({ toast }) =>
+            toast.error("Period closed", { description: "Reopen the reconciliation before running matches." }),
+          );
+          return;
+        }
         const next = get().items.map((r) => {
           if (r.id !== id) return r;
           const matched = result.matched;

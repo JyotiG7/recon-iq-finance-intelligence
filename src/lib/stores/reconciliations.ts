@@ -302,6 +302,16 @@ export const useReconciliations = create<ReconState>()(
       },
       update: (id, patch) => {
         const target = get().items.find((r) => r.id === id);
+        // Freeze guard: once a recon is closed/complete, block all field edits
+        // unless the caller is explicitly reopening it via a status patch.
+        if (target?.status === "complete" && patch.status === undefined) {
+          if (typeof window !== "undefined") {
+            void import("sonner").then(({ toast }) =>
+              toast.error("Period closed", { description: "Reopen the reconciliation to edit." }),
+            );
+          }
+          return;
+        }
         // If SLA hours changed and the caller didn't supply a new hoursToSla,
         // reset hoursToSla to the new SLA so the badge reflects the change.
         const effectivePatch: Partial<ReconciliationSummary> = { ...patch };
@@ -393,6 +403,12 @@ export const useReconciliations = create<ReconState>()(
       rename: (id, name) => {
         const trimmed = name.trim();
         const target = get().items.find((r) => r.id === id);
+        if (target?.status === "complete") {
+          void import("sonner").then(({ toast }) =>
+            toast.error("Period closed", { description: "Reopen the reconciliation to rename." }),
+          );
+          return;
+        }
         if (target && target.name === trimmed) return;
         set({ items: get().items.map((r) => (r.id === id ? { ...r, name: trimmed } : r)) });
         const { orgId, isDemo } = get().orgContext;
@@ -408,6 +424,12 @@ export const useReconciliations = create<ReconState>()(
       },
       remove: (id) => {
         const target = get().items.find((r) => r.id === id);
+        if (target?.status === "complete") {
+          void import("sonner").then(({ toast }) =>
+            toast.error("Period closed", { description: "Closed reconciliations cannot be deleted." }),
+          );
+          return;
+        }
         set({
           items: get().items.filter((r) => r.id !== id),
           selectedId: get().selectedId === id ? null : get().selectedId,
@@ -426,6 +448,12 @@ export const useReconciliations = create<ReconState>()(
       },
       applyRunResult: (id, result) => {
         const before = get().items.find((r) => r.id === id);
+        if (before?.status === "complete") {
+          void import("sonner").then(({ toast }) =>
+            toast.error("Period closed", { description: "Reopen the reconciliation before running matches." }),
+          );
+          return;
+        }
         const next = get().items.map((r) => {
           if (r.id !== id) return r;
           const matched = result.matched;
@@ -518,10 +546,15 @@ export const useReconciliations = create<ReconState>()(
         }
         // create next-period clone, carrying open exceptions over
         const nextPer = nextPeriod(cur.period);
+        // Suffix the new recon name with the new period ("— Mon YYYY").
+        // Strip any prior " — Mon YYYY" suffix from the source name so
+        // repeated rollovers don't stack suffixes (e.g. "X — Jun 2026 — Jul 2026").
+        const baseName = cur.name.replace(/\s+[—-]\s+[A-Za-z]{3}\s+\d{4}\s*$/, "").trim();
         const item: StoredRecon = {
           ...cur,
           id: nextDisplayId(get().items, nextPer),
           dbId: undefined,
+          name: `${baseName} — ${nextPer}`,
           period: nextPer,
           status: "not_started" as ReconStatus,
           matched: 0,

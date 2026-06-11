@@ -22,6 +22,8 @@ import { liveHoursToSla, formatLastRun } from "@/lib/recon/sla";
 import { cn } from "@/lib/utils";
 import { PlaybackTheater } from "@/components/recon/PlaybackTheater";
 import { NewReconciliationDialog, RenameReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { periodLOV } from "@/lib/stores/orgMetadata";
 import type { ReconciliationSummary } from "@/lib/types";
 
 import { useDemoMode } from "@/lib/useDemoMode";
@@ -30,6 +32,8 @@ export default function Reconciliations() {
   const isDemo = useDemoMode();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
+  const [periodFilter, setPeriodFilter] = useState<string>("all");
+  const [entityFilter, setEntityFilter] = useState<string>("all");
   const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
@@ -48,10 +52,21 @@ export default function Reconciliations() {
     );
   }, [reconciliations, isDemo]);
 
+  const periodOptions = useMemo(
+    () => Array.from(new Set([...periodLOV(), ...visibleRecs.map((r) => r.period).filter(Boolean)])),
+    [visibleRecs],
+  );
+  const entityOptions = useMemo(
+    () => Array.from(new Set(visibleRecs.map((r) => r.entity as string).filter(Boolean))),
+    [visibleRecs],
+  );
+
   const filtered = useMemo(() => visibleRecs.filter((r) =>
     (status === "all" || r.status === status) &&
+    (periodFilter === "all" || r.period === periodFilter) &&
+    (entityFilter === "all" || r.entity === entityFilter) &&
     (!q || r.name.toLowerCase().includes(q.toLowerCase()) || r.id.toLowerCase().includes(q.toLowerCase()))
-  ), [q, status, visibleRecs]);
+  ), [q, status, periodFilter, entityFilter, visibleRecs]);
 
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const [orgNames, setOrgNames] = useState<Record<string, string>>({});
@@ -118,6 +133,20 @@ export default function Reconciliations() {
                   status === s ? "bg-ai/10 text-ai" : "text-muted-foreground hover:bg-surface-2")}>{s.replace("_", " ")}</button>
             ))}
           </div>
+          <Select value={periodFilter} onValueChange={setPeriodFilter}>
+            <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="Period" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">All periods</SelectItem>
+              {periodOptions.map((p) => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={entityFilter} onValueChange={setEntityFilter}>
+            <SelectTrigger className="h-8 w-[180px] text-xs"><SelectValue placeholder="Entity" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">All entities</SelectItem>
+              {entityOptions.map((e) => <SelectItem key={e} value={e} className="text-xs">{entityName(e)}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Button variant="outline" size="sm" className="ml-auto h-8 gap-1.5"><Filter className="size-3.5" />Filter</Button>
         </div>
 

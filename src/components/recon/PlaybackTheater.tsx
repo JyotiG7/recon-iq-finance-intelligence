@@ -160,7 +160,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
       </div>
 
       {/* Body: stats + center stage + event log */}
-      <div className="flex-1 grid grid-cols-12 gap-4 p-4 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-12 gap-4 p-4 overflow-hidden">
         {/* Stats */}
         <div className="col-span-12 md:col-span-4 lg:col-span-3 min-w-0 space-y-3 overflow-y-auto scrollbar-thin">
           <StatTile label="Matched" value={stats.matched.toLocaleString()} sub={`of ${run.total.toLocaleString()}`} icon={CheckCircle2} accent="success" />
@@ -171,7 +171,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
         </div>
 
         {/* Stage */}
-        <div className="col-span-12 md:col-span-8 lg:col-span-6 min-w-0 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
+        <div className="col-span-12 md:col-span-8 lg:col-span-6 min-w-0 min-h-0 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface-2/50">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Live decision stream</div>
             <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">
@@ -260,8 +260,8 @@ export function PlaybackTheater({ run, onClose }: Props) {
       </div>
 
       {/* Transport bar */}
-      <div className="border-t border-border bg-surface-1 px-6 py-3">
-        <div className="flex items-center gap-3">
+      <div className="border-t border-border bg-surface-1 px-4 md:px-6 py-3 shrink-0">
+        <div className="flex items-center gap-2 md:gap-3 flex-wrap">
           <Button variant="ghost" size="icon" onClick={() => setCursor((c) => Math.max(0, c - 0.05))}><Rewind className="size-4" /></Button>
           <Button size="icon" onClick={() => setPlaying((p) => !p)} className="gradient-ai text-white border-0 hover:opacity-90">
             {playing ? <Pause className="size-4" /> : <Play className="size-4" />}

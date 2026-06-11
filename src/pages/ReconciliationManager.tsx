@@ -22,6 +22,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/app/AuthProvider";
 import { useOrgMetadata, periodLOV } from "@/lib/stores/orgMetadata";
+import { useRole, roleMeta } from "@/lib/stores/role";
+import { isApprover } from "@/lib/stores/approvals";
+import { ShieldCheck, Lock } from "lucide-react";
 import type { ReconciliationSummary } from "@/lib/types";
 
 import { useDemoMode } from "@/lib/useDemoMode";
@@ -55,6 +58,9 @@ export default function ReconciliationManager() {
   const [rollingOver, setRollingOver] = useState(false);
   const closeAndRollover = useReconciliations((s) => s.closeAndRollover);
   const updateRecon = useReconciliations((s) => s.update);
+  const role = useRole((s) => s.role);
+  const roleLabel = roleMeta(role).label;
+  const approverOK = isApprover(role);
 
   // Resolve org UUIDs → org names so entity codes that are actually org ids show readable labels.
   const [userOrgs, setUserOrgs] = useState<{ id: string; name: string }[]>([]);
@@ -231,6 +237,12 @@ export default function ReconciliationManager() {
             </div>
           ) : (
             <div className="p-5 space-y-5">
+              {selected.status === "complete" && (
+                <div className="rounded-lg border border-warning/30 bg-warning/10 text-warning px-3 py-2 text-[12px] flex items-center gap-2">
+                  <Lock className="size-3.5" />
+                  <span><span className="font-semibold">Period closed.</span> This reconciliation is frozen — uploads, edits, runs and deletion are disabled. Use the rollover to start the next period.</span>
+                </div>
+              )}
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
@@ -238,6 +250,7 @@ export default function ReconciliationManager() {
                     <span>·</span>
                     <Select
                       value={selected.period}
+                      disabled={selected.status === "complete"}
                       onValueChange={(v) => {
                         updateRecon(selected.id, { period: v });
                         toast.success(`Period updated · ${v}`);
@@ -261,13 +274,13 @@ export default function ReconciliationManager() {
                   </div>
                 </div>
                 <div className="flex gap-2 shrink-0 flex-wrap">
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEditTarget(selected)}>
+                  <Button variant="outline" size="sm" className="gap-1.5" disabled={selected.status === "complete"} onClick={() => setEditTarget(selected)}>
                     <Settings2 className="size-3.5" /> Edit details
                   </Button>
-                  <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setRenameTarget(selected)}>
+                  <Button variant="outline" size="sm" className="gap-1.5" disabled={selected.status === "complete"} onClick={() => setRenameTarget(selected)}>
                     <Pencil className="size-3.5" /> Rename
                   </Button>
-                  <Button variant="outline" size="sm" className="gap-1.5 text-danger hover:text-danger" onClick={() => setDeleteTarget(selected)}>
+                  <Button variant="outline" size="sm" className="gap-1.5 text-danger hover:text-danger" disabled={selected.status === "complete"} onClick={() => setDeleteTarget(selected)}>
                     <Trash2 className="size-3.5" /> Delete
                   </Button>
                 </div>
@@ -277,7 +290,10 @@ export default function ReconciliationManager() {
 
               <StagedSources reconId={selected.id} />
 
-              <div className="rounded-lg border border-dashed border-border bg-surface-2/40 p-5">
+              <div className={cn(
+                "rounded-lg border border-dashed border-border bg-surface-2/40 p-5",
+                selected.status === "complete" && "opacity-60",
+              )}>
                 <div className="flex items-start gap-3">
                   <Upload className="size-5 text-ai mt-0.5" />
                   <div className="flex-1">
@@ -286,7 +302,7 @@ export default function ReconciliationManager() {
                       Upload your ledger and bank/statement files for <span className="text-foreground font-medium">{selected.name}</span>. We'll auto-map columns and run the matching engine.
                     </p>
                   </div>
-                  <Button className="gap-1.5" onClick={addData}>
+                  <Button className="gap-1.5" disabled={selected.status === "complete"} onClick={addData}>
                     <Upload className="size-3.5" /> Add data
                   </Button>
                 </div>
@@ -346,33 +362,55 @@ export default function ReconciliationManager() {
       <AlertDialog open={!!rolloverTarget} onOpenChange={(o) => { if (!o && !rollingOver) setRolloverTarget(null); }}>
         <AlertDialogContent className="rounded-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display">Close & roll over this period?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {rolloverTarget ? (
-                <>
-                  Mark <span className="font-semibold text-foreground">{rolloverTarget.id} · {rolloverTarget.name}</span>{" "}
-                  ({rolloverTarget.period}) as <span className="font-semibold text-foreground">complete</span> and open
-                  a new reconciliation for the next period.
-                  {rolloverTarget.exceptions > 0 && (
-                    <> {rolloverTarget.exceptions} open exception(s) will carry over.</>
-                  )}
-                </>
-              ) : "This action cannot be undone."}
+            <AlertDialogTitle className="font-display flex items-center gap-2">
+              <ShieldCheck className="size-4 text-ai" /> Close &amp; roll over this period?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                {rolloverTarget ? (
+                  <div>
+                    Mark <span className="font-semibold text-foreground">{rolloverTarget.id} · {rolloverTarget.name}</span>{" "}
+                    ({rolloverTarget.period}) as <span className="font-semibold text-foreground">complete</span> and open
+                    a new reconciliation for the next period (named{" "}
+                    <span className="font-mono text-foreground">… — {nextPeriodLabel(rolloverTarget.period)}</span>).
+                    {rolloverTarget.exceptions > 0 && (
+                      <> {rolloverTarget.exceptions} open exception(s) will carry over.</>
+                    )}
+                  </div>
+                ) : <span>This action cannot be undone.</span>}
+                <div className={cn(
+                  "rounded-md border px-3 py-2 text-[12px] flex items-start gap-2",
+                  approverOK
+                    ? "border-success/30 bg-success/10 text-success"
+                    : "border-warning/30 bg-warning/10 text-warning",
+                )}>
+                  <ShieldCheck className="size-3.5 mt-0.5 shrink-0" />
+                  <span>
+                    {approverOK
+                      ? <>Acting as <span className="font-semibold">{roleLabel}</span> — you are authorised to approve this rollover.</>
+                      : <>Acting as <span className="font-semibold">{roleLabel}</span>. Only <span className="font-semibold">Controller</span> or <span className="font-semibold">CFO</span> can approve a rollover. Switch role to proceed.</>}
+                  </span>
+                </div>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={rollingOver || !rolloverTarget}
+              disabled={rollingOver || !rolloverTarget || !approverOK}
               onClick={async (e) => {
                 e.preventDefault();
                 if (!rolloverTarget) return;
+                if (!approverOK) {
+                  toast.error("Approval required", { description: "Only Controller or CFO can approve rollover." });
+                  return;
+                }
                 setRollingOver(true);
                 try {
                   const next = closeAndRollover(rolloverTarget.id);
                   if (!next) throw new Error("Roll-over failed");
-                  toast.success(`Period closed · rolled into ${next.period}`, {
-                    description: `${rolloverTarget.id} marked complete · new ${next.id}`,
+                  toast.success(`Period closed · approved by ${roleLabel}`, {
+                    description: `${rolloverTarget.id} → ${next.id} (${next.period})`,
                   });
                   select(next.id);
                   setRolloverTarget(null);
@@ -385,7 +423,7 @@ export default function ReconciliationManager() {
                 }
               }}
             >
-              {rollingOver ? "Closing…" : "Close & roll over"}
+              {rollingOver ? "Closing…" : approverOK ? "Approve & roll over" : "Approval required"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -393,6 +431,13 @@ export default function ReconciliationManager() {
     </div>
 
   );
+}
+
+function nextPeriodLabel(period: string): string {
+  const d = new Date(`${period} 01`);
+  if (Number.isNaN(d.getTime())) return period;
+  d.setMonth(d.getMonth() + 1);
+  return d.toLocaleString("en-US", { month: "short", year: "numeric" });
 }
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {

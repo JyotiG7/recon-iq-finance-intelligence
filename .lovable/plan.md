@@ -1,31 +1,64 @@
-# Seed REC-2606-001 with matches + exceptions via script, then validate playback
 
-## 1. Inspect the schema briefly
-Read the columns/expected fields for `matches`, `exceptions_v2`, `transactions`, `reconciliation_runs`, and `uploaded_dataset_summaries` so the seeded rows match what `useEngineStats`, PlaybackTheater, and the engine header read at runtime.
+# Resolve QA findings — Reconciliation Manager, Playback, Rollover, Rule Engine
 
-## 2. Seed script (`/tmp/seed_qa_recon.ts`, run with bun)
-Using `@supabase/supabase-js` with `SUPABASE_SERVICE_ROLE_KEY`:
-- Look up `REC-2606-001` (org `1748fbec…`).
-- Insert 8 `transactions` rows for source A and 7 for source B from the two xlsx fixtures (parse via `xlsx` lib).
-- Insert 6 `matches` rows (confidence 0.95-1.0, status `accepted`) referencing the tx pairs.
-- Insert 2 `exceptions_v2` rows: one `amount_mismatch` (INV-3007, $200 diff), one `missing_in_b` (INV-3008).
-- Insert 1 `reconciliation_runs` row (status `complete`, matched=6, total=8, exceptions=2, value=sum of A).
-- Update `reconciliations` row: matched=6, total=8, exceptions=2, status=`review`, `last_run`=now ISO, `value`=sum.
-- Insert 2 `uploaded_dataset_summaries` rows so the engine knows both sources are staged.
+Addresses every row in the attached sheet. Grouped by area; each item maps 1:1 to a sheet line.
 
-## 3. Browser validation pass (read-only)
-With the recon hydrated:
-1. **Engine header** — open Workspace for REC-2606-001, screenshot eyebrow shows `REC-2606-001 · Sanjay Gupta's Workspace · Jun 2026`.
-2. **SLA live countdown** — manager row badge counts down from `last_run`; refresh → still ticking, not static 36h.
-3. **Playback Theater** — open it; timeline rebuilds from persisted matches (6 accept events). Switch to a different recon via `?reconId=` (create a tiny REC-2605-001 stub if needed) → cursor resets to 0, events repopulate.
-4. **Dashboard rollup** — `/` → "Close Overview" filters to Jun 2026 and includes the seeded KPIs.
-5. **Exceptions** — `/exceptions` shows the 2 seeded items for REC-2606-001 only.
+## 1. Period-specific recons visible everywhere (P1)
+Manager already filters by period, but the **Reconciliation Engine** sidebar (`/engine`) and the **Reconciliations** table page do not. Add a period selector (defaulting to the org's active close period from `orgMetadata`) to both, so switching periods scopes the visible recons.
 
-## 4. Report
-Screenshot each validation, summarise pass/fail. No code changes expected. If a regression surfaces, stop and surface it before touching code.
+## 2. Entity-specific recons visible everywhere (P1)
+Same pattern: add an entity dropdown to the Engine sidebar and Reconciliations table, sharing the `entityOptions` builder from `ReconciliationManager`. Persist the choice in `useReconciliations` store (`periodFilter`, `entityFilter`) so it survives navigation.
+
+## 3. Playback page layout fix (P1)
+`PlaybackTheater` uses `grid-cols-12` with `col-span-3/6/3` on `lg`; below `lg` the inspector wraps under the stage and the stats column collapses awkwardly, and the transport bar overflows on narrow viewports. Fixes:
+- Make the inspector a right-side `Sheet` on `<lg` so the stage gets full width.
+- Add `min-h-0` to flex children so the event log scrolls inside the parent instead of pushing the transport bar off-screen.
+- Wrap transport controls in `flex-wrap` and shrink the scrubber on small widths.
+
+## 4. Freeze closed recons (P1)
+When `status === "complete"`, the Manager detail must block all mutating actions:
+- Disable **Add data**, **Edit details**, **Rename**, **Delete**, **Open in engine → Run**, and the period dropdown.
+- In `useReconciliations.update/rename/remove/applyRunResult`, short-circuit with a toast "Period closed — reopen to modify" if the target is `complete`.
+- Upload dropzone in Workspace rejects files for closed recons.
+- Engine "Run matching" button hidden/disabled for closed recons.
+
+## 5. Rollover name suffix (P2)
+In `closeAndRollover`, set the new recon's `name` to `${baseName} — ${nextPeriod}` (e.g. `AR ↔ Invoices QA Sample — Jul 2026`), stripping any prior ` — Mon YYYY` suffix from the source name so repeated rollovers don't stack suffixes.
+
+## 6. Approval required for rollover (P1)
+Add an approval gate in the rollover dialog:
+- Dialog shows current approver (from `useRole`) and requires a Controller/CFO role (reuse `isApprover` from `approvals.ts`).
+- Non-approvers see "Request approval" → creates a `rollover_approval` request stored in the existing approvals store keyed by `recon:${id}:rollover`.
+- Approvers see "Approve & roll over" which calls `closeAndRollover` and writes an `audit_events` row `reconciliation.rollover_approved` with approver identity, comment, prior period, new period.
+
+## 7. Carry unmatched + exceptions into new period, feed rule engine (P1)
+Today `closeAndRollover` only copies counts. Extend it to:
+- Snapshot the source recon's persisted `matches`/`unmatched`/`exceptions_v2` (from `useEngineStats` + DB) and seed them on the new recon as `status='carried_forward'` transactions on Source A.
+- New recon's `useEngineStats` entry pre-populates `sourceA` with carried items so `runRuleEngine` evaluates them against current rules on first run.
+- Tag carried items with `carriedFrom: <prevReconId>` so Playback/Exceptions can show provenance.
+
+## 8. Rule engine — user-created rule not firing (P1)
+Root cause: `runRuleEngine` is called only inside `ExecutionPanel` (RuleEngine page) sandbox; the actual Workspace "Run AI auto-match" path uses `lib/recon/match.ts` which ignores `useMatchRules`. Fix:
+- In Workspace run handler, fetch `useMatchRules.getState().rules.filter(r => r.enabled)` and pass them to a new combined runner that executes user rules first (via `runRuleEngine`), then falls back to the built-in matcher for unmatched rows.
+- After a run, write back `hits` counts onto each rule so the Rule Engine page reflects usage.
+- Add a clear empty-state diagnostic on the rule card: "0 matches — check scope/entity/amount tolerance" with a one-click "Simulate against current dataset" link to `SimulationPanel` pre-filled with the rule.
+
+## 9. Document the approval process for a reconciliation (clarification, no P1 code change)
+Add an info panel in the Manager detail and a `/docs#approvals` anchor that explains:
+- Roles: Analyst/Manager can mark **Reviewed**; Controller/CFO can **Approve/Reject**; CFO can **Reopen**.
+- States: `pending → reviewed → approved/rejected`, with `rollover` requiring approver role.
+- Every action writes an audit event and is visible in the per-match Approval panel and the per-recon audit log.
+- Rollover inherits the same actor model.
 
 ## Technical notes
-- All inserts go through service role to bypass RLS; UUIDs generated client-side.
-- Script idempotency: delete prior `matches`/`exceptions_v2`/`runs` for this recon before re-seeding.
-- Files: `ar_subledger.xlsx`, `invoice_register.xlsx` already in `/mnt/documents/qa-recon/`.
-- No destructive actions on other orgs/recons.
+- New filter state lives in `useReconciliations` to share across pages.
+- Freeze guard: single helper `isFrozen(recon)` reused by store mutators + UI disabled states.
+- Rollover suffix uses existing `nextPeriod()` from `orgMetadata`.
+- Approval gate reuses `useApprovals` store with a new entity kind `recon-rollover` (no new store).
+- Carry-forward seeds via existing `useEngineStats.setResults` and a new `seedTransactions(reconId, txs)` method.
+- Rule wiring: small adapter in `lib/recon/match.ts` that delegates to `runRuleEngine` when `useMatchRules` has enabled rules, returning a merged `MatchResult[]`.
+- No schema migration required; carry-forward txs stored client-side in `engineStats` IDB (matches current pattern).
+
+## Out of scope
+- Backend persistence of carry-forward transactions (still client-side until the recon DB migration adds a `transactions` table is widened).
+- Multi-step approval workflow beyond single approver (existing 2/3-level hierarchy fields are stored but not enforced — flagged for a follow-up).

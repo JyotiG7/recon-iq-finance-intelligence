@@ -133,6 +133,20 @@ export default function Reconciliations() {
                   status === s ? "bg-ai/10 text-ai" : "text-muted-foreground hover:bg-surface-2")}>{s.replace("_", " ")}</button>
             ))}
           </div>
+          <Select value={periodFilter} onValueChange={setPeriodFilter}>
+            <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="Period" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">All periods</SelectItem>
+              {periodOptions.map((p) => <SelectItem key={p} value={p} className="text-xs">{p}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={entityFilter} onValueChange={setEntityFilter}>
+            <SelectTrigger className="h-8 w-[180px] text-xs"><SelectValue placeholder="Entity" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" className="text-xs">All entities</SelectItem>
+              {entityOptions.map((e) => <SelectItem key={e} value={e} className="text-xs">{entityName(e)}</SelectItem>)}
+            </SelectContent>
+          </Select>
           <Button variant="outline" size="sm" className="ml-auto h-8 gap-1.5"><Filter className="size-3.5" />Filter</Button>
         </div>
 

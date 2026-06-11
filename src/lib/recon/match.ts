@@ -223,7 +223,7 @@ export async function runMatch(
   }
   candidates.sort((x, y) => y.score - x.score);
 
-  await phase(4);
+  await phase(5);
   for (const c of candidates) {
     if (usedA.has(c.a.id) || usedB.has(c.b.id)) continue;
     if (c.score < 0.45) break;

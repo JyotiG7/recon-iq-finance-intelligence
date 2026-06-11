@@ -219,6 +219,14 @@ export const useMatchRules = create<State>()(
           };
         }),
       resetDefaults: () => set({ rules: seed }),
+      bumpHits: (hits) =>
+        set((s) => ({
+          rules: s.rules.map((r) =>
+            hits[r.id]
+              ? { ...r, hits: (r.hits ?? 0) + hits[r.id], updatedAt: new Date().toISOString() }
+              : r,
+          ),
+        })),
     }),
     {
       name: "match-rules",

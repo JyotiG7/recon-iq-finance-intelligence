@@ -359,33 +359,55 @@ export default function ReconciliationManager() {
       <AlertDialog open={!!rolloverTarget} onOpenChange={(o) => { if (!o && !rollingOver) setRolloverTarget(null); }}>
         <AlertDialogContent className="rounded-xl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-display">Close & roll over this period?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {rolloverTarget ? (
-                <>
-                  Mark <span className="font-semibold text-foreground">{rolloverTarget.id} · {rolloverTarget.name}</span>{" "}
-                  ({rolloverTarget.period}) as <span className="font-semibold text-foreground">complete</span> and open
-                  a new reconciliation for the next period.
-                  {rolloverTarget.exceptions > 0 && (
-                    <> {rolloverTarget.exceptions} open exception(s) will carry over.</>
-                  )}
-                </>
-              ) : "This action cannot be undone."}
+            <AlertDialogTitle className="font-display flex items-center gap-2">
+              <ShieldCheck className="size-4 text-ai" /> Close &amp; roll over this period?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                {rolloverTarget ? (
+                  <div>
+                    Mark <span className="font-semibold text-foreground">{rolloverTarget.id} · {rolloverTarget.name}</span>{" "}
+                    ({rolloverTarget.period}) as <span className="font-semibold text-foreground">complete</span> and open
+                    a new reconciliation for the next period (named{" "}
+                    <span className="font-mono text-foreground">… — {nextPeriodLabel(rolloverTarget.period)}</span>).
+                    {rolloverTarget.exceptions > 0 && (
+                      <> {rolloverTarget.exceptions} open exception(s) will carry over.</>
+                    )}
+                  </div>
+                ) : <span>This action cannot be undone.</span>}
+                <div className={cn(
+                  "rounded-md border px-3 py-2 text-[12px] flex items-start gap-2",
+                  approverOK
+                    ? "border-success/30 bg-success/10 text-success"
+                    : "border-warning/30 bg-warning/10 text-warning",
+                )}>
+                  <ShieldCheck className="size-3.5 mt-0.5 shrink-0" />
+                  <span>
+                    {approverOK
+                      ? <>Acting as <span className="font-semibold">{roleLabel}</span> — you are authorised to approve this rollover.</>
+                      : <>Acting as <span className="font-semibold">{roleLabel}</span>. Only <span className="font-semibold">Controller</span> or <span className="font-semibold">CFO</span> can approve a rollover. Switch role to proceed.</>}
+                  </span>
+                </div>
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={rollingOver}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={rollingOver || !rolloverTarget}
+              disabled={rollingOver || !rolloverTarget || !approverOK}
               onClick={async (e) => {
                 e.preventDefault();
                 if (!rolloverTarget) return;
+                if (!approverOK) {
+                  toast.error("Approval required", { description: "Only Controller or CFO can approve rollover." });
+                  return;
+                }
                 setRollingOver(true);
                 try {
                   const next = closeAndRollover(rolloverTarget.id);
                   if (!next) throw new Error("Roll-over failed");
-                  toast.success(`Period closed · rolled into ${next.period}`, {
-                    description: `${rolloverTarget.id} marked complete · new ${next.id}`,
+                  toast.success(`Period closed · approved by ${roleLabel}`, {
+                    description: `${rolloverTarget.id} → ${next.id} (${next.period})`,
                   });
                   select(next.id);
                   setRolloverTarget(null);
@@ -398,7 +420,7 @@ export default function ReconciliationManager() {
                 }
               }}
             >
-              {rollingOver ? "Closing…" : "Close & roll over"}
+              {rollingOver ? "Closing…" : approverOK ? "Approve & roll over" : "Approval required"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -406,6 +428,13 @@ export default function ReconciliationManager() {
     </div>
 
   );
+}
+
+function nextPeriodLabel(period: string): string {
+  const d = new Date(`${period} 01`);
+  if (Number.isNaN(d.getTime())) return period;
+  d.setMonth(d.getMonth() + 1);
+  return d.toLocaleString("en-US", { month: "short", year: "numeric" });
 }
 
 function Stat({ label, value, tone }: { label: string; value: string; tone?: "warning" }) {

@@ -160,7 +160,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
       </div>
 
       {/* Body: stats + center stage + event log */}
-      <div className="flex-1 grid grid-cols-12 gap-4 p-4 overflow-hidden">
+      <div className="flex-1 min-h-0 grid grid-cols-12 gap-4 p-4 overflow-hidden">
         {/* Stats */}
         <div className="col-span-12 md:col-span-4 lg:col-span-3 min-w-0 space-y-3 overflow-y-auto scrollbar-thin">
           <StatTile label="Matched" value={stats.matched.toLocaleString()} sub={`of ${run.total.toLocaleString()}`} icon={CheckCircle2} accent="success" />

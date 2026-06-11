@@ -32,6 +32,8 @@ export default function Reconciliations() {
   const isDemo = useDemoMode();
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"all" | "in_progress" | "review" | "blocked" | "complete">("all");
+  const [periodFilter, setPeriodFilter] = useState<string>("all");
+  const [entityFilter, setEntityFilter] = useState<string>("all");
   const [playbackRun, setPlaybackRun] = useState<ReconciliationSummary | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ReconciliationSummary | null>(null);
@@ -50,10 +52,21 @@ export default function Reconciliations() {
     );
   }, [reconciliations, isDemo]);
 
+  const periodOptions = useMemo(
+    () => Array.from(new Set([...periodLOV(), ...visibleRecs.map((r) => r.period).filter(Boolean)])),
+    [visibleRecs],
+  );
+  const entityOptions = useMemo(
+    () => Array.from(new Set(visibleRecs.map((r) => r.entity as string).filter(Boolean))),
+    [visibleRecs],
+  );
+
   const filtered = useMemo(() => visibleRecs.filter((r) =>
     (status === "all" || r.status === status) &&
+    (periodFilter === "all" || r.period === periodFilter) &&
+    (entityFilter === "all" || r.entity === entityFilter) &&
     (!q || r.name.toLowerCase().includes(q.toLowerCase()) || r.id.toLowerCase().includes(q.toLowerCase()))
-  ), [q, status, visibleRecs]);
+  ), [q, status, periodFilter, entityFilter, visibleRecs]);
 
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const [orgNames, setOrgNames] = useState<Record<string, string>>({});

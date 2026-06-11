@@ -171,7 +171,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
         </div>
 
         {/* Stage */}
-        <div className="col-span-12 md:col-span-8 lg:col-span-6 min-w-0 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
+        <div className="col-span-12 md:col-span-8 lg:col-span-6 min-w-0 min-h-0 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden flex flex-col">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-border bg-surface-2/50">
             <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Live decision stream</div>
             <div className="flex items-center gap-2 text-[11px] font-mono text-muted-foreground">

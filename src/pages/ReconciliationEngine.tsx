@@ -229,7 +229,13 @@ export default function ReconciliationEngine() {
     if (!allowed) { toast.error("Your role can't run matches"); return; }
     setRunning(true); setHasResults(false); setMatches([]);
     try {
-      const result = await runMatch(sourceA, sourceB, { onPhase: (i) => setStep(i) });
+      const rules = useMatchRules.getState().rules;
+      const bumpHits = useMatchRules.getState().bumpHits;
+      const result = await runMatch(sourceA, sourceB, {
+        onPhase: (i) => setStep(i),
+        rules,
+        onRuleHits: (hits) => bumpHits(hits),
+      });
       setMatches(result.matches);
       setUnmatched({ a: result.unmatchedA, b: result.unmatchedB });
       setHasResults(true);

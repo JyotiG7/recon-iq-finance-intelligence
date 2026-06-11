@@ -22,6 +22,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/app/AuthProvider";
 import { useOrgMetadata, periodLOV } from "@/lib/stores/orgMetadata";
+import { useRole, roleMeta } from "@/lib/stores/role";
+import { isApprover } from "@/lib/stores/approvals";
+import { ShieldCheck, Lock } from "lucide-react";
 import type { ReconciliationSummary } from "@/lib/types";
 
 import { useDemoMode } from "@/lib/useDemoMode";

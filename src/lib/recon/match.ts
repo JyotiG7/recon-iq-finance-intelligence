@@ -1,6 +1,8 @@
 import type { MatchRow, MatchType, Transaction } from "../types";
 import type { Dataset, MatchRunResult, ParsedTxn } from "./types";
 import { amountCloseness, dateProximity, refSimilarity, tokenJaccard } from "./similarity";
+import { runRuleEngine } from "./ruleEngine";
+import type { MatchRule } from "@/lib/stores/matchRules";
 
 const W_REF = 0.45;
 const W_AMT = 0.35;

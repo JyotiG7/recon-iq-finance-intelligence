@@ -329,6 +329,12 @@ export default function Exceptions() {
                   <Stat label="Age" value={`${active.ageDays} days`} />
                   <Stat label="Reconciliation" value={active.reconName} />
                 </div>
+                {active.carriedFrom && (
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                    <Clock className="size-3" />
+                    Carried from {active.carriedFrom.period}
+                  </div>
+                )}
               </div>
 
               <div className="p-5 space-y-5 overflow-y-auto scrollbar-thin">

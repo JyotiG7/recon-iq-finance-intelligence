@@ -30,13 +30,21 @@ export interface EngineResults {
   hasResults: boolean;
 }
 
+export interface CarriedForward {
+  a: ParsedTxn[];
+  b: ParsedTxn[];
+}
+
 interface EngineStatsState {
   byRecon: Record<string, EngineStats>;
   resultsByRecon: Record<string, EngineResults>;
+  carriedByRecon: Record<string, CarriedForward>;
   set: (reconId: string, stats: EngineStats) => void;
   clear: (reconId: string) => void;
   setResults: (reconId: string, results: EngineResults) => void;
   clearResults: (reconId: string) => void;
+  setCarried: (reconId: string, carried: CarriedForward) => void;
+  clearCarried: (reconId: string) => void;
 }
 
 // Cap each persisted recon's result rows to avoid blowing up localStorage /
@@ -49,12 +57,17 @@ const capResults = (r: EngineResults): EngineResults => ({
   unmatchedB: r.unmatchedB.slice(0, ROW_CAP),
   hasResults: r.hasResults,
 });
+const capCarried = (c: CarriedForward): CarriedForward => ({
+  a: c.a.slice(0, ROW_CAP),
+  b: c.b.slice(0, ROW_CAP),
+});
 
 export const useEngineStats = create<EngineStatsState>()(
   persist(
     (set) => ({
       byRecon: {},
       resultsByRecon: {},
+      carriedByRecon: {},
       set: (reconId, stats) =>
         set((s) => ({ byRecon: { ...s.byRecon, [reconId]: stats } })),
       clear: (reconId) =>
@@ -71,6 +84,14 @@ export const useEngineStats = create<EngineStatsState>()(
           delete next[reconId];
           return { resultsByRecon: next };
         }),
+      setCarried: (reconId, carried) =>
+        set((s) => ({ carriedByRecon: { ...s.carriedByRecon, [reconId]: carried } })),
+      clearCarried: (reconId) =>
+        set((s) => {
+          const next = { ...s.carriedByRecon };
+          delete next[reconId];
+          return { carriedByRecon: next };
+        }),
     }),
     {
       name: "engine-stats-v1",
@@ -79,6 +100,9 @@ export const useEngineStats = create<EngineStatsState>()(
         byRecon: s.byRecon,
         resultsByRecon: Object.fromEntries(
           Object.entries(s.resultsByRecon).map(([k, v]) => [k, capResults(v)]),
+        ),
+        carriedByRecon: Object.fromEntries(
+          Object.entries(s.carriedByRecon).map(([k, v]) => [k, capCarried(v)]),
         ),
       }),
     },

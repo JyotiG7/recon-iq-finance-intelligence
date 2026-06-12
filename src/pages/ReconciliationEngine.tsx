@@ -100,10 +100,30 @@ export default function ReconciliationEngine() {
 
   // Demo users get fixture fallbacks so the engine demos out-of-the-box.
   // Real users must upload their own data — we'll show an inline empty state below.
-  const sourceA = useMemo(() => stagedA ?? (isDemo ? fixtureDataset("A") : fixtureDataset("A")), [stagedA, isDemo]);
-  const sourceB = useMemo(() => stagedB ?? (isDemo ? fixtureDataset("B") : fixtureDataset("B")), [stagedB, isDemo]);
+  const carried = useEngineStats((s) => (activeReconId ? s.carriedByRecon[activeReconId] : undefined));
+  const mergeCarried = (ds: Dataset, side: "a" | "b"): Dataset => {
+    const extra = (side === "a" ? carried?.a : carried?.b) ?? [];
+    if (!extra.length) return ds;
+    const existingIds = new Set(ds.rows.map((r) => r.id));
+    const merged = [...ds.rows, ...extra.filter((r) => !existingIds.has(r.id))];
+    return {
+      ...ds,
+      rows: merged,
+      rawRowCount: merged.length,
+      stats: {
+        ...ds.stats,
+        totalRows: merged.length,
+        validRows: merged.length,
+        sumAmount: merged.reduce((s, r) => s + r.amount, 0),
+      },
+    };
+  };
+  const sourceA = useMemo(() => mergeCarried(stagedA ?? (isDemo ? fixtureDataset("A") : fixtureDataset("A")), "a"), [stagedA, isDemo, carried]);
+  const sourceB = useMemo(() => mergeCarried(stagedB ?? (isDemo ? fixtureDataset("B") : fixtureDataset("B")), "b"), [stagedB, isDemo, carried]);
   const usingDemo = isDemo && (!stagedA || !stagedB);
-  const showEmptyState = !isDemo && (!stagedA || !stagedB);
+  const showEmptyState = !isDemo && (!stagedA || !stagedB) && !carried;
+  const carriedCount = (carried?.a.length ?? 0) + (carried?.b.length ?? 0);
+  const carriedFromPeriod = carried?.a[0]?.carriedFrom?.period ?? carried?.b[0]?.carriedFrom?.period;
 
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);
@@ -466,6 +486,27 @@ export default function ReconciliationEngine() {
         <Chip label="Suggested" value={summary.suggested} tone="warning" />
         <Chip label="Unmatched" value={summary.unmatched} tone="danger" />
       </div>
+
+      {carriedCount > 0 && activeReconId && (
+        <div className="mb-3 flex items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[12.5px]">
+          <CalendarCheck className="size-4 text-warning shrink-0" />
+          <span className="flex-1">
+            <span className="font-semibold">{carriedCount} carried-forward row{carriedCount === 1 ? "" : "s"}</span>
+            {carriedFromPeriod ? <> from <span className="font-medium">{carriedFromPeriod}</span></> : null} included in this run.
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-[11.5px]"
+            onClick={() => {
+              useEngineStats.getState().clearCarried(activeReconId);
+              toast.success("Carry-forward cleared");
+            }}
+          >
+            Clear carry-forward
+          </Button>
+        </div>
+      )}
 
       {hasResults && (
         <div className="mb-4">

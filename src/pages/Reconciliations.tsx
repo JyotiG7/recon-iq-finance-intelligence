@@ -182,14 +182,22 @@ export default function Reconciliations() {
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="rounded-lg">
-                        <DropdownMenuItem onClick={() => setRenameTarget(r)}>
+                        {r.status === "complete" && (
+                          <>
+                            <DropdownMenuItem disabled className="text-[11px] uppercase tracking-wider text-muted-foreground opacity-100 focus:bg-transparent">
+                              Period closed · frozen
+                            </DropdownMenuItem>
+                            <DropdownMenuSeparator />
+                          </>
+                        )}
+                        <DropdownMenuItem disabled={r.status === "complete"} onClick={() => setRenameTarget(r)}>
                           <Pencil className="size-3.5 mr-2" /> Rename
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => { useReconciliations.getState().select(r.id); navigate(`/workspace?tab=upload&reconId=${encodeURIComponent(r.id)}`); }}>
+                        <DropdownMenuItem disabled={r.status === "complete"} onClick={() => { useReconciliations.getState().select(r.id); navigate(`/workspace?tab=upload&reconId=${encodeURIComponent(r.id)}`); }}>
                           <Plus className="size-3.5 mr-2" /> Upload data
                         </DropdownMenuItem>
                         {(r.matched > 0 || r.status === "in_progress" || r.status === "review" || r.status === "complete") && (
-                          <DropdownMenuItem onClick={() => {
+                          <DropdownMenuItem disabled={r.status === "complete"} onClick={() => {
                             const next = closeAndRollover(r.id);
                             if (next) {
                               toast.success(`Period closed · rolled into ${next.period}`, { description: `New: ${next.id}` });
@@ -199,7 +207,7 @@ export default function Reconciliations() {
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={() => setDeleteTarget(r)} className="text-danger focus:text-danger">
+                        <DropdownMenuItem disabled={r.status === "complete"} onClick={() => setDeleteTarget(r)} className="text-danger focus:text-danger">
                           <Trash2 className="size-3.5 mr-2" /> Delete
                         </DropdownMenuItem>
                       </DropdownMenuContent>

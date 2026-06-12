@@ -1,88 +1,50 @@
-## Goal
+# Fix: Closed Recon Freeze + Carry-Forward Visible in Workspace
 
-Two related improvements to the reconciliation pipeline:
+Two issues from the attached doc:
 
-1. **User rules → Workspace runMatch**: Currently `runMatch` (`src/lib/recon/match.ts`) uses only the built-in exact/many/fuzzy passes and ignores rules created in the Rule Engine page. Wire `useMatchRules` into the Workspace execution path via `runRuleEngine`.
-2. **Carry-forward on rollover**: `closeAndRollover` (`src/lib/stores/reconciliations.ts`) only copies counts. Open unmatched rows and unresolved exceptions from the closing recon are not seeded as engine inputs for the new period.
+## Issue 1 — Closed recons still expose mutating actions in the table 3-dot menu
 
----
+On `/reconciliations`, the row 3-dot menu (Upload data / Close & roll over / Delete) is not freeze-guarded. A reconciliation with `status === "complete"` can still be uploaded into, rolled over again, or deleted. Only the detail panel (`ReconciliationManager.tsx`) is guarded.
 
-## Part 1 — Wire user rules into runMatch
+**Fix in `src/pages/Reconciliations.tsx`** (the per-row `DropdownMenuContent`, lines ~184–205):
+- Disable `Rename`, `Upload data`, `Close & roll over`, and `Delete` items when `r.status === "complete"`.
+- Show a single non-interactive "Period closed" hint item at the top so users understand why.
+- Keep the menu trigger usable (so users can still see the hint) but no mutating action fires.
+- Use shadcn `DropdownMenuItem` `disabled` prop (it blocks the onClick and dims the row).
 
-### `src/lib/recon/match.ts`
+## Issue 2 — After rollover, carried-forward unmatched rows aren't actually matched in the new period
 
-- Extend `RunMatchOptions`:
-  ```
-  rules?: MatchRule[];                         // enabled user rules
-  entityOf?: (tx) => string | undefined;       // for entity scoring
-  onRuleHits?: (hits: Record<string, number>) => void;
-  ```
-- New first pass inside `runMatch`, before the existing exact pass:
-  1. If `opts.rules?.length`, convert `sourceA.rows` / `sourceB.rows` (`ParsedTxn`) to `Transaction` via existing `toTxn` helper.
-  2. Call `runRuleEngine(opts.rules, txA, txB, { entityOf: opts.entityOf })`.
-  3. For each `ExecResult` with `b != null`:
-     - Look up the original `ParsedTxn` pair by id, mark both ids in `usedA` / `usedB`.
-     - Push a `MatchRow` via `buildMatch` with `type` derived from `ruleType` (exact→`exact`, aggregation→`many_to_many`, everything else→`fuzzy`), `confidence` from the engine, reasoning/features sourced from the engine `trace` (signals → features, top reasons → reasoning lines), and a new `ruleId`/`ruleName` annotation on the row.
-  4. Aggregate per-rule hits and invoke `opts.onRuleHits` once with the totals.
-- Built-in exact/many/fuzzy passes then run on whatever ids remain in `usedA`/`usedB` — no behavior change for users without rules.
+`closeAndRollover` already seeds `useEngineStats.resultsByRecon[newReconId].unmatchedA/B` with prior unmatched rows, but the Matching Dashboard runs `runMatch` against `stagedA/stagedB` only (the freshly uploaded Jun-26 files). The carried May-26 rows are never fed into the matcher or the rule engine, so they don't appear in the breakdown chart, source tables, or unmatched list of the new run.
 
-### `src/lib/types.ts` (MatchRow)
+**Fix:**
 
-- Add optional `ruleId?: string` and `ruleName?: string` so the engine UI can show "Matched by rule X" without breaking existing rows.
+1. **`src/lib/stores/engineStats.ts`** — add a dedicated, persistent carry-forward field that survives runs:
+   - Extend state with `carriedByRecon: Record<string, { a: ParsedTxn[]; b: ParsedTxn[] }>`.
+   - Add `setCarried(reconId, { a, b })` and `clearCarried(reconId)` actions.
+   - Persist + row-cap alongside `resultsByRecon`.
 
-### `src/pages/ReconciliationEngine.tsx`
+2. **`src/lib/stores/reconciliations.ts`** — in `closeAndRollover`, also call `engine.setCarried(item.id, { a: carriedA, b: carriedB })`. Keep the existing `setResults` seed so the dashboard renders rows immediately before the first run.
 
-- Read `enabledRules = useMatchRules((s) => s.rules.filter(r => r.enabled))`.
-- Pass `{ rules: enabledRules, onRuleHits, onPhase }` into `runMatch`.
-- `onRuleHits` calls a new `useMatchRules` action `bumpHits(hits: Record<string, number>)` so per-rule `hits` counters update after each Workspace run (same store the Rule Engine page reads).
+3. **`src/pages/ReconciliationEngine.tsx`** —
+   - Read `carried = useEngineStats((s) => s.carriedByRecon[activeReconId])`.
+   - When deriving `sourceA`/`sourceB` for the matcher, merge carried rows on top of `stagedA.rows` / `stagedB.rows`. Tag each carried row with a `__carried: true` flag (non-enumerable in the type or via metadata on `ParsedTxn`) so we can render a "Carried from May 2026" chip in the source tables and unmatched list.
+   - Pass merged sources to `runMatch` so both the rule engine pass and the standard exact/fuzzy passes consider them.
+   - Show a banner above the breakdown: "N carried-forward rows from {prior period} included in this run" with a "Clear carry-forward" button (calls `clearCarried`).
+   - After a successful matcher run, drop carried rows that were matched from the carried set so re-runs don't double-count.
 
-### `src/lib/stores/matchRules.ts`
+4. **`src/lib/recon/types.ts`** — add optional `carriedFrom?: { reconId: string; period: string }` to `ParsedTxn` metadata so the chip can render without a parallel lookup.
 
-- Add `bumpHits(hits)` action: increment `hits` on each referenced rule, set `updatedAt`. No DB write needed (rules already client-side store).
-
-### Display
-
-- `MatchEvidence` / `ReconciliationEngine` row rendering: if `match.ruleName` is set, prepend `Matched by "<name>"` to the reasoning list (small change, single line in the renderer).
-
----
-
-## Part 2 — Carry-forward of unmatched & exceptions during rollover
-
-### `src/lib/stores/reconciliations.ts` (`closeAndRollover`)
-
-1. Before creating the next-period clone, read prior engine output from `useEngineStats.getState().resultsByRecon[cur.id]`:
-   - `unmatchedA`, `unmatchedB` → carried as the new recon's seed engine inputs.
-2. Read prior open exceptions from `useExceptions.getState().items.filter(e => e.reconciliationId === cur.id && e.status !== "resolved" && e.status !== "dismissed")` (tag field already on items; we'll set it where missing).
-3. After inserting the new `StoredRecon`, call:
-   - `useEngineStats.getState().setResults(newId, { matches: [], unmatchedA: carriedA, unmatchedB: carriedB, hasResults: carriedA.length + carriedB.length > 0 })`
-   - `useEngineStats.getState().set(newId, { total: carriedA.length + carriedB.length, matched: 0, pendingReview: 0, exceptions: openExceptions.length, hasResults: ... })`
-   - For each open exception, call `useExceptions.getState().upsertItem({ ...exc, id: <newId>-<seq>, reconciliationId: newId, status: "carried_forward", carriedFrom: { reconId: cur.id, period: cur.period } })`.
-4. Audit event `reconciliation.carried_forward` with `{ unmatched_a, unmatched_b, exceptions }` counts.
-
-### `src/lib/types.ts`
-
-- Add `"carried_forward"` to `ExceptionStatus` union if not already present.
-- Add optional `carriedFrom?: { reconId: string; period: string }` on `ExceptionItem`.
-
-### UI surfacing
-
-- `ReconciliationEngine` already reads `engineStats.resultsByRecon` to render unmatched lists, so carried rows show up automatically with no further UI work — they appear as the starting unmatched pool, and "Run AI auto-match" re-evaluates them (now also against user rules from Part 1).
-- Exceptions list filters already key off `reconciliationId`; carried items display with a "Carried from <prev period>" badge added in `ExceptionsList` (one-line addition).
-
----
+5. **`src/components/recon/`** source-table rows and the unmatched list — render a small "Carried from {period}" chip when `row.carriedFrom` is present (reuse existing badge styling from the Exceptions page).
 
 ## Out of scope
-
-- DB persistence of `matches` / `unmatched` rows (still IndexedDB-only). The carry-forward is client-side state, matching the existing engine-stats persistence model.
-- Rule-engine rewrites of subset-sum/aggregation logic (current `runRuleEngine` handles `aggregation` as a 1:1 pair; deeper grouping stays with built-in many-to-many pass).
-- Approval gating, freeze guards, period filters — already implemented in the prior turn.
+- Rule engine "created rule not firing" debugging (separate row in the sheet — needs its own investigation pass).
+- Period/entity filter additions on Manager (already shipped).
+- Approval workflow design doc ("How will the approval process work").
 
 ## Files touched
-
-- `src/lib/recon/match.ts` — rule pre-pass
-- `src/lib/types.ts` — `ruleId/ruleName` on MatchRow, `carried_forward` status, `carriedFrom`
-- `src/pages/ReconciliationEngine.tsx` — pass rules + handle hits
-- `src/lib/stores/matchRules.ts` — `bumpHits` action
-- `src/lib/stores/reconciliations.ts` — carry-forward in `closeAndRollover`
-- `src/components/recon/MatchEvidence.tsx` (or equivalent reasoning renderer) — show rule name
-- `src/components/recon/ExceptionsList.tsx` — "Carried from" badge
+- `src/pages/Reconciliations.tsx`
+- `src/lib/stores/engineStats.ts`
+- `src/lib/stores/reconciliations.ts`
+- `src/pages/ReconciliationEngine.tsx`
+- `src/lib/recon/types.ts`
+- Source-table + unmatched-list components in `src/components/recon/` (chip rendering)

@@ -28,6 +28,10 @@ export interface ParsedTxn {
   description: string;
   secondaryRef?: string;
   currency?: string;
+  // When this row was carried forward from a prior period's unmatched set,
+  // this marker lets the UI display a "Carried from {period}" chip and the
+  // matcher treat it normally.
+  carriedFrom?: { reconId: string; period: string };
 }
 
 export interface RowIssue {

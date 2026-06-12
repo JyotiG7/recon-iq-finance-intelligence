@@ -100,10 +100,30 @@ export default function ReconciliationEngine() {
 
   // Demo users get fixture fallbacks so the engine demos out-of-the-box.
   // Real users must upload their own data — we'll show an inline empty state below.
-  const sourceA = useMemo(() => stagedA ?? (isDemo ? fixtureDataset("A") : fixtureDataset("A")), [stagedA, isDemo]);
-  const sourceB = useMemo(() => stagedB ?? (isDemo ? fixtureDataset("B") : fixtureDataset("B")), [stagedB, isDemo]);
+  const carried = useEngineStats((s) => (activeReconId ? s.carriedByRecon[activeReconId] : undefined));
+  const mergeCarried = (ds: Dataset, side: "a" | "b"): Dataset => {
+    const extra = (side === "a" ? carried?.a : carried?.b) ?? [];
+    if (!extra.length) return ds;
+    const existingIds = new Set(ds.rows.map((r) => r.id));
+    const merged = [...ds.rows, ...extra.filter((r) => !existingIds.has(r.id))];
+    return {
+      ...ds,
+      rows: merged,
+      rawRowCount: merged.length,
+      stats: {
+        ...ds.stats,
+        totalRows: merged.length,
+        validRows: merged.length,
+        sumAmount: merged.reduce((s, r) => s + r.amount, 0),
+      },
+    };
+  };
+  const sourceA = useMemo(() => mergeCarried(stagedA ?? (isDemo ? fixtureDataset("A") : fixtureDataset("A")), "a"), [stagedA, isDemo, carried]);
+  const sourceB = useMemo(() => mergeCarried(stagedB ?? (isDemo ? fixtureDataset("B") : fixtureDataset("B")), "b"), [stagedB, isDemo, carried]);
   const usingDemo = isDemo && (!stagedA || !stagedB);
-  const showEmptyState = !isDemo && (!stagedA || !stagedB);
+  const showEmptyState = !isDemo && (!stagedA || !stagedB) && !carried;
+  const carriedCount = (carried?.a.length ?? 0) + (carried?.b.length ?? 0);
+  const carriedFromPeriod = carried?.a[0]?.carriedFrom?.period ?? carried?.b[0]?.carriedFrom?.period;
 
   const [running, setRunning] = useState(false);
   const [step, setStep] = useState(-1);

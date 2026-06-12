@@ -573,9 +573,11 @@ export const useReconciliations = create<ReconState>()(
         // new period starts with prior open items pre-seeded.
         const engine = useEngineStats.getState();
         const priorResults = engine.resultsByRecon[cur.id];
-        const carriedA = priorResults?.unmatchedA ?? [];
-        const carriedB = priorResults?.unmatchedB ?? [];
+        const tag = { reconId: cur.id, period: cur.period };
+        const carriedA = (priorResults?.unmatchedA ?? []).map((r) => ({ ...r, carriedFrom: tag }));
+        const carriedB = (priorResults?.unmatchedB ?? []).map((r) => ({ ...r, carriedFrom: tag }));
         if (carriedA.length || carriedB.length) {
+          engine.setCarried(item.id, { a: carriedA, b: carriedB });
           engine.setResults(item.id, {
             matches: [],
             unmatchedA: carriedA,

@@ -487,6 +487,27 @@ export default function ReconciliationEngine() {
         <Chip label="Unmatched" value={summary.unmatched} tone="danger" />
       </div>
 
+      {carriedCount > 0 && activeReconId && (
+        <div className="mb-3 flex items-center gap-3 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-[12.5px]">
+          <CalendarCheck className="size-4 text-warning shrink-0" />
+          <span className="flex-1">
+            <span className="font-semibold">{carriedCount} carried-forward row{carriedCount === 1 ? "" : "s"}</span>
+            {carriedFromPeriod ? <> from <span className="font-medium">{carriedFromPeriod}</span></> : null} included in this run.
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-7 text-[11.5px]"
+            onClick={() => {
+              useEngineStats.getState().clearCarried(activeReconId);
+              toast.success("Carry-forward cleared");
+            }}
+          >
+            Clear carry-forward
+          </Button>
+        </div>
+      )}
+
       {hasResults && (
         <div className="mb-4">
           <ReconBreakdownChart matches={matches} unmatched={unmatched} period={reconItem?.period} />

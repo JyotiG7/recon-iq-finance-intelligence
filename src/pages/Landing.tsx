@@ -37,7 +37,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3.5">
           <Link to="/" className="flex items-center">
-            <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-10 w-auto object-contain" />
+            <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-20 w-auto object-contain" />
           </Link>
           <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
             <a href="#problem" className="hover:text-foreground">Problem</a>
@@ -460,7 +460,7 @@ export default function Landing() {
       <footer className="border-t border-border/60 py-10">
         <div className="mx-auto max-w-7xl px-6 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-3">
-            <img src={reconiqLogo} alt="ReconIQ" className="h-8 w-auto object-contain" />
+            <img src={reconiqLogo} alt="ReconIQ" className="h-14 w-auto object-contain" />
             <span>© {new Date().getFullYear()} — Financial Operations Intelligence</span>
           </div>
           <div className="flex items-center gap-5">

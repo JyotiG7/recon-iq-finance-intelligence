@@ -58,7 +58,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
             <span className="absolute -bottom-0.5 -right-0.5 size-2 rounded-full bg-success ring-2 ring-sidebar" />
           </div>
         ) : (
-          <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-10 w-auto object-contain" />
+          <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-20 w-auto object-contain" />
         )}
       </div>
 

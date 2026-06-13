@@ -53,7 +53,7 @@ export default function Sitemap() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3.5">
           <Link to="/" className="flex items-center">
-            <img src={reconiqLogo} alt="ReconIQ" className="h-10 w-auto object-contain" />
+            <img src={reconiqLogo} alt="ReconIQ" className="h-20 w-auto object-contain" />
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />

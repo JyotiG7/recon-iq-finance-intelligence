@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { liveHoursToSla, formatLastRun } from "@/lib/recon/sla";

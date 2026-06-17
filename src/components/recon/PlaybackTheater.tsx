@@ -260,7 +260,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
       </div>
 
       {/* Transport bar */}
-      <div className="border-t border-border bg-surface-1 px-4 md:px-6 py-3 shrink-0">
+      <div className="border-t border-border bg-surface-1 px-4 md:px-6 py-2.5 shrink-0">
         <div className="flex items-center gap-2 md:gap-3 flex-wrap">
           <Button variant="ghost" size="icon" onClick={() => setCursor((c) => Math.max(0, c - 0.05))}><Rewind className="size-4" /></Button>
           <Button size="icon" onClick={() => setPlaying((p) => !p)} className="gradient-ai text-white border-0 hover:opacity-90">

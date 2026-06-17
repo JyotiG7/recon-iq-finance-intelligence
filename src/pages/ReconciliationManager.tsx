@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/shared/PageHeader";
 import { ReconStatusBadge } from "@/components/shared/StatusBadges";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useActiveUploadSlot } from "@/lib/stores/upload";
+import { useEngineStats } from "@/lib/stores/engineStats";
 import { entities } from "@/lib/mock/data";
 import { fmtCurrency } from "@/lib/format";
 import { liveHoursToSla, formatLastRun } from "@/lib/recon/sla";
@@ -471,6 +472,8 @@ function StagedSources({ reconId }: { reconId: string }) {
 
 function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationSummary; fallbackCurrency?: string }) {
   const { sourceA, sourceB } = useActiveUploadSlot(selected.id);
+  const carried = useEngineStats((s) => s.carriedByRecon[selected.id]);
+  const carriedCount = (carried?.a.length ?? 0) + (carried?.b.length ?? 0);
   const stagedSum =
     (sourceA?.stats.sumAmount ? Math.abs(sourceA.stats.sumAmount) : 0) +
     (sourceB?.stats.sumAmount ? Math.abs(sourceB.stats.sumAmount) : 0);
@@ -483,7 +486,7 @@ function DetailStats({ selected, fallbackCurrency }: { selected: ReconciliationS
     fallback: "USD",
   });
   const stagedTotal = (sourceA?.rows.length ?? 0) + (sourceB?.rows.length ?? 0);
-  const effectiveTotal = selected.total || stagedTotal;
+  const effectiveTotal = Math.max(selected.total || 0, stagedTotal + carriedCount, carriedCount);
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
       <Stat label="Owner" value={selected.owner} />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle, CalendarCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -296,6 +296,22 @@ export default function ReconciliationEngine() {
     }
   };
 
+  // Auto-run the match engine for rolled-over recons so prior unmatched +
+  // carried exceptions are reconciled against any newly uploaded rows without
+  // requiring an extra click. Runs once per recon when carry-forward is
+  // present and no run has been performed yet.
+  const autoRanRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeReconId || autoRanRef.current === activeReconId) return;
+    if (!allowed || running || hasResults) return;
+    if (carriedCount === 0) return;
+    if (sourceA.rows.length === 0 || sourceB.rows.length === 0) return;
+    autoRanRef.current = activeReconId;
+    void runMatchAction();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeReconId, carriedCount, hasResults, running, allowed, sourceA.rows.length, sourceB.rows.length]);
+
+
   const { confidence: confFilter, minAmount, maxAmount, vendor } = useMatchingFilters();
   const filtered = matches.filter((m) => {
     if (search) {
@@ -544,13 +560,13 @@ export default function ReconciliationEngine() {
 
       {/* Source previews */}
       <div className="grid grid-cols-12 gap-4 mb-4">
-        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} reconCurrency={reconCurrency} />
+        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} reconCurrency={reconCurrency} carriedCount={carried?.a.length ?? 0} />
         <div className="col-span-12 md:col-span-1 hidden md:flex items-center justify-center">
           <div className="size-10 rounded-full border border-ai/30 bg-ai/5 grid place-items-center">
             <ArrowRightLeft className="size-4 text-ai" />
           </div>
         </div>
-        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} reconCurrency={reconCurrency} />
+        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} reconCurrency={reconCurrency} carriedCount={carried?.b.length ?? 0} />
       </div>
 
       {/* Match table */}
@@ -859,12 +875,15 @@ function Chip({ label, value, tone }: { label: string; value: number; tone: "suc
   );
 }
 
-function SourcePanel({ title, dataset, reconCurrency }: { title: string; dataset: Dataset; reconCurrency: string }) {
+function SourcePanel({ title, dataset, reconCurrency, carriedCount = 0 }: { title: string; dataset: Dataset; reconCurrency: string; carriedCount?: number }) {
   return (
     <div className="col-span-12 md:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden">
-      <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+      <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
         <div className="text-[12px] font-semibold truncate">{title}</div>
-        <div className="text-[11px] text-muted-foreground font-mono">{dataset.rows.length.toLocaleString()} rows</div>
+        <div className="text-[11px] text-muted-foreground font-mono shrink-0">
+          {dataset.rows.length.toLocaleString()} rows
+          {carriedCount > 0 && <span className="ml-1 text-warning">(incl. {carriedCount} carried)</span>}
+        </div>
       </div>
       <div className="max-h-44 overflow-y-auto scrollbar-thin">
         <table className="w-full text-[12px]">

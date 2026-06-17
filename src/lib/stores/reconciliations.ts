@@ -552,6 +552,17 @@ export const useReconciliations = create<ReconState>()(
         // Strip any prior " — Mon YYYY" suffix from the source name so
         // repeated rollovers don't stack suffixes (e.g. "X — Jun 2026 — Jul 2026").
         const baseName = cur.name.replace(/\s+[—-]\s+[A-Za-z]{3}\s+\d{4}\s*$/, "").trim();
+
+        // Pre-compute carried-forward rows so the new recon's total/exceptions
+        // reflect the unmatched inputs we are about to seed into the engine.
+        const engine = useEngineStats.getState();
+        const priorResults = engine.resultsByRecon[cur.id];
+        const tag = { reconId: cur.id, period: cur.period };
+        const carriedA = (priorResults?.unmatchedA ?? []).map((r) => ({ ...r, carriedFrom: tag }));
+        const carriedB = (priorResults?.unmatchedB ?? []).map((r) => ({ ...r, carriedFrom: tag }));
+        const carriedRowCount = carriedA.length + carriedB.length;
+        const carriedExceptionCount = cur.exceptions ?? 0;
+
         const item: StoredRecon = {
           ...cur,
           id: nextDisplayId(get().items, nextPer),
@@ -560,8 +571,8 @@ export const useReconciliations = create<ReconState>()(
           period: nextPer,
           status: "not_started" as ReconStatus,
           matched: 0,
-          total: cur.exceptions ?? 0,
-          exceptions: cur.exceptions ?? 0,
+          total: Math.max(carriedRowCount, carriedExceptionCount),
+          exceptions: carriedExceptionCount,
           lastRun: "—",
           lastRunAt: undefined,
           createdAt: nowIso,
@@ -569,14 +580,7 @@ export const useReconciliations = create<ReconState>()(
         };
         set({ items: [item, ...get().items] });
 
-        // Carry forward unmatched engine inputs and open exceptions so the
-        // new period starts with prior open items pre-seeded.
-        const engine = useEngineStats.getState();
-        const priorResults = engine.resultsByRecon[cur.id];
-        const tag = { reconId: cur.id, period: cur.period };
-        const carriedA = (priorResults?.unmatchedA ?? []).map((r) => ({ ...r, carriedFrom: tag }));
-        const carriedB = (priorResults?.unmatchedB ?? []).map((r) => ({ ...r, carriedFrom: tag }));
-        if (carriedA.length || carriedB.length) {
+        if (carriedRowCount > 0) {
           engine.setCarried(item.id, { a: carriedA, b: carriedB });
           engine.setResults(item.id, {
             matches: [],
@@ -585,13 +589,14 @@ export const useReconciliations = create<ReconState>()(
             hasResults: true,
           });
           engine.set(item.id, {
-            total: carriedA.length + carriedB.length,
+            total: carriedRowCount,
             matched: 0,
             pendingReview: 0,
             exceptions: 0,
             hasResults: true,
           });
         }
+
 
         const excState = useExceptions.getState();
         const openPrior = excState.items.filter(

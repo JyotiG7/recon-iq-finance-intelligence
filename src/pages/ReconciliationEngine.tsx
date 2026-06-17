@@ -875,12 +875,15 @@ function Chip({ label, value, tone }: { label: string; value: number; tone: "suc
   );
 }
 
-function SourcePanel({ title, dataset, reconCurrency }: { title: string; dataset: Dataset; reconCurrency: string }) {
+function SourcePanel({ title, dataset, reconCurrency, carriedCount = 0 }: { title: string; dataset: Dataset; reconCurrency: string; carriedCount?: number }) {
   return (
     <div className="col-span-12 md:col-span-5 rounded-xl border border-border bg-surface-1 shadow-glass overflow-hidden">
-      <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+      <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
         <div className="text-[12px] font-semibold truncate">{title}</div>
-        <div className="text-[11px] text-muted-foreground font-mono">{dataset.rows.length.toLocaleString()} rows</div>
+        <div className="text-[11px] text-muted-foreground font-mono shrink-0">
+          {dataset.rows.length.toLocaleString()} rows
+          {carriedCount > 0 && <span className="ml-1 text-warning">(incl. {carriedCount} carried)</span>}
+        </div>
       </div>
       <div className="max-h-44 overflow-y-auto scrollbar-thin">
         <table className="w-full text-[12px]">

@@ -560,13 +560,13 @@ export default function ReconciliationEngine() {
 
       {/* Source previews */}
       <div className="grid grid-cols-12 gap-4 mb-4">
-        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} reconCurrency={reconCurrency} />
+        <SourcePanel title={`Source A — ${sourceA.name}`} dataset={sourceA} reconCurrency={reconCurrency} carriedCount={carried?.a.length ?? 0} />
         <div className="col-span-12 md:col-span-1 hidden md:flex items-center justify-center">
           <div className="size-10 rounded-full border border-ai/30 bg-ai/5 grid place-items-center">
             <ArrowRightLeft className="size-4 text-ai" />
           </div>
         </div>
-        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} reconCurrency={reconCurrency} />
+        <SourcePanel title={`Source B — ${sourceB.name}`} dataset={sourceB} reconCurrency={reconCurrency} carriedCount={carried?.b.length ?? 0} />
       </div>
 
       {/* Match table */}

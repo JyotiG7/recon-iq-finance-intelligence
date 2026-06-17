@@ -296,6 +296,22 @@ export default function ReconciliationEngine() {
     }
   };
 
+  // Auto-run the match engine for rolled-over recons so prior unmatched +
+  // carried exceptions are reconciled against any newly uploaded rows without
+  // requiring an extra click. Runs once per recon when carry-forward is
+  // present and no run has been performed yet.
+  const autoRanRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeReconId || autoRanRef.current === activeReconId) return;
+    if (!allowed || running || hasResults) return;
+    if (carriedCount === 0) return;
+    if (sourceA.rows.length === 0 || sourceB.rows.length === 0) return;
+    autoRanRef.current = activeReconId;
+    void runMatchAction();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeReconId, carriedCount, hasResults, running, allowed, sourceA.rows.length, sourceB.rows.length]);
+
+
   const { confidence: confFilter, minAmount, maxAmount, vendor } = useMatchingFilters();
   const filtered = matches.filter((m) => {
     if (search) {

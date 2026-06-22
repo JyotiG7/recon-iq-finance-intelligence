@@ -138,29 +138,32 @@ export async function runMatch(
   await phase(3);
   const aByKey = new Map<string, ParsedTxn[]>();
   for (const a of sourceA.rows) {
-    const key = `${a.normalizedRef}|${a.amount.toFixed(2)}`;
+    // Sign-agnostic amount key so -2323.00 (A) matches 2323.00 (B).
+    const key = `${a.normalizedRef}|${Math.abs(a.amount).toFixed(2)}`;
     (aByKey.get(key) ?? aByKey.set(key, []).get(key)!).push(a);
   }
   for (const b of sourceB.rows) {
-    const key = `${b.normalizedRef}|${b.amount.toFixed(2)}`;
+    const key = `${b.normalizedRef}|${Math.abs(b.amount).toFixed(2)}`;
     const candidates = aByKey.get(key);
     if (!candidates) continue;
     const a = candidates.find((x) => !usedA.has(x.id));
     if (!a || usedB.has(b.id)) continue;
     usedA.add(a.id); usedB.add(b.id);
-    matches.push(buildMatch(`M-${pad(mid++)}`, "exact", 100, [a], [b], 0,
+    const variance = +(Math.abs(a.amount) - Math.abs(b.amount)).toFixed(2);
+    matches.push(buildMatch(`M-${pad(mid++)}`, "exact", 100, [a], [b], variance,
       [
         `Reference identical after normalization (${a.normalizedRef})`,
-        "Amount exact match",
+        `Amount exact match (|${a.amount.toFixed(2)}| = |${b.amount.toFixed(2)}|)`,
         `Date Δ ${dayDiff(a.date, b.date)} day(s)`,
       ],
       [
         { label: "Reference", weight: 0.5, value: `${a.reference} → ${a.normalizedRef}` },
-        { label: "Amount", weight: 0.4, value: a.amount.toFixed(2) },
+        { label: "Amount", weight: 0.4, value: Math.abs(a.amount).toFixed(2) },
         { label: "Date Δ", weight: 0.1, value: `${dayDiff(a.date, b.date)}d` },
       ],
     ));
   }
+
 
   // ============ Many-to-* pass (subset sums on remaining, by normalizedRef root) ============
   const remainingA1 = sourceA.rows.filter((x) => !usedA.has(x.id));

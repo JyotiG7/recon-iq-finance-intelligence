@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, X, FastForward, Rewind, Sparkles, AlertTriangle, CheckCircle2, Lightbulb, Zap, Activity, GitMerge, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -137,7 +138,7 @@ export function PlaybackTheater({ run, onClose }: Props) {
     }
   }
 
-  return (
+  return createPortal(
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -314,7 +315,8 @@ export function PlaybackTheater({ run, onClose }: Props) {
           </div>
         </div>
       </div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 

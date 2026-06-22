@@ -308,11 +308,11 @@ function findGroupMatch(
   let best: { aGroup: ParsedTxn[]; bGroup: ParsedTxn[]; diff: number } | null = null;
   for (const ag of aSubsets) {
     if (!ag.length) continue;
-    const sa = ag.reduce((s, x) => s + x.amount, 0);
+    const sa = ag.reduce((s, x) => s + Math.abs(x.amount), 0);
     for (const bg of bSubsets) {
       if (!bg.length) continue;
       if (ag.length === 1 && bg.length === 1) continue; // handled by exact/fuzzy
-      const sb = bg.reduce((s, x) => s + x.amount, 0);
+      const sb = bg.reduce((s, x) => s + Math.abs(x.amount), 0);
       const diff = Math.abs(sa - sb);
       if (diff <= Math.max(tol, Math.abs(sa) * 0.001)) {
         if (!best || (ag.length + bg.length) < (best.aGroup.length + best.bGroup.length)) {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Play, Pause, X, FastForward, Rewind, Sparkles, AlertTriangle, CheckCircle2, Lightbulb, Zap, Activity, GitMerge, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";

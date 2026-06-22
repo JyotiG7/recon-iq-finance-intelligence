@@ -29,9 +29,14 @@ export function refSimilarity(a: string, b: string): number {
 
 export function amountCloseness(a: number, b: number): number {
   if (a === 0 && b === 0) return 1;
-  const denom = Math.max(Math.abs(a), Math.abs(b));
+  // Sign-agnostic: a debit on one side often appears as a credit on the
+  // other (e.g. Source A -2323.00 vs Source B 2323.00 for the same Net
+  // Amount). Compare magnitudes so opposite-signed equal amounts match.
+  const absA = Math.abs(a);
+  const absB = Math.abs(b);
+  const denom = Math.max(absA, absB);
   if (denom === 0) return 0;
-  const diff = Math.abs(a - b) / denom;
+  const diff = Math.abs(absA - absB) / denom;
   return Math.max(0, 1 - diff * 5); // 20% delta → 0
 }
 

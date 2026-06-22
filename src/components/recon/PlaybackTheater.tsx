@@ -315,7 +315,8 @@ export function PlaybackTheater({ run, onClose }: Props) {
           </div>
         </div>
       </div>
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 

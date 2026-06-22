@@ -1,0 +1,100 @@
+import { describe, it, expect } from "vitest";
+import { runMatch } from "./match";
+import { amountCloseness } from "./similarity";
+import type { Dataset, ParsedTxn } from "./types";
+
+function txn(over: Partial<ParsedTxn> & { id: string; amount: number }): ParsedTxn {
+  return {
+    rowIndex: 0,
+    reference: over.reference ?? "INV-001",
+    normalizedRef: over.normalizedRef ?? over.reference ?? "INV001",
+    date: "2025-01-15",
+    party: "Acme",
+    description: "",
+    currency: "USD",
+    ...over,
+  };
+}
+
+function dataset(side: "A" | "B", rows: ParsedTxn[]): Dataset {
+  return {
+    name: `Source ${side}`,
+    side,
+    sourceFile: `${side}.csv`,
+    headers: ["reference", "date", "amount"],
+    rawRowCount: rows.length,
+    rows,
+    mapping: [],
+    issues: [],
+    stats: {
+      totalRows: rows.length,
+      validRows: rows.length,
+      errors: 0,
+      warnings: 0,
+      sumAmount: rows.reduce((s, r) => s + r.amount, 0),
+      currencies: ["USD"],
+    },
+  };
+}
+
+describe("amountCloseness (sign-agnostic Net Amount)", () => {
+  it("treats opposite-signed equal magnitudes as a perfect match", () => {
+    expect(amountCloseness(-2323, 2323)).toBe(1);
+    expect(amountCloseness(2323, -2323)).toBe(1);
+  });
+
+  it("still scores unequal magnitudes proportionally", () => {
+    expect(amountCloseness(-2323, 2000)).toBeLessThan(1);
+    expect(amountCloseness(-2323, 2000)).toBeGreaterThan(0);
+  });
+});
+
+describe("runMatch — Net Amount sign-agnostic reconciliation", () => {
+  it("exact-matches a -2323.00 debit in Source A to a +2323.00 credit in Source B", async () => {
+    const a = dataset("A", [
+      txn({ id: "a1", reference: "INV-001", normalizedRef: "INV001", amount: -2323.0 }),
+    ]);
+    const b = dataset("B", [
+      txn({ id: "b1", reference: "INV-001", normalizedRef: "INV001", amount: 2323.0 }),
+    ]);
+
+    const result = await runMatch(a, b);
+
+    expect(result.stats.exact).toBe(1);
+    expect(result.unmatchedA).toHaveLength(0);
+    expect(result.unmatchedB).toHaveLength(0);
+    expect(result.matches[0].type).toBe("exact");
+    expect(result.matches[0].confidence).toBe(100);
+    expect(result.matches[0].variance).toBe(0);
+  });
+
+  it("fuzzy-matches opposite-signed amounts when references differ but are similar", async () => {
+    const a = dataset("A", [
+      txn({
+        id: "a1",
+        reference: "INV-0042-ACME",
+        normalizedRef: "INV0042ACME",
+        amount: -1500.0,
+        date: "2025-01-10",
+      }),
+    ]);
+    const b = dataset("B", [
+      txn({
+        id: "b1",
+        reference: "INV-0042",
+        normalizedRef: "INV0042",
+        amount: 1500.0,
+        date: "2025-01-12",
+      }),
+    ]);
+
+    const result = await runMatch(a, b);
+
+    expect(result.unmatchedA).toHaveLength(0);
+    expect(result.unmatchedB).toHaveLength(0);
+    expect(result.matches).toHaveLength(1);
+    const m = result.matches[0];
+    expect(["fuzzy", "exact"]).toContain(m.type);
+    expect(m.variance).toBe(0);
+  });
+});

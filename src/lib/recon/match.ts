@@ -192,8 +192,8 @@ export async function runMatch(
     const type: MatchType =
       found.aGroup.length === 1 && found.bGroup.length > 1 ? "one_to_many" :
       found.aGroup.length > 1 && found.bGroup.length === 1 ? "many_to_one" : "many_to_many";
-    const sumA = found.aGroup.reduce((s, x) => s + x.amount, 0);
-    const sumB = found.bGroup.reduce((s, x) => s + x.amount, 0);
+    const sumA = found.aGroup.reduce((s, x) => s + Math.abs(x.amount), 0);
+    const sumB = found.bGroup.reduce((s, x) => s + Math.abs(x.amount), 0);
     matches.push(buildMatch(`M-${pad(mid++)}`, type, 92, found.aGroup, found.bGroup, sumA - sumB,
       [
         `Group sums match within tolerance ($${(sumA).toFixed(2)} vs $${(sumB).toFixed(2)})`,

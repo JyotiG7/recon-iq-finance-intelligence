@@ -233,7 +233,7 @@ export async function runMatch(
     const type: MatchType = c.score >= 0.6 ? "fuzzy" : "suggested";
     const conf = Math.round(c.score * 100);
     usedA.add(c.a.id); usedB.add(c.b.id);
-    const variance = c.a.amount - c.b.amount;
+    const variance = Math.abs(c.a.amount) - Math.abs(c.b.amount);
     matches.push(buildMatch(`M-${pad(mid++)}`, type, conf, [c.a], [c.b], variance,
       [
         `Reference similarity ${(c.refSim * 100).toFixed(0)}% (${c.a.reference} ↔ ${c.b.reference})`,

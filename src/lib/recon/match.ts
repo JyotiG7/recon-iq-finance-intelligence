@@ -138,29 +138,32 @@ export async function runMatch(
   await phase(3);
   const aByKey = new Map<string, ParsedTxn[]>();
   for (const a of sourceA.rows) {
-    const key = `${a.normalizedRef}|${a.amount.toFixed(2)}`;
+    // Sign-agnostic amount key so -2323.00 (A) matches 2323.00 (B).
+    const key = `${a.normalizedRef}|${Math.abs(a.amount).toFixed(2)}`;
     (aByKey.get(key) ?? aByKey.set(key, []).get(key)!).push(a);
   }
   for (const b of sourceB.rows) {
-    const key = `${b.normalizedRef}|${b.amount.toFixed(2)}`;
+    const key = `${b.normalizedRef}|${Math.abs(b.amount).toFixed(2)}`;
     const candidates = aByKey.get(key);
     if (!candidates) continue;
     const a = candidates.find((x) => !usedA.has(x.id));
     if (!a || usedB.has(b.id)) continue;
     usedA.add(a.id); usedB.add(b.id);
-    matches.push(buildMatch(`M-${pad(mid++)}`, "exact", 100, [a], [b], 0,
+    const variance = +(Math.abs(a.amount) - Math.abs(b.amount)).toFixed(2);
+    matches.push(buildMatch(`M-${pad(mid++)}`, "exact", 100, [a], [b], variance,
       [
         `Reference identical after normalization (${a.normalizedRef})`,
-        "Amount exact match",
+        `Amount exact match (|${a.amount.toFixed(2)}| = |${b.amount.toFixed(2)}|)`,
         `Date Δ ${dayDiff(a.date, b.date)} day(s)`,
       ],
       [
         { label: "Reference", weight: 0.5, value: `${a.reference} → ${a.normalizedRef}` },
-        { label: "Amount", weight: 0.4, value: a.amount.toFixed(2) },
+        { label: "Amount", weight: 0.4, value: Math.abs(a.amount).toFixed(2) },
         { label: "Date Δ", weight: 0.1, value: `${dayDiff(a.date, b.date)}d` },
       ],
     ));
   }
+
 
   // ============ Many-to-* pass (subset sums on remaining, by normalizedRef root) ============
   const remainingA1 = sourceA.rows.filter((x) => !usedA.has(x.id));
@@ -189,8 +192,8 @@ export async function runMatch(
     const type: MatchType =
       found.aGroup.length === 1 && found.bGroup.length > 1 ? "one_to_many" :
       found.aGroup.length > 1 && found.bGroup.length === 1 ? "many_to_one" : "many_to_many";
-    const sumA = found.aGroup.reduce((s, x) => s + x.amount, 0);
-    const sumB = found.bGroup.reduce((s, x) => s + x.amount, 0);
+    const sumA = found.aGroup.reduce((s, x) => s + Math.abs(x.amount), 0);
+    const sumB = found.bGroup.reduce((s, x) => s + Math.abs(x.amount), 0);
     matches.push(buildMatch(`M-${pad(mid++)}`, type, 92, found.aGroup, found.bGroup, sumA - sumB,
       [
         `Group sums match within tolerance ($${(sumA).toFixed(2)} vs $${(sumB).toFixed(2)})`,
@@ -230,7 +233,7 @@ export async function runMatch(
     const type: MatchType = c.score >= 0.6 ? "fuzzy" : "suggested";
     const conf = Math.round(c.score * 100);
     usedA.add(c.a.id); usedB.add(c.b.id);
-    const variance = c.a.amount - c.b.amount;
+    const variance = Math.abs(c.a.amount) - Math.abs(c.b.amount);
     matches.push(buildMatch(`M-${pad(mid++)}`, type, conf, [c.a], [c.b], variance,
       [
         `Reference similarity ${(c.refSim * 100).toFixed(0)}% (${c.a.reference} ↔ ${c.b.reference})`,
@@ -305,11 +308,11 @@ function findGroupMatch(
   let best: { aGroup: ParsedTxn[]; bGroup: ParsedTxn[]; diff: number } | null = null;
   for (const ag of aSubsets) {
     if (!ag.length) continue;
-    const sa = ag.reduce((s, x) => s + x.amount, 0);
+    const sa = ag.reduce((s, x) => s + Math.abs(x.amount), 0);
     for (const bg of bSubsets) {
       if (!bg.length) continue;
       if (ag.length === 1 && bg.length === 1) continue; // handled by exact/fuzzy
-      const sb = bg.reduce((s, x) => s + x.amount, 0);
+      const sb = bg.reduce((s, x) => s + Math.abs(x.amount), 0);
       const diff = Math.abs(sa - sb);
       if (diff <= Math.max(tol, Math.abs(sa) * 0.001)) {
         if (!best || (ag.length + bg.length) < (best.aGroup.length + best.bGroup.length)) {

@@ -69,6 +69,13 @@ function ruleTypeToMatchType(t: MatchRule["type"]): MatchType {
   return "fuzzy";
 }
 
+function varianceForRule(aAmount: number, bAmount: number, ruleType?: MatchRule["type"] | null): number {
+  if (ruleType === "net_amount" || ruleType === "dr_vs_cr") {
+    return Math.abs(aAmount) - Math.abs(bAmount);
+  }
+  return aAmount - bAmount;
+}
+
 export async function runMatch(
   sourceA: Dataset,
   sourceB: Dataset,
@@ -106,7 +113,7 @@ export async function runMatch(
       usedA.add(a.id);
       usedB.add(b.id);
       hits[r.ruleId] = (hits[r.ruleId] ?? 0) + 1;
-      const variance = a.amount - b.amount;
+      const variance = varianceForRule(a.amount, b.amount, r.ruleType);
       const row = buildMatch(
         `M-${pad(mid++)}`,
         ruleTypeToMatchType(r.ruleType ?? "exact"),

@@ -166,6 +166,13 @@ function passesGates(rule: MatchRule, a: Transaction, b: Transaction): boolean {
   return true;
 }
 
+function amountDiffForRule(rule: MatchRule, a: Transaction, b: Transaction): number {
+  if (rule.type === "dr_vs_cr" || rule.type === "net_amount") {
+    return Math.abs(Math.abs(a.amount) - Math.abs(b.amount));
+  }
+  return Math.abs(a.amount - b.amount);
+}
+
 function scorePair(rule: MatchRule, a: Transaction, b: Transaction, entityA?: string, entityB?: string) {
   const refA = transformRef(a.reference || a.normalizedRef, rule.conditions.referenceLogic);
   const refB = transformRef(b.reference || b.normalizedRef, rule.conditions.referenceLogic);
@@ -213,7 +220,7 @@ function buildTrace(
   const tol = rule.conditions.amountTolerance ?? 0;
   const win = rule.conditions.dateWindowDays ?? 0;
   const dayDiff = Math.abs(Date.parse(a.date) - Date.parse(b.date)) / 86400000;
-  const amtDiff = Math.abs(a.amount - b.amount);
+  const amtDiff = amountDiffForRule(rule, a, b);
   const gates: MatchTrace["gates"] = [
     {
       label: "Amount tolerance",

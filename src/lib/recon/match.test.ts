@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { runMatch } from "./match";
+import { runRuleEngine } from "./ruleEngine";
 import { amountCloseness } from "./similarity";
 import type { Dataset, ParsedTxn } from "./types";
 import type { MatchRow, Transaction } from "../types";
+import type { MatchRule } from "@/lib/stores/matchRules";
 import { deriveFactors } from "@/components/recon/MatchFactors";
 
 function txn(over: Partial<ParsedTxn> & { id: string; amount: number }): ParsedTxn {
@@ -38,6 +40,19 @@ function dataset(side: "A" | "B", rows: ParsedTxn[]): Dataset {
     },
   };
 }
+
+const netAmountRule: MatchRule = {
+  id: "rule-net-amount-test",
+  name: "Net Amount sign-agnostic test",
+  type: "net_amount",
+  scope: "global",
+  priority: "high",
+  enabled: true,
+  conditions: { amountTolerance: 0.01, dateWindowDays: 7 },
+  source: "manual",
+  createdAt: "2026-01-01T00:00:00Z",
+  updatedAt: "2026-01-01T00:00:00Z",
+};
 
 describe("amountCloseness (sign-agnostic Net Amount)", () => {
   it("treats opposite-signed equal magnitudes as a perfect match", () => {
@@ -99,6 +114,21 @@ describe("runMatch — Net Amount sign-agnostic reconciliation", () => {
     expect(["fuzzy", "exact"]).toContain(m.type);
     expect(m.variance).toBe(0);
   });
+
+  it("stores zero variance for Net Amount rule matches with opposite signs", async () => {
+    const a = dataset("A", [
+      txn({ id: "a1", reference: "ROW-1-A", normalizedRef: "ROW1A", amount: -2323.0 }),
+    ]);
+    const b = dataset("B", [
+      txn({ id: "b1", reference: "ROW-1-B", normalizedRef: "ROW1B", amount: 2323.0 }),
+    ]);
+
+    const result = await runMatch(a, b, { rules: [netAmountRule] });
+
+    expect(result.matches).toHaveLength(1);
+    expect(result.matches[0].ruleName).toBe(netAmountRule.name);
+    expect(result.matches[0].variance).toBe(0);
+  });
 });
 
 function makeTx(over: Partial<Transaction> & { id: string; amount: number; source: "A" | "B" }): Transaction {
@@ -130,6 +160,20 @@ describe("deriveFactors (UI chip) — sign-agnostic Net Amount", () => {
     expect(amount.short).toBe("Exact");
     expect(amount.score).toBe(1);
     expect(amount.tone).toBe("success");
+  });
+});
+
+describe("runRuleEngine — Net Amount trace", () => {
+  it("reports zero amount delta for opposite-signed equal magnitudes", () => {
+    const a = makeTx({ id: "a1", reference: "ROW-1-A", normalizedRef: "ROW1A", amount: -2323, source: "A" });
+    const b = makeTx({ id: "b1", reference: "ROW-1-B", normalizedRef: "ROW1B", amount: 2323, source: "B" });
+
+    const result = runRuleEngine([netAmountRule], [a], [b]);
+    const trace = result.results[0].trace;
+
+    expect(result.matched).toBe(1);
+    expect(trace.gates.find((g) => g.label === "Amount tolerance")?.detail).toContain("Δ $0.00");
+    expect(trace.signals.find((s) => s.label === "Amount closeness")?.detail).toBe("Δ $0.00");
   });
 });
 

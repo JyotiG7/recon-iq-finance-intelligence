@@ -41,11 +41,13 @@ export function deriveFactors(m: MatchRow): MatchFactor[] {
   const b = m.bSide[0];
   if (!a || !b) return [];
 
-  const aSum = m.aSide.reduce((s, t) => s + t.amount, 0);
-  const bSum = m.bSide.reduce((s, t) => s + t.amount, 0);
+  // Sign-agnostic: opposite-signed equal Net Amounts (e.g. -2323 vs +2323)
+  // represent the same value across sources and must show as Exact.
+  const aSum = m.aSide.reduce((s, t) => s + Math.abs(t.amount), 0);
+  const bSum = m.bSide.reduce((s, t) => s + Math.abs(t.amount), 0);
   const amtScore = amountCloseness(aSum, bSum);
   const amtDelta = Math.abs(aSum - bSum);
-  const denom = Math.max(Math.abs(aSum), Math.abs(bSum)) || 1;
+  const denom = Math.max(aSum, bSum) || 1;
   const amtPct = (amtDelta / denom) * 100;
 
   const refScore = refSimilarity(a.normalizedRef || a.reference, b.normalizedRef || b.reference);

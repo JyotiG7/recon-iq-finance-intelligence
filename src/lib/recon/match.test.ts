@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { runMatch } from "./match";
 import { amountCloseness } from "./similarity";
 import type { Dataset, ParsedTxn } from "./types";
+import type { MatchRow, Transaction } from "../types";
+import { deriveFactors } from "@/components/recon/MatchFactors";
 
 function txn(over: Partial<ParsedTxn> & { id: string; amount: number }): ParsedTxn {
   return {
@@ -98,3 +100,36 @@ describe("runMatch — Net Amount sign-agnostic reconciliation", () => {
     expect(m.variance).toBe(0);
   });
 });
+
+function makeTx(over: Partial<Transaction> & { id: string; amount: number; source: "A" | "B" }): Transaction {
+  return {
+    reference: "INV-001",
+    normalizedRef: "INV001",
+    date: "2025-01-15",
+    party: "Acme",
+    description: "",
+    currency: "USD",
+    ...over,
+  };
+}
+
+describe("deriveFactors (UI chip) — sign-agnostic Net Amount", () => {
+  it("renders Exact for opposite-signed equal magnitudes", () => {
+    const match: MatchRow = {
+      id: "M-001",
+      type: "exact",
+      confidence: 100,
+      aSide: [makeTx({ id: "a1", amount: -2323, source: "A" })],
+      bSide: [makeTx({ id: "b1", amount: 2323, source: "B" })],
+      variance: 0,
+      reasoning: [],
+      features: [],
+      status: "auto",
+    };
+    const amount = deriveFactors(match).find((f) => f.key === "amount")!;
+    expect(amount.short).toBe("Exact");
+    expect(amount.score).toBe(1);
+    expect(amount.tone).toBe("success");
+  });
+});
+

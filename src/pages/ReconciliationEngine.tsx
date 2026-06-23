@@ -25,6 +25,7 @@ import { buildExceptionFromMatch as buildExceptionFromMatchPure } from "@/lib/re
 
 import type { Dataset, ParsedTxn } from "@/lib/recon/types";
 import { trustFromConfidence } from "@/lib/recon/trust";
+import { absSum, withRecalculatedVariance } from "@/lib/recon/matchAmount";
 import { MatchFactors } from "@/components/recon/MatchFactors";
 import { WhyThisMatch } from "@/components/recon/WhyThisMatch";
 import { LearnedBadge } from "@/components/recon/LearnedBadge";
@@ -301,14 +302,20 @@ export default function ReconciliationEngine() {
       toast("Nothing to recalculate", { description: "Run AI auto-match first." });
       return;
     }
-    const next = matches.map((m) => {
-      const aSum = m.aSide.reduce((s, t) => s + Math.abs(t.amount), 0);
-      const bSum = m.bSide.reduce((s, t) => s + Math.abs(t.amount), 0);
-      const variance = +(aSum - bSum).toFixed(2);
-      return { ...m, variance };
-    });
+    const next = matches.map((m) => withRecalculatedVariance(m));
     setMatches(next);
     syncToRecon(next);
+    // Write straight through to the persisted engine results store so the
+    // refreshed variance survives navigation and hard refreshes — without
+    // waiting for the post-render persistence effect to fire.
+    if (activeReconId) {
+      setStoredResults(activeReconId, {
+        matches: next,
+        unmatchedA: unmatched.a,
+        unmatchedB: unmatched.b,
+        hasResults: true,
+      });
+    }
     toast.success("Match factors recalculated", {
       description: `${next.length} row${next.length === 1 ? "" : "s"} refreshed with sign-agnostic variance.`,
     });
@@ -344,10 +351,9 @@ export default function ReconciliationEngine() {
       if (tier !== confFilter) return false;
     }
     if (minAmount != null || maxAmount != null) {
-      const amt = Math.max(
-        m.aSide.reduce((s, t) => s + t.amount, 0),
-        m.bSide.reduce((s, t) => s + t.amount, 0),
-      );
+      // Sign-agnostic so a negative Source A leg doesn't fall outside a
+      // positive min/max bound.
+      const amt = Math.max(absSum(m.aSide), absSum(m.bSide));
       if (minAmount != null && amt < minAmount) return false;
       if (maxAmount != null && amt > maxAmount) return false;
     }

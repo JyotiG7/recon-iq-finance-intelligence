@@ -1,15 +1,20 @@
-Plan:
+## Plan
 
-1. Update the rule-pass match output so Net Amount / Dr-vs-Cr rule matches use magnitude-based variance:
-   - For opposite-signed equal amounts like `-2323.00` vs `2323.00`, store `variance: 0` instead of raw `a.amount - b.amount`.
-   - Preserve normal signed variance only where the rule is truly sign-sensitive.
+1. **Centralize match amount math**
+   - Add a small shared helper for match amount sums, variance, delta, and percent.
+   - Use absolute-side totals for reconciliation match factors so `-2,123` vs `2,123` is treated as `0` delta.
 
-2. Fix rule explanation traces so the detailed “Amount tolerance / Amount closeness” evidence also compares Net Amount magnitudes for `net_amount` and `dr_vs_cr` rules:
-   - Display `Δ $0.00` for `-2323.00` vs `2323.00`.
-   - Avoid the misleading 200% / raw signed-difference interpretation in expanded rule details.
+2. **Fix the visible amount chip path**
+   - Update `MatchFactors` to use the shared helper and format near-zero/rounded deltas as `Exact`, preventing stale `Δ 200.0%` display.
+   - Update the detail text in the “Why?” panel to use the same calculation.
 
-3. Add/extend unit tests to cover the remaining path:
-   - A rule-engine Net Amount match with Source A negative and Source B positive should produce zero effective amount delta.
-   - The existing exact/fuzzy UI factor tests remain covered.
+3. **Make the one-click recalculation actually refresh persisted rows**
+   - Update `Recalculate match factors` so it recomputes variance with the shared helper, updates React state, updates the per-reconciliation persisted engine results store immediately, and syncs reconciliation KPIs.
+   - This ensures existing rows in the current period refresh without needing to rerun AI auto-match.
 
-4. Verify the targeted reconciliation tests pass after the change.
+4. **Clean up related amount filtering/display math**
+   - Where match row amount totals are used for filtering, switch to magnitude totals so negative Source A values do not break min/max filters.
+   - Leave the Source A/Source B displayed transaction totals signed, as shown in the screenshot.
+
+5. **Add regression coverage**
+   - Add/update tests for the exact screenshot case: `Source A -2123` and `Source B 2123` must show amount factor `Exact` and variance `0` after recalculation.

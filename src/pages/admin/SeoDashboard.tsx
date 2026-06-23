@@ -258,7 +258,7 @@ export default function SeoDashboard() {
   );
 }
 
-function SitemapReportView({ report, loading, error }: { report: SitemapReport | null; loading: boolean; error: string | null }) {
+function SitemapReportView({ report, loading, error, onSelect }: { report: SitemapReport | null; loading: boolean; error: string | null; onSelect: (site: string, sm: SitemapDetail) => void }) {
   if (loading && !report) {
     return <div className="p-4 space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>;
   }

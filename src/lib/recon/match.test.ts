@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { runMatch } from "./match";
 import { amountCloseness } from "./similarity";
 import type { Dataset, ParsedTxn } from "./types";
+import type { MatchRow, Transaction } from "../types";
+import { deriveFactors } from "@/components/recon/MatchFactors";
 
 function txn(over: Partial<ParsedTxn> & { id: string; amount: number }): ParsedTxn {
   return {

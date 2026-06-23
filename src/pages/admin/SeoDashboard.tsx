@@ -147,19 +147,44 @@ export default function SeoDashboard() {
     }
   }
 
+  async function fetchEntriesPage(site: string, sitemapUrl: string, offset: number): Promise<EntriesResponse> {
+    const { data, error } = await supabase.functions.invoke<EntriesResponse>("gsc-sitemap-entries", {
+      body: { siteUrl: site, sitemapUrl, limit: 25, offset },
+    });
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("No response");
+    return data;
+  }
+
   async function openDrilldown(site: string, sm: SitemapDetail) {
     setDrilldown({ siteUrl: site, sitemap: sm });
     setEntries(null);
     setEntriesError(null);
     setEntriesLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke<EntriesResponse>("gsc-sitemap-entries", {
-        body: { siteUrl: site, sitemapUrl: sm.path, limit: 25 },
-      });
-      if (error) throw new Error(error.message);
-      setEntries(data ?? null);
+      const data = await fetchEntriesPage(site, sm.path, 0);
+      setEntries(data);
     } catch (e) {
       setEntriesError(e instanceof Error ? e.message : "Failed to load sitemap entries");
+    } finally {
+      setEntriesLoading(false);
+    }
+  }
+
+  async function loadMoreEntries() {
+    if (!drilldown || !entries || !entries.hasMore || entriesLoading) return;
+    setEntriesLoading(true);
+    setEntriesError(null);
+    try {
+      const next = await fetchEntriesPage(drilldown.siteUrl, drilldown.sitemap.path, entries.nextOffset);
+      setEntries({
+        ...next,
+        entries: [...entries.entries, ...next.entries],
+        inspectedCount: entries.inspectedCount + next.inspectedCount,
+        indexedCount: entries.indexedCount + next.indexedCount,
+      });
+    } catch (e) {
+      setEntriesError(e instanceof Error ? e.message : "Failed to load more entries");
     } finally {
       setEntriesLoading(false);
     }

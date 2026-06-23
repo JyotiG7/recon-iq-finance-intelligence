@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle, CalendarCheck } from "lucide-react";
+import { Sparkles, Play, Filter, Download, Search, ChevronRight, Check, X, ArrowRightLeft, Zap, Bot, Upload, AlertCircle, CalendarCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -296,6 +296,24 @@ export default function ReconciliationEngine() {
     }
   };
 
+  const recalcFactors = () => {
+    if (!hasResults || matches.length === 0) {
+      toast("Nothing to recalculate", { description: "Run AI auto-match first." });
+      return;
+    }
+    const next = matches.map((m) => {
+      const aSum = m.aSide.reduce((s, t) => s + Math.abs(t.amount), 0);
+      const bSum = m.bSide.reduce((s, t) => s + Math.abs(t.amount), 0);
+      const variance = +(aSum - bSum).toFixed(2);
+      return { ...m, variance };
+    });
+    setMatches(next);
+    syncToRecon(next);
+    toast.success("Match factors recalculated", {
+      description: `${next.length} row${next.length === 1 ? "" : "s"} refreshed with sign-agnostic variance.`,
+    });
+  };
+
   // Auto-run the match engine for rolled-over recons so prior unmatched +
   // carried exceptions are reconciled against any newly uploaded rows without
   // requiring an extra click. Runs once per recon when carry-forward is
@@ -443,6 +461,22 @@ export default function ReconciliationEngine() {
               </Button>
             )}
             <LearningDialog />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    disabled={!hasResults || running}
+                    onClick={recalcFactors}
+                  >
+                    <RefreshCw className="size-3.5" />Recalculate match factors
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Refresh variance chips on all existing rows for this period without re-running the matcher.</TooltipContent>
+            </Tooltip>
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
             <Tooltip>
               <TooltipTrigger asChild>

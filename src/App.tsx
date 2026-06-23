@@ -34,6 +34,7 @@ import WhatsChanged from "./pages/WhatsChanged";
 import RiskHeatmap from "./pages/RiskHeatmap";
 import Workspace from "./pages/Workspace";
 import SuperAdmin from "./pages/SuperAdmin";
+import SeoDashboard from "./pages/admin/SeoDashboard";
 import RuleEngine from "./pages/RuleEngine";
 
 const queryClient = new QueryClient();
@@ -77,6 +78,7 @@ const App = () => (
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/coming-soon" element={<ComingSoon />} />
                 <Route path="/admin" element={<SuperAdmin />} />
+                <Route path="/admin/seo" element={<SeoDashboard />} />
               </Route>
               <Route path="*" element={<NotFound />} />
             </Routes>

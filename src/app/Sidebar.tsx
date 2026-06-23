@@ -1,6 +1,6 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal, Building2, Palette, FolderKanban } from "lucide-react";
+import { LayoutDashboard, GitMerge, AlertTriangle, Upload, ListChecks, ShieldCheck, Settings, Sparkles, Plug, Bot, ShieldAlert, FileBarChart2, Users, Brain, GitCompare, Flame, Crown, SlidersHorizontal, Building2, Palette, FolderKanban, LineChart } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRole, can } from "@/lib/stores/role";
 import { useAuth } from "@/app/AuthProvider";
@@ -40,7 +40,11 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
 
   const baseVisible = ITEMS.filter((i) => !i.requires || can(role, i.requires));
   const visible: Item[] = isSuperAdmin
-    ? [...baseVisible, { to: "/admin", label: "Super Admin", icon: Crown, group: "Platform", badge: "ADMIN" }]
+    ? [
+        ...baseVisible,
+        { to: "/admin", label: "Super Admin", icon: Crown, group: "Platform", badge: "ADMIN" },
+        { to: "/admin/seo", label: "SEO Performance", icon: LineChart, group: "Platform", badge: "ADMIN" },
+      ]
     : baseVisible;
   const groups = Array.from(new Set(visible.map((i) => i.group)));
 

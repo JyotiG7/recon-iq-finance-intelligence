@@ -1,0 +1,201 @@
+import { useEffect, useMemo, useState } from "react";
+import { Navigate } from "react-router-dom";
+import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search } from "lucide-react";
+import { PageHeader } from "@/components/shared/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useAuth } from "@/app/AuthProvider";
+import { supabase } from "@/integrations/supabase/client";
+import { cn } from "@/lib/utils";
+
+const SITES = [
+  { label: "reconiq.ficxit.com", value: "https://reconiq.ficxit.com/" },
+  { label: "reconiq.lovable.app", value: "https://reconiq.lovable.app/" },
+];
+
+const RANGES = [
+  { label: "Last 7 days", days: 7 },
+  { label: "Last 28 days", days: 28 },
+  { label: "Last 90 days", days: 90 },
+];
+
+interface GscRow { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number; }
+interface GscResponse { rows?: GscRow[]; }
+
+function fmtDate(d: Date) { return d.toISOString().slice(0, 10); }
+function fmtNum(n: number) { return new Intl.NumberFormat().format(Math.round(n)); }
+function fmtPct(n: number) { return `${(n * 100).toFixed(2)}%`; }
+
+export default function SeoDashboard() {
+  const { isSuperAdmin, loading: authLoading } = useAuth();
+  const [siteUrl, setSiteUrl] = useState(SITES[0].value);
+  const [days, setDays] = useState(28);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [totals, setTotals] = useState<GscRow[]>([]);
+  const [queries, setQueries] = useState<GscRow[]>([]);
+  const [pages, setPages] = useState<GscRow[]>([]);
+  const [tab, setTab] = useState<"queries" | "pages">("queries");
+
+  const range = useMemo(() => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(end.getDate() - days);
+    return { startDate: fmtDate(start), endDate: fmtDate(end) };
+  }, [days]);
+
+  async function call(dimensions: string[], rowLimit = 25) {
+    const { data, error } = await supabase.functions.invoke<GscResponse>("gsc-search-analytics", {
+      body: { siteUrl, dimensions, rowLimit, ...range },
+    });
+    if (error) throw new Error(error.message);
+    return data?.rows ?? [];
+  }
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const [t, q, p] = await Promise.all([
+        call([], 1),
+        call(["query"], 25),
+        call(["page"], 25),
+      ]);
+      setTotals(t);
+      setQueries(q);
+      setPages(p);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to load Search Console data");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (isSuperAdmin) load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin, siteUrl, days]);
+
+  if (authLoading) return <div className="px-6 py-10 text-sm text-muted-foreground">Loading…</div>;
+  if (!isSuperAdmin) return <Navigate to="/workspace" replace />;
+
+  const total = totals[0] ?? { clicks: 0, impressions: 0, ctr: 0, position: 0 };
+
+  return (
+    <div className="px-6 py-6 max-w-[1400px] mx-auto">
+      <PageHeader
+        eyebrow="Platform · SEO"
+        title="SEO performance"
+        description="Google Search Console clicks, impressions, CTR, and top queries per verified domain."
+        actions={
+          <div className="flex items-center gap-2">
+            <Select value={siteUrl} onValueChange={setSiteUrl}>
+              <SelectTrigger className="h-9 w-[220px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {SITES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
+              <SelectTrigger className="h-9 w-[160px]"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {RANGES.map((r) => <SelectItem key={r.days} value={String(r.days)}>{r.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button size="sm" variant="outline" className="gap-2" onClick={load} disabled={loading}>
+              <RefreshCw className={cn("size-3.5", loading && "animate-spin")} /> Refresh
+            </Button>
+          </div>
+        }
+      />
+
+      {error && (
+        <div className="mb-4 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2 text-sm">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        <Kpi icon={MousePointerClick} label="Clicks" value={fmtNum(total.clicks)} loading={loading} tone="text-info" />
+        <Kpi icon={Eye} label="Impressions" value={fmtNum(total.impressions)} loading={loading} tone="text-ai" />
+        <Kpi icon={Percent} label="Avg CTR" value={fmtPct(total.ctr)} loading={loading} tone="text-success" />
+        <Kpi icon={TrendingUp} label="Avg position" value={total.position ? total.position.toFixed(1) : "—"} loading={loading} tone="text-warning" />
+      </div>
+
+      <Card className="overflow-hidden">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "queries" | "pages")}>
+          <div className="px-3 pt-3">
+            <TabsList>
+              <TabsTrigger value="queries" className="gap-1.5"><Search className="size-3.5" /> Top queries</TabsTrigger>
+              <TabsTrigger value="pages">Top pages</TabsTrigger>
+            </TabsList>
+          </div>
+
+          <TabsContent value="queries" className="m-0">
+            <RowsTable rows={queries} keyLabel="Query" loading={loading} />
+          </TabsContent>
+          <TabsContent value="pages" className="m-0">
+            <RowsTable rows={pages} keyLabel="Page" loading={loading} />
+          </TabsContent>
+        </Tabs>
+      </Card>
+
+      <p className="text-xs text-muted-foreground mt-3">
+        Data from Google Search Console for {siteUrl}. New properties may take a few days to accumulate impressions.
+      </p>
+    </div>
+  );
+}
+
+function Kpi({ icon: Icon, label, value, tone, loading }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string; tone: string; loading: boolean }) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Icon className={cn("size-4", tone)} /> {label}
+      </div>
+      <div className="mt-1 text-2xl font-display font-semibold tabular-nums">
+        {loading ? <Skeleton className="h-7 w-24" /> : value}
+      </div>
+    </Card>
+  );
+}
+
+function RowsTable({ rows, keyLabel, loading }: { rows: GscRow[]; keyLabel: string; loading: boolean }) {
+  if (loading) {
+    return (
+      <div className="p-4 space-y-2">
+        {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}
+      </div>
+    );
+  }
+  if (!rows.length) {
+    return <div className="p-8 text-center text-sm text-muted-foreground">No data yet for this range.</div>;
+  }
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{keyLabel}</TableHead>
+          <TableHead className="text-right">Clicks</TableHead>
+          <TableHead className="text-right">Impressions</TableHead>
+          <TableHead className="text-right">CTR</TableHead>
+          <TableHead className="text-right">Position</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((r, i) => (
+          <TableRow key={i}>
+            <TableCell className="max-w-[420px] truncate font-mono text-xs">{r.keys?.[0] ?? "—"}</TableCell>
+            <TableCell className="text-right tabular-nums">{fmtNum(r.clicks)}</TableCell>
+            <TableCell className="text-right tabular-nums">{fmtNum(r.impressions)}</TableCell>
+            <TableCell className="text-right tabular-nums">{fmtPct(r.ctr)}</TableCell>
+            <TableCell className="text-right tabular-nums">{r.position.toFixed(1)}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}

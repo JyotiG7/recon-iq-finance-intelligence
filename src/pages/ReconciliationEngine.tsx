@@ -296,6 +296,24 @@ export default function ReconciliationEngine() {
     }
   };
 
+  const recalcFactors = () => {
+    if (!hasResults || matches.length === 0) {
+      toast("Nothing to recalculate", { description: "Run AI auto-match first." });
+      return;
+    }
+    const next = matches.map((m) => {
+      const aSum = m.aSide.reduce((s, t) => s + Math.abs(t.amount), 0);
+      const bSum = m.bSide.reduce((s, t) => s + Math.abs(t.amount), 0);
+      const variance = +(aSum - bSum).toFixed(2);
+      return { ...m, variance };
+    });
+    setMatches(next);
+    syncToRecon(next);
+    toast.success("Match factors recalculated", {
+      description: `${next.length} row${next.length === 1 ? "" : "s"} refreshed with sign-agnostic variance.`,
+    });
+  };
+
   // Auto-run the match engine for rolled-over recons so prior unmatched +
   // carried exceptions are reconciled against any newly uploaded rows without
   // requiring an extra click. Runs once per recon when carry-forward is

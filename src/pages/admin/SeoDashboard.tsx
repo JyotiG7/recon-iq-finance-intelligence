@@ -282,6 +282,7 @@ export default function SeoDashboard() {
         loading={entriesLoading}
         error={entriesError}
         onClose={() => setDrilldown(null)}
+        onLoadMore={loadMoreEntries}
       />
     </div>
   );

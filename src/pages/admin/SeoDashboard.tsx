@@ -143,6 +143,24 @@ export default function SeoDashboard() {
     }
   }
 
+  async function openDrilldown(site: string, sm: SitemapDetail) {
+    setDrilldown({ siteUrl: site, sitemap: sm });
+    setEntries(null);
+    setEntriesError(null);
+    setEntriesLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke<EntriesResponse>("gsc-sitemap-entries", {
+        body: { siteUrl: site, sitemapUrl: sm.path, limit: 25 },
+      });
+      if (error) throw new Error(error.message);
+      setEntries(data ?? null);
+    } catch (e) {
+      setEntriesError(e instanceof Error ? e.message : "Failed to load sitemap entries");
+    } finally {
+      setEntriesLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (isSuperAdmin) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps

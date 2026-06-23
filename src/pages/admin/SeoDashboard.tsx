@@ -439,17 +439,32 @@ function statusTone(verdict: string | null): { label: string; tone: string } {
 }
 
 function SitemapDrilldown({
-  ctx, data, loading, error, onClose,
+  ctx, data, loading, error, onClose, onLoadMore,
 }: {
   ctx: DrilldownContext | null;
   data: EntriesResponse | null;
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  onLoadMore: () => void | Promise<void>;
 }) {
   const open = ctx !== null;
   const sm = ctx?.sitemap;
   const discovered = data?.discovered ?? sm?.discoveredUrls ?? null;
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const hasMore = !!data?.hasMore;
+
+  useEffect(() => {
+    if (!open || !hasMore || loading) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) onLoadMore();
+    }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [open, hasMore, loading, onLoadMore, data?.entries.length]);
+
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">

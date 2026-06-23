@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search, Map as MapIcon, AlertTriangle, CheckCircle2, ExternalLink, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
@@ -64,6 +64,10 @@ interface EntriesResponse {
   siteUrl: string;
   sitemapUrl: string;
   discovered: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number;
   inspectedCount: number;
   indexedCount: number;
   entries: EntryRow[];
@@ -143,19 +147,44 @@ export default function SeoDashboard() {
     }
   }
 
+  async function fetchEntriesPage(site: string, sitemapUrl: string, offset: number): Promise<EntriesResponse> {
+    const { data, error } = await supabase.functions.invoke<EntriesResponse>("gsc-sitemap-entries", {
+      body: { siteUrl: site, sitemapUrl, limit: 25, offset },
+    });
+    if (error) throw new Error(error.message);
+    if (!data) throw new Error("No response");
+    return data;
+  }
+
   async function openDrilldown(site: string, sm: SitemapDetail) {
     setDrilldown({ siteUrl: site, sitemap: sm });
     setEntries(null);
     setEntriesError(null);
     setEntriesLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke<EntriesResponse>("gsc-sitemap-entries", {
-        body: { siteUrl: site, sitemapUrl: sm.path, limit: 25 },
-      });
-      if (error) throw new Error(error.message);
-      setEntries(data ?? null);
+      const data = await fetchEntriesPage(site, sm.path, 0);
+      setEntries(data);
     } catch (e) {
       setEntriesError(e instanceof Error ? e.message : "Failed to load sitemap entries");
+    } finally {
+      setEntriesLoading(false);
+    }
+  }
+
+  async function loadMoreEntries() {
+    if (!drilldown || !entries || !entries.hasMore || entriesLoading) return;
+    setEntriesLoading(true);
+    setEntriesError(null);
+    try {
+      const next = await fetchEntriesPage(drilldown.siteUrl, drilldown.sitemap.path, entries.nextOffset);
+      setEntries({
+        ...next,
+        entries: [...entries.entries, ...next.entries],
+        inspectedCount: entries.inspectedCount + next.inspectedCount,
+        indexedCount: entries.indexedCount + next.indexedCount,
+      });
+    } catch (e) {
+      setEntriesError(e instanceof Error ? e.message : "Failed to load more entries");
     } finally {
       setEntriesLoading(false);
     }
@@ -253,6 +282,7 @@ export default function SeoDashboard() {
         loading={entriesLoading}
         error={entriesError}
         onClose={() => setDrilldown(null)}
+        onLoadMore={loadMoreEntries}
       />
     </div>
   );
@@ -409,17 +439,32 @@ function statusTone(verdict: string | null): { label: string; tone: string } {
 }
 
 function SitemapDrilldown({
-  ctx, data, loading, error, onClose,
+  ctx, data, loading, error, onClose, onLoadMore,
 }: {
   ctx: DrilldownContext | null;
   data: EntriesResponse | null;
   loading: boolean;
   error: string | null;
   onClose: () => void;
+  onLoadMore: () => void | Promise<void>;
 }) {
   const open = ctx !== null;
   const sm = ctx?.sitemap;
   const discovered = data?.discovered ?? sm?.discoveredUrls ?? null;
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const hasMore = !!data?.hasMore;
+
+  useEffect(() => {
+    if (!open || !hasMore || loading) return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) onLoadMore();
+    }, { rootMargin: "200px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [open, hasMore, loading, onLoadMore, data?.entries.length]);
+
   return (
     <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
@@ -440,7 +485,7 @@ function SitemapDrilldown({
 
         {data && (
           <div className="mt-3 rounded-lg border border-border bg-surface-1 p-3 text-xs text-muted-foreground">
-            Inspected {data.inspectedCount} top URL{data.inspectedCount === 1 ? "" : "s"} ·{" "}
+            Showing {data.entries.length} of {fmtNum(data.discovered)} discovered URL{data.discovered === 1 ? "" : "s"} ·{" "}
             <span className="text-success font-medium">{data.indexedCount} indexed</span> ·{" "}
             <span className="text-destructive font-medium">{data.inspectedCount - data.indexedCount} not indexed</span>
           </div>
@@ -449,56 +494,73 @@ function SitemapDrilldown({
         {error && <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2 text-sm">{error}</div>}
 
         <div className="mt-4">
-          {loading ? (
+          {loading && !data ? (
             <div className="space-y-2">
               {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
             </div>
           ) : data && data.entries.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>URL</TableHead>
-                  <TableHead className="w-[110px]">Status</TableHead>
-                  <TableHead className="w-[140px] whitespace-nowrap">Last crawl</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.entries.map((e) => {
-                  const s = statusTone(e.indexStatus);
-                  return (
-                    <TableRow key={e.url}>
-                      <TableCell className="max-w-[320px]">
-                        <a
-                          href={e.url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="font-mono text-xs text-primary hover:underline inline-flex items-center gap-1 truncate"
-                          title={e.url}
-                        >
-                          <span className="truncate">{e.url.replace(/^https?:\/\//, "")}</span>
-                          <ExternalLink className="size-3 shrink-0" />
-                        </a>
-                        {e.coverageState && (
-                          <div className="text-[10px] text-muted-foreground mt-0.5">{e.coverageState}</div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={cn("text-[10px] font-medium", s.tone)}>
-                          {e.inspectError ? "Inspect failed" : s.label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {fmtDateTime(e.lastCrawlTime)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>URL</TableHead>
+                    <TableHead className="w-[110px]">Status</TableHead>
+                    <TableHead className="w-[140px] whitespace-nowrap">Last crawl</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.entries.map((e) => {
+                    const s = statusTone(e.indexStatus);
+                    return (
+                      <TableRow key={e.url}>
+                        <TableCell className="max-w-[320px]">
+                          <a
+                            href={e.url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="font-mono text-xs text-primary hover:underline inline-flex items-center gap-1 truncate"
+                            title={e.url}
+                          >
+                            <span className="truncate">{e.url.replace(/^https?:\/\//, "")}</span>
+                            <ExternalLink className="size-3 shrink-0" />
+                          </a>
+                          {e.coverageState && (
+                            <div className="text-[10px] text-muted-foreground mt-0.5">{e.coverageState}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn("text-[10px] font-medium", s.tone)}>
+                            {e.inspectError ? "Inspect failed" : s.label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {fmtDateTime(e.lastCrawlTime)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+
+              {hasMore && (
+                <div ref={sentinelRef} className="py-4 flex justify-center">
+                  <Button size="sm" variant="outline" className="gap-2" onClick={() => onLoadMore()} disabled={loading}>
+                    <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+                    {loading ? "Loading…" : `Load more (${fmtNum(data.discovered - data.entries.length)} remaining)`}
+                  </Button>
+                </div>
+              )}
+              {!hasMore && data.entries.length > 0 && (
+                <div className="py-3 text-center text-xs text-muted-foreground">
+                  End of sitemap · {data.entries.length} of {fmtNum(data.discovered)} URLs loaded
+                </div>
+              )}
+            </>
           ) : data ? (
             <div className="p-8 text-center text-sm text-muted-foreground">Sitemap has no &lt;url&gt; entries.</div>
           ) : null}
         </div>
+
 
         <p className="text-xs text-muted-foreground mt-4">
           Top URLs are ranked by sitemap priority then most-recent lastmod. Index status comes from the Search Console URL Inspection API and is subject to its daily per-site quota.

@@ -60,12 +60,14 @@ Deno.serve(async (req) => {
   let siteUrl = "";
   let sitemapUrl = "";
   let limit = MAX_INSPECT;
+  let offset = 0;
   let inspect = true;
   try {
     const body = await req.json();
     siteUrl = String(body.siteUrl ?? "");
     sitemapUrl = String(body.sitemapUrl ?? "");
     if (typeof body.limit === "number") limit = Math.min(Math.max(1, body.limit), 50);
+    if (typeof body.offset === "number") offset = Math.max(0, body.offset);
     if (body.inspect === false) inspect = false;
   } catch { /* ignore */ }
   if (!siteUrl || !sitemapUrl) return json({ error: "siteUrl and sitemapUrl are required" }, 400);
@@ -76,7 +78,9 @@ Deno.serve(async (req) => {
   const xml = await r.text();
   const all = parseEntries(xml);
   const discovered = all.length;
-  const top = [...all].sort(rank).slice(0, limit);
+  const ranked = [...all].sort(rank);
+  const page = ranked.slice(offset, offset + limit);
+  const top = page;
 
   const headers = {
     "Authorization": `Bearer ${lovableKey}`,
@@ -134,6 +138,10 @@ Deno.serve(async (req) => {
     siteUrl,
     sitemapUrl,
     discovered,
+    offset,
+    limit,
+    hasMore: offset + entries.length < discovered,
+    nextOffset: offset + entries.length,
     inspectedCount: entries.length,
     indexedCount,
     entries,

@@ -49,6 +49,27 @@ interface SitemapSite {
 }
 interface SitemapReport { generatedAt: string; report: SitemapSite[]; }
 
+interface EntryRow {
+  url: string;
+  lastmod: string | null;
+  priority: number | null;
+  changefreq: string | null;
+  indexStatus: string | null;
+  coverageState: string | null;
+  lastCrawlTime: string | null;
+  inspectError: string | null;
+}
+interface EntriesResponse {
+  generatedAt: string;
+  siteUrl: string;
+  sitemapUrl: string;
+  discovered: number;
+  inspectedCount: number;
+  indexedCount: number;
+  entries: EntryRow[];
+}
+interface DrilldownContext { siteUrl: string; sitemap: SitemapDetail; }
+
 function fmtDate(d: Date) { return d.toISOString().slice(0, 10); }
 function fmtNum(n: number) { return new Intl.NumberFormat().format(Math.round(n)); }
 function fmtPct(n: number) { return `${(n * 100).toFixed(2)}%`; }

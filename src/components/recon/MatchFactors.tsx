@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { MatchRow } from "@/lib/types";
 import { refSimilarity, amountCloseness, dateProximity, tokenJaccard } from "@/lib/recon/similarity";
+import { absSum, matchAbsDelta, matchDeltaPct, isAmountExact } from "@/lib/recon/matchAmount";
 
 type FactorTone = "success" | "warning" | "danger" | "muted";
 
@@ -41,14 +42,15 @@ export function deriveFactors(m: MatchRow): MatchFactor[] {
   const b = m.bSide[0];
   if (!a || !b) return [];
 
-  // Sign-agnostic: opposite-signed equal Net Amounts (e.g. -2323 vs +2323)
-  // represent the same value across sources and must show as Exact.
-  const aSum = m.aSide.reduce((s, t) => s + Math.abs(t.amount), 0);
-  const bSum = m.bSide.reduce((s, t) => s + Math.abs(t.amount), 0);
+  // Sign-agnostic: opposite-signed equal Net Amounts (e.g. -2123 vs +2123)
+  // represent the same value across sources and must show as Exact. All
+  // amount math is centralized in lib/recon/matchAmount.
+  const aSum = absSum(m.aSide);
+  const bSum = absSum(m.bSide);
   const amtScore = amountCloseness(aSum, bSum);
-  const amtDelta = Math.abs(aSum - bSum);
-  const denom = Math.max(aSum, bSum) || 1;
-  const amtPct = (amtDelta / denom) * 100;
+  const exact = isAmountExact(m);
+  const amtDelta = matchAbsDelta(m);
+  const amtPct = matchDeltaPct(m);
 
   const refScore = refSimilarity(a.normalizedRef || a.reference, b.normalizedRef || b.reference);
   const aRef = a.reference + (a.normalizedRef && a.normalizedRef !== a.reference ? `→${a.normalizedRef}` : "");
@@ -71,13 +73,12 @@ export function deriveFactors(m: MatchRow): MatchFactor[] {
     {
       key: "amount",
       label: "Amount",
-      short: amtDelta === 0 ? "Exact" : `Δ ${amtPct < 1 ? amtPct.toFixed(2) : amtPct.toFixed(1)}%`,
-      detail:
-        amtDelta === 0
-          ? `Exact match (sum $${aSum.toLocaleString()})`
-          : `Δ $${amtDelta.toLocaleString()} (${amtPct.toFixed(2)}%) — tolerance applied`,
-      tone: toneFor(amtScore),
-      score: amtScore,
+      short: exact ? "Exact" : `Δ ${amtPct < 1 ? amtPct.toFixed(2) : amtPct.toFixed(1)}%`,
+      detail: exact
+        ? `Exact match (sum $${aSum.toLocaleString()})`
+        : `Δ $${amtDelta.toLocaleString()} (${amtPct.toFixed(2)}%) — tolerance applied`,
+      tone: exact ? "success" : toneFor(amtScore),
+      score: exact ? 1 : amtScore,
     },
     {
       key: "date",

@@ -309,8 +309,17 @@ function SitemapReportView({ report, loading, error, onSelect }: { report: Sitem
               </TableHeader>
               <TableBody>
                 {site.sitemaps.map((sm) => (
-                  <TableRow key={sm.path}>
-                    <TableCell className="max-w-[320px] truncate font-mono text-xs">{sm.path}</TableCell>
+                  <TableRow
+                    key={sm.path}
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => onSelect(site.siteUrl, sm)}
+                  >
+                    <TableCell className="max-w-[320px] truncate font-mono text-xs">
+                      <span className="inline-flex items-center gap-1">
+                        <ChevronRight className="size-3.5 text-muted-foreground" />
+                        {sm.path}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{sm.discoveredUrls === null ? "—" : fmtNum(sm.discoveredUrls)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtNum(sm.submitted)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtNum(sm.indexed)}</TableCell>

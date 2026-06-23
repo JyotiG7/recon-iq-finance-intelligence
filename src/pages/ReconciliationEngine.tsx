@@ -461,6 +461,22 @@ export default function ReconciliationEngine() {
               </Button>
             )}
             <LearningDialog />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    disabled={!hasResults || running}
+                    onClick={recalcFactors}
+                  >
+                    <RefreshCw className="size-3.5" />Recalculate match factors
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Refresh variance chips on all existing rows for this period without re-running the matcher.</TooltipContent>
+            </Tooltip>
             <Button variant="outline" size="sm" className="gap-2"><Download className="size-3.5" />Export</Button>
             <Tooltip>
               <TooltipTrigger asChild>

@@ -64,6 +64,10 @@ interface EntriesResponse {
   siteUrl: string;
   sitemapUrl: string;
   discovered: number;
+  offset: number;
+  limit: number;
+  hasMore: boolean;
+  nextOffset: number;
   inspectedCount: number;
   indexedCount: number;
   entries: EntryRow[];

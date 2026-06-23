@@ -485,11 +485,16 @@ function SitemapDrilldown({
 
         {data && (
           <div className="mt-3 rounded-lg border border-border bg-surface-1 p-3 text-xs text-muted-foreground">
-            Inspected {data.inspectedCount} top URL{data.inspectedCount === 1 ? "" : "s"} ·{" "}
+            Showing {data.entries.length} of {fmtNum(data.discovered)} discovered URL{data.discovered === 1 ? "" : "s"} ·{" "}
             <span className="text-success font-medium">{data.indexedCount} indexed</span> ·{" "}
             <span className="text-destructive font-medium">{data.inspectedCount - data.indexedCount} not indexed</span>
           </div>
         )}
+
+        {error && <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2 text-sm">{error}</div>}
+
+        <div className="mt-4">
+          {loading && !data ? (
 
         {error && <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2 text-sm">{error}</div>}
 

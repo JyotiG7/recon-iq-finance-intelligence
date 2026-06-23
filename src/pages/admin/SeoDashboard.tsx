@@ -238,7 +238,7 @@ export default function SeoDashboard() {
             <RowsTable rows={pages} keyLabel="Page" loading={loading} />
           </TabsContent>
           <TabsContent value="sitemap" className="m-0">
-            <SitemapReportView report={sitemapReport} loading={sitemapLoading} error={sitemapError} />
+            <SitemapReportView report={sitemapReport} loading={sitemapLoading} error={sitemapError} onSelect={openDrilldown} />
           </TabsContent>
         </Tabs>
       </Card>
@@ -246,6 +246,14 @@ export default function SeoDashboard() {
       <p className="text-xs text-muted-foreground mt-3">
         Data from Google Search Console for {siteUrl}. New properties may take a few days to accumulate impressions.
       </p>
+
+      <SitemapDrilldown
+        ctx={drilldown}
+        data={entries}
+        loading={entriesLoading}
+        error={entriesError}
+        onClose={() => setDrilldown(null)}
+      />
     </div>
   );
 }

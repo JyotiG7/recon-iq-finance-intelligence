@@ -495,60 +495,72 @@ function SitemapDrilldown({
 
         <div className="mt-4">
           {loading && !data ? (
-
-        {error && <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2 text-sm">{error}</div>}
-
-        <div className="mt-4">
-          {loading ? (
             <div className="space-y-2">
               {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
             </div>
           ) : data && data.entries.length > 0 ? (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>URL</TableHead>
-                  <TableHead className="w-[110px]">Status</TableHead>
-                  <TableHead className="w-[140px] whitespace-nowrap">Last crawl</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data.entries.map((e) => {
-                  const s = statusTone(e.indexStatus);
-                  return (
-                    <TableRow key={e.url}>
-                      <TableCell className="max-w-[320px]">
-                        <a
-                          href={e.url}
-                          target="_blank"
-                          rel="noreferrer noopener"
-                          className="font-mono text-xs text-primary hover:underline inline-flex items-center gap-1 truncate"
-                          title={e.url}
-                        >
-                          <span className="truncate">{e.url.replace(/^https?:\/\//, "")}</span>
-                          <ExternalLink className="size-3 shrink-0" />
-                        </a>
-                        {e.coverageState && (
-                          <div className="text-[10px] text-muted-foreground mt-0.5">{e.coverageState}</div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={cn("text-[10px] font-medium", s.tone)}>
-                          {e.inspectError ? "Inspect failed" : s.label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                        {fmtDateTime(e.lastCrawlTime)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>URL</TableHead>
+                    <TableHead className="w-[110px]">Status</TableHead>
+                    <TableHead className="w-[140px] whitespace-nowrap">Last crawl</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.entries.map((e) => {
+                    const s = statusTone(e.indexStatus);
+                    return (
+                      <TableRow key={e.url}>
+                        <TableCell className="max-w-[320px]">
+                          <a
+                            href={e.url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="font-mono text-xs text-primary hover:underline inline-flex items-center gap-1 truncate"
+                            title={e.url}
+                          >
+                            <span className="truncate">{e.url.replace(/^https?:\/\//, "")}</span>
+                            <ExternalLink className="size-3 shrink-0" />
+                          </a>
+                          {e.coverageState && (
+                            <div className="text-[10px] text-muted-foreground mt-0.5">{e.coverageState}</div>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn("text-[10px] font-medium", s.tone)}>
+                            {e.inspectError ? "Inspect failed" : s.label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                          {fmtDateTime(e.lastCrawlTime)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+
+              {hasMore && (
+                <div ref={sentinelRef} className="py-4 flex justify-center">
+                  <Button size="sm" variant="outline" className="gap-2" onClick={() => onLoadMore()} disabled={loading}>
+                    <RefreshCw className={cn("size-3.5", loading && "animate-spin")} />
+                    {loading ? "Loading…" : `Load more (${fmtNum(data.discovered - data.entries.length)} remaining)`}
+                  </Button>
+                </div>
+              )}
+              {!hasMore && data.entries.length > 0 && (
+                <div className="py-3 text-center text-xs text-muted-foreground">
+                  End of sitemap · {data.entries.length} of {fmtNum(data.discovered)} URLs loaded
+                </div>
+              )}
+            </>
           ) : data ? (
             <div className="p-8 text-center text-sm text-muted-foreground">Sitemap has no &lt;url&gt; entries.</div>
           ) : null}
         </div>
+
 
         <p className="text-xs text-muted-foreground mt-4">
           Top URLs are ranked by sitemap priority then most-recent lastmod. Index status comes from the Search Console URL Inspection API and is subject to its daily per-site quota.

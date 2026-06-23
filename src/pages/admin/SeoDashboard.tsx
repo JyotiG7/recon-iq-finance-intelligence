@@ -88,6 +88,10 @@ export default function SeoDashboard() {
   const [sitemapReport, setSitemapReport] = useState<SitemapReport | null>(null);
   const [sitemapLoading, setSitemapLoading] = useState(false);
   const [sitemapError, setSitemapError] = useState<string | null>(null);
+  const [drilldown, setDrilldown] = useState<DrilldownContext | null>(null);
+  const [entries, setEntries] = useState<EntriesResponse | null>(null);
+  const [entriesLoading, setEntriesLoading] = useState(false);
+  const [entriesError, setEntriesError] = useState<string | null>(null);
 
   const range = useMemo(() => {
     const end = new Date();

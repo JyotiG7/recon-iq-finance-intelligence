@@ -397,3 +397,122 @@ function RowsTable({ rows, keyLabel, loading }: { rows: GscRow[]; keyLabel: stri
     </Table>
   );
 }
+
+function statusTone(verdict: string | null): { label: string; tone: string } {
+  switch (verdict) {
+    case "PASS": return { label: "Indexed", tone: "bg-success/15 text-success border-success/30" };
+    case "PARTIAL": return { label: "Partial", tone: "bg-warning/15 text-warning border-warning/30" };
+    case "FAIL": return { label: "Not indexed", tone: "bg-destructive/15 text-destructive border-destructive/30" };
+    case "NEUTRAL": return { label: "Excluded", tone: "bg-muted text-muted-foreground border-border" };
+    default: return { label: "Unknown", tone: "bg-muted text-muted-foreground border-border" };
+  }
+}
+
+function SitemapDrilldown({
+  ctx, data, loading, error, onClose,
+}: {
+  ctx: DrilldownContext | null;
+  data: EntriesResponse | null;
+  loading: boolean;
+  error: string | null;
+  onClose: () => void;
+}) {
+  const open = ctx !== null;
+  const sm = ctx?.sitemap;
+  const discovered = data?.discovered ?? sm?.discoveredUrls ?? null;
+  return (
+    <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+        <SheetHeader className="space-y-1">
+          <SheetTitle className="text-base flex items-center gap-2">
+            <MapIcon className="size-4 text-primary" /> Sitemap drilldown
+          </SheetTitle>
+          <SheetDescription className="font-mono text-xs break-all">{sm?.path}</SheetDescription>
+        </SheetHeader>
+
+        {sm && (
+          <div className="grid grid-cols-3 gap-2 mt-4">
+            <MiniStat label="Discovered" value={discovered === null ? "—" : fmtNum(discovered)} />
+            <MiniStat label="Submitted" value={fmtNum(sm.submitted)} />
+            <MiniStat label="Indexed" value={fmtNum(sm.indexed)} />
+          </div>
+        )}
+
+        {data && (
+          <div className="mt-3 rounded-lg border border-border bg-surface-1 p-3 text-xs text-muted-foreground">
+            Inspected {data.inspectedCount} top URL{data.inspectedCount === 1 ? "" : "s"} ·{" "}
+            <span className="text-success font-medium">{data.indexedCount} indexed</span> ·{" "}
+            <span className="text-destructive font-medium">{data.inspectedCount - data.indexedCount} not indexed</span>
+          </div>
+        )}
+
+        {error && <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2 text-sm">{error}</div>}
+
+        <div className="mt-4">
+          {loading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+            </div>
+          ) : data && data.entries.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>URL</TableHead>
+                  <TableHead className="w-[110px]">Status</TableHead>
+                  <TableHead className="w-[140px] whitespace-nowrap">Last crawl</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.entries.map((e) => {
+                  const s = statusTone(e.indexStatus);
+                  return (
+                    <TableRow key={e.url}>
+                      <TableCell className="max-w-[320px]">
+                        <a
+                          href={e.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="font-mono text-xs text-primary hover:underline inline-flex items-center gap-1 truncate"
+                          title={e.url}
+                        >
+                          <span className="truncate">{e.url.replace(/^https?:\/\//, "")}</span>
+                          <ExternalLink className="size-3 shrink-0" />
+                        </a>
+                        {e.coverageState && (
+                          <div className="text-[10px] text-muted-foreground mt-0.5">{e.coverageState}</div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn("text-[10px] font-medium", s.tone)}>
+                          {e.inspectError ? "Inspect failed" : s.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {fmtDateTime(e.lastCrawlTime)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          ) : data ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">Sitemap has no &lt;url&gt; entries.</div>
+          ) : null}
+        </div>
+
+        <p className="text-xs text-muted-foreground mt-4">
+          Top URLs are ranked by sitemap priority then most-recent lastmod. Index status comes from the Search Console URL Inspection API and is subject to its daily per-site quota.
+        </p>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface-1 p-3">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xl font-display font-semibold tabular-nums mt-0.5">{value}</div>
+    </div>
+  );
+}

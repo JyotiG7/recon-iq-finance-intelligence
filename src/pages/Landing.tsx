@@ -37,7 +37,7 @@ export default function Landing() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/70 backdrop-blur-xl">
         <div className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3.5">
           <Link to="/" className="flex items-center">
-            <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" className="h-20 w-auto object-contain" />
+            <img src={reconiqLogo} alt="ReconIQ — Financial Operations Intelligence" width={320} height={80} fetchPriority="high" decoding="async" className="h-20 w-auto object-contain" />
           </Link>
           <nav className="hidden md:flex items-center gap-7 text-sm text-muted-foreground">
             <a href="#problem" className="hover:text-foreground">Problem</a>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search } from "lucide-react";
+import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search, Map as MapIcon, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,9 +26,31 @@ const RANGES = [
 interface GscRow { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number; }
 interface GscResponse { rows?: GscRow[]; }
 
+interface SitemapDetail {
+  path: string;
+  lastSubmitted: string | null;
+  lastDownloaded: string | null;
+  isPending: boolean;
+  isSitemapsIndex: boolean;
+  type: string | null;
+  warnings: number;
+  errors: number;
+  submitted: number;
+  indexed: number;
+  coverage: number | null;
+  discoveredUrls: number | null;
+}
+interface SitemapSite {
+  siteUrl: string;
+  totals: { sitemaps: number; submitted: number; indexed: number; discovered: number; errors: number; warnings: number; coverage: number | null };
+  sitemaps: SitemapDetail[];
+}
+interface SitemapReport { generatedAt: string; report: SitemapSite[]; }
+
 function fmtDate(d: Date) { return d.toISOString().slice(0, 10); }
 function fmtNum(n: number) { return new Intl.NumberFormat().format(Math.round(n)); }
 function fmtPct(n: number) { return `${(n * 100).toFixed(2)}%`; }
+function fmtDateTime(s: string | null) { return s ? new Date(s).toLocaleString() : "—"; }
 
 export default function SeoDashboard() {
   const { isSuperAdmin, loading: authLoading } = useAuth();

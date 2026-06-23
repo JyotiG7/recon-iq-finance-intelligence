@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search, Map as MapIcon, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search, Map as MapIcon, AlertTriangle, CheckCircle2, ExternalLink, ChevronRight } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -8,6 +8,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/app/AuthProvider";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
@@ -47,6 +49,27 @@ interface SitemapSite {
 }
 interface SitemapReport { generatedAt: string; report: SitemapSite[]; }
 
+interface EntryRow {
+  url: string;
+  lastmod: string | null;
+  priority: number | null;
+  changefreq: string | null;
+  indexStatus: string | null;
+  coverageState: string | null;
+  lastCrawlTime: string | null;
+  inspectError: string | null;
+}
+interface EntriesResponse {
+  generatedAt: string;
+  siteUrl: string;
+  sitemapUrl: string;
+  discovered: number;
+  inspectedCount: number;
+  indexedCount: number;
+  entries: EntryRow[];
+}
+interface DrilldownContext { siteUrl: string; sitemap: SitemapDetail; }
+
 function fmtDate(d: Date) { return d.toISOString().slice(0, 10); }
 function fmtNum(n: number) { return new Intl.NumberFormat().format(Math.round(n)); }
 function fmtPct(n: number) { return `${(n * 100).toFixed(2)}%`; }
@@ -65,6 +88,10 @@ export default function SeoDashboard() {
   const [sitemapReport, setSitemapReport] = useState<SitemapReport | null>(null);
   const [sitemapLoading, setSitemapLoading] = useState(false);
   const [sitemapError, setSitemapError] = useState<string | null>(null);
+  const [drilldown, setDrilldown] = useState<DrilldownContext | null>(null);
+  const [entries, setEntries] = useState<EntriesResponse | null>(null);
+  const [entriesLoading, setEntriesLoading] = useState(false);
+  const [entriesError, setEntriesError] = useState<string | null>(null);
 
   const range = useMemo(() => {
     const end = new Date();
@@ -113,6 +140,24 @@ export default function SeoDashboard() {
       setSitemapError(e instanceof Error ? e.message : "Failed to load sitemap report");
     } finally {
       setSitemapLoading(false);
+    }
+  }
+
+  async function openDrilldown(site: string, sm: SitemapDetail) {
+    setDrilldown({ siteUrl: site, sitemap: sm });
+    setEntries(null);
+    setEntriesError(null);
+    setEntriesLoading(true);
+    try {
+      const { data, error } = await supabase.functions.invoke<EntriesResponse>("gsc-sitemap-entries", {
+        body: { siteUrl: site, sitemapUrl: sm.path, limit: 25 },
+      });
+      if (error) throw new Error(error.message);
+      setEntries(data ?? null);
+    } catch (e) {
+      setEntriesError(e instanceof Error ? e.message : "Failed to load sitemap entries");
+    } finally {
+      setEntriesLoading(false);
     }
   }
 
@@ -193,7 +238,7 @@ export default function SeoDashboard() {
             <RowsTable rows={pages} keyLabel="Page" loading={loading} />
           </TabsContent>
           <TabsContent value="sitemap" className="m-0">
-            <SitemapReportView report={sitemapReport} loading={sitemapLoading} error={sitemapError} />
+            <SitemapReportView report={sitemapReport} loading={sitemapLoading} error={sitemapError} onSelect={openDrilldown} />
           </TabsContent>
         </Tabs>
       </Card>
@@ -201,11 +246,19 @@ export default function SeoDashboard() {
       <p className="text-xs text-muted-foreground mt-3">
         Data from Google Search Console for {siteUrl}. New properties may take a few days to accumulate impressions.
       </p>
+
+      <SitemapDrilldown
+        ctx={drilldown}
+        data={entries}
+        loading={entriesLoading}
+        error={entriesError}
+        onClose={() => setDrilldown(null)}
+      />
     </div>
   );
 }
 
-function SitemapReportView({ report, loading, error }: { report: SitemapReport | null; loading: boolean; error: string | null }) {
+function SitemapReportView({ report, loading, error, onSelect }: { report: SitemapReport | null; loading: boolean; error: string | null; onSelect: (site: string, sm: SitemapDetail) => void }) {
   if (loading && !report) {
     return <div className="p-4 space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>;
   }
@@ -256,8 +309,17 @@ function SitemapReportView({ report, loading, error }: { report: SitemapReport |
               </TableHeader>
               <TableBody>
                 {site.sitemaps.map((sm) => (
-                  <TableRow key={sm.path}>
-                    <TableCell className="max-w-[320px] truncate font-mono text-xs">{sm.path}</TableCell>
+                  <TableRow
+                    key={sm.path}
+                    className="cursor-pointer hover:bg-muted/50"
+                    onClick={() => onSelect(site.siteUrl, sm)}
+                  >
+                    <TableCell className="max-w-[320px] truncate font-mono text-xs">
+                      <span className="inline-flex items-center gap-1">
+                        <ChevronRight className="size-3.5 text-muted-foreground" />
+                        {sm.path}
+                      </span>
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{sm.discoveredUrls === null ? "—" : fmtNum(sm.discoveredUrls)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtNum(sm.submitted)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtNum(sm.indexed)}</TableCell>
@@ -333,5 +395,124 @@ function RowsTable({ rows, keyLabel, loading }: { rows: GscRow[]; keyLabel: stri
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+function statusTone(verdict: string | null): { label: string; tone: string } {
+  switch (verdict) {
+    case "PASS": return { label: "Indexed", tone: "bg-success/15 text-success border-success/30" };
+    case "PARTIAL": return { label: "Partial", tone: "bg-warning/15 text-warning border-warning/30" };
+    case "FAIL": return { label: "Not indexed", tone: "bg-destructive/15 text-destructive border-destructive/30" };
+    case "NEUTRAL": return { label: "Excluded", tone: "bg-muted text-muted-foreground border-border" };
+    default: return { label: "Unknown", tone: "bg-muted text-muted-foreground border-border" };
+  }
+}
+
+function SitemapDrilldown({
+  ctx, data, loading, error, onClose,
+}: {
+  ctx: DrilldownContext | null;
+  data: EntriesResponse | null;
+  loading: boolean;
+  error: string | null;
+  onClose: () => void;
+}) {
+  const open = ctx !== null;
+  const sm = ctx?.sitemap;
+  const discovered = data?.discovered ?? sm?.discoveredUrls ?? null;
+  return (
+    <Sheet open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <SheetContent side="right" className="w-full sm:max-w-2xl overflow-y-auto">
+        <SheetHeader className="space-y-1">
+          <SheetTitle className="text-base flex items-center gap-2">
+            <MapIcon className="size-4 text-primary" /> Sitemap drilldown
+          </SheetTitle>
+          <SheetDescription className="font-mono text-xs break-all">{sm?.path}</SheetDescription>
+        </SheetHeader>
+
+        {sm && (
+          <div className="grid grid-cols-3 gap-2 mt-4">
+            <MiniStat label="Discovered" value={discovered === null ? "—" : fmtNum(discovered)} />
+            <MiniStat label="Submitted" value={fmtNum(sm.submitted)} />
+            <MiniStat label="Indexed" value={fmtNum(sm.indexed)} />
+          </div>
+        )}
+
+        {data && (
+          <div className="mt-3 rounded-lg border border-border bg-surface-1 p-3 text-xs text-muted-foreground">
+            Inspected {data.inspectedCount} top URL{data.inspectedCount === 1 ? "" : "s"} ·{" "}
+            <span className="text-success font-medium">{data.indexedCount} indexed</span> ·{" "}
+            <span className="text-destructive font-medium">{data.inspectedCount - data.indexedCount} not indexed</span>
+          </div>
+        )}
+
+        {error && <div className="mt-3 rounded-lg border border-destructive/40 bg-destructive/10 text-destructive px-3 py-2 text-sm">{error}</div>}
+
+        <div className="mt-4">
+          {loading ? (
+            <div className="space-y-2">
+              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+            </div>
+          ) : data && data.entries.length > 0 ? (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>URL</TableHead>
+                  <TableHead className="w-[110px]">Status</TableHead>
+                  <TableHead className="w-[140px] whitespace-nowrap">Last crawl</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.entries.map((e) => {
+                  const s = statusTone(e.indexStatus);
+                  return (
+                    <TableRow key={e.url}>
+                      <TableCell className="max-w-[320px]">
+                        <a
+                          href={e.url}
+                          target="_blank"
+                          rel="noreferrer noopener"
+                          className="font-mono text-xs text-primary hover:underline inline-flex items-center gap-1 truncate"
+                          title={e.url}
+                        >
+                          <span className="truncate">{e.url.replace(/^https?:\/\//, "")}</span>
+                          <ExternalLink className="size-3 shrink-0" />
+                        </a>
+                        {e.coverageState && (
+                          <div className="text-[10px] text-muted-foreground mt-0.5">{e.coverageState}</div>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn("text-[10px] font-medium", s.tone)}>
+                          {e.inspectError ? "Inspect failed" : s.label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
+                        {fmtDateTime(e.lastCrawlTime)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          ) : data ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">Sitemap has no &lt;url&gt; entries.</div>
+          ) : null}
+        </div>
+
+        <p className="text-xs text-muted-foreground mt-4">
+          Top URLs are ranked by sitemap priority then most-recent lastmod. Index status comes from the Search Console URL Inspection API and is subject to its daily per-site quota.
+        </p>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border bg-surface-1 p-3">
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xl font-display font-semibold tabular-nums mt-0.5">{value}</div>
+    </div>
   );
 }

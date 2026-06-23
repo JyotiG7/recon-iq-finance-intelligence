@@ -61,7 +61,10 @@ export default function SeoDashboard() {
   const [totals, setTotals] = useState<GscRow[]>([]);
   const [queries, setQueries] = useState<GscRow[]>([]);
   const [pages, setPages] = useState<GscRow[]>([]);
-  const [tab, setTab] = useState<"queries" | "pages">("queries");
+  const [tab, setTab] = useState<"queries" | "pages" | "sitemap">("queries");
+  const [sitemapReport, setSitemapReport] = useState<SitemapReport | null>(null);
+  const [sitemapLoading, setSitemapLoading] = useState(false);
+  const [sitemapError, setSitemapError] = useState<string | null>(null);
 
   const range = useMemo(() => {
     const end = new Date();
@@ -97,10 +100,31 @@ export default function SeoDashboard() {
     }
   }
 
+  async function loadSitemap() {
+    setSitemapLoading(true);
+    setSitemapError(null);
+    try {
+      const { data, error } = await supabase.functions.invoke<SitemapReport>("gsc-sitemap-report", {
+        body: { siteUrls: SITES.map((s) => s.value) },
+      });
+      if (error) throw new Error(error.message);
+      setSitemapReport(data ?? null);
+    } catch (e) {
+      setSitemapError(e instanceof Error ? e.message : "Failed to load sitemap report");
+    } finally {
+      setSitemapLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (isSuperAdmin) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSuperAdmin, siteUrl, days]);
+
+  useEffect(() => {
+    if (isSuperAdmin && tab === "sitemap" && !sitemapReport && !sitemapLoading) loadSitemap();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin, tab]);
 
   if (authLoading) return <div className="px-6 py-10 text-sm text-muted-foreground">Loading…</div>;
   if (!isSuperAdmin) return <Navigate to="/workspace" replace />;

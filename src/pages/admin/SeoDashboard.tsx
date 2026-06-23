@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search } from "lucide-react";
+import { MousePointerClick, Eye, Percent, TrendingUp, RefreshCw, Search, Map as MapIcon, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { PageHeader } from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,9 +26,31 @@ const RANGES = [
 interface GscRow { keys?: string[]; clicks: number; impressions: number; ctr: number; position: number; }
 interface GscResponse { rows?: GscRow[]; }
 
+interface SitemapDetail {
+  path: string;
+  lastSubmitted: string | null;
+  lastDownloaded: string | null;
+  isPending: boolean;
+  isSitemapsIndex: boolean;
+  type: string | null;
+  warnings: number;
+  errors: number;
+  submitted: number;
+  indexed: number;
+  coverage: number | null;
+  discoveredUrls: number | null;
+}
+interface SitemapSite {
+  siteUrl: string;
+  totals: { sitemaps: number; submitted: number; indexed: number; discovered: number; errors: number; warnings: number; coverage: number | null };
+  sitemaps: SitemapDetail[];
+}
+interface SitemapReport { generatedAt: string; report: SitemapSite[]; }
+
 function fmtDate(d: Date) { return d.toISOString().slice(0, 10); }
 function fmtNum(n: number) { return new Intl.NumberFormat().format(Math.round(n)); }
 function fmtPct(n: number) { return `${(n * 100).toFixed(2)}%`; }
+function fmtDateTime(s: string | null) { return s ? new Date(s).toLocaleString() : "—"; }
 
 export default function SeoDashboard() {
   const { isSuperAdmin, loading: authLoading } = useAuth();
@@ -39,7 +61,10 @@ export default function SeoDashboard() {
   const [totals, setTotals] = useState<GscRow[]>([]);
   const [queries, setQueries] = useState<GscRow[]>([]);
   const [pages, setPages] = useState<GscRow[]>([]);
-  const [tab, setTab] = useState<"queries" | "pages">("queries");
+  const [tab, setTab] = useState<"queries" | "pages" | "sitemap">("queries");
+  const [sitemapReport, setSitemapReport] = useState<SitemapReport | null>(null);
+  const [sitemapLoading, setSitemapLoading] = useState(false);
+  const [sitemapError, setSitemapError] = useState<string | null>(null);
 
   const range = useMemo(() => {
     const end = new Date();
@@ -75,10 +100,31 @@ export default function SeoDashboard() {
     }
   }
 
+  async function loadSitemap() {
+    setSitemapLoading(true);
+    setSitemapError(null);
+    try {
+      const { data, error } = await supabase.functions.invoke<SitemapReport>("gsc-sitemap-report", {
+        body: { siteUrls: SITES.map((s) => s.value) },
+      });
+      if (error) throw new Error(error.message);
+      setSitemapReport(data ?? null);
+    } catch (e) {
+      setSitemapError(e instanceof Error ? e.message : "Failed to load sitemap report");
+    } finally {
+      setSitemapLoading(false);
+    }
+  }
+
   useEffect(() => {
     if (isSuperAdmin) load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isSuperAdmin, siteUrl, days]);
+
+  useEffect(() => {
+    if (isSuperAdmin && tab === "sitemap" && !sitemapReport && !sitemapLoading) loadSitemap();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSuperAdmin, tab]);
 
   if (authLoading) return <div className="px-6 py-10 text-sm text-muted-foreground">Loading…</div>;
   if (!isSuperAdmin) return <Navigate to="/workspace" replace />;
@@ -126,12 +172,18 @@ export default function SeoDashboard() {
       </div>
 
       <Card className="overflow-hidden">
-        <Tabs value={tab} onValueChange={(v) => setTab(v as "queries" | "pages")}>
-          <div className="px-3 pt-3">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "queries" | "pages" | "sitemap")}>
+          <div className="px-3 pt-3 flex items-center justify-between">
             <TabsList>
               <TabsTrigger value="queries" className="gap-1.5"><Search className="size-3.5" /> Top queries</TabsTrigger>
               <TabsTrigger value="pages">Top pages</TabsTrigger>
+              <TabsTrigger value="sitemap" className="gap-1.5"><MapIcon className="size-3.5" /> Sitemap coverage</TabsTrigger>
             </TabsList>
+            {tab === "sitemap" && (
+              <Button size="sm" variant="ghost" className="gap-2" onClick={loadSitemap} disabled={sitemapLoading}>
+                <RefreshCw className={cn("size-3.5", sitemapLoading && "animate-spin")} /> Refresh report
+              </Button>
+            )}
           </div>
 
           <TabsContent value="queries" className="m-0">
@@ -140,11 +192,95 @@ export default function SeoDashboard() {
           <TabsContent value="pages" className="m-0">
             <RowsTable rows={pages} keyLabel="Page" loading={loading} />
           </TabsContent>
+          <TabsContent value="sitemap" className="m-0">
+            <SitemapReportView report={sitemapReport} loading={sitemapLoading} error={sitemapError} />
+          </TabsContent>
         </Tabs>
       </Card>
 
       <p className="text-xs text-muted-foreground mt-3">
         Data from Google Search Console for {siteUrl}. New properties may take a few days to accumulate impressions.
+      </p>
+    </div>
+  );
+}
+
+function SitemapReportView({ report, loading, error }: { report: SitemapReport | null; loading: boolean; error: string | null }) {
+  if (loading && !report) {
+    return <div className="p-4 space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-12 w-full" />)}</div>;
+  }
+  if (error) {
+    return <div className="p-6 text-sm text-destructive">{error}</div>;
+  }
+  if (!report || report.report.length === 0) {
+    return <div className="p-8 text-center text-sm text-muted-foreground">No sitemap data yet.</div>;
+  }
+  return (
+    <div className="p-4 space-y-5">
+      {report.report.map((site) => (
+        <div key={site.siteUrl} className="rounded-lg border border-border bg-surface-1 overflow-hidden">
+          <div className="p-3 border-b border-border flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <div className="text-sm font-medium">{site.siteUrl}</div>
+              <div className="text-xs text-muted-foreground">
+                {site.totals.sitemaps} sitemap{site.totals.sitemaps === 1 ? "" : "s"} · {fmtNum(site.totals.discovered)} URLs discovered · {fmtNum(site.totals.submitted)} submitted · {fmtNum(site.totals.indexed)} indexed
+                {site.totals.coverage !== null && ` · ${fmtPct(site.totals.coverage)} coverage`}
+              </div>
+            </div>
+            <div className="flex items-center gap-3 text-xs">
+              {site.totals.errors > 0 ? (
+                <span className="flex items-center gap-1 text-destructive"><AlertTriangle className="size-3.5" /> {site.totals.errors} errors</span>
+              ) : (
+                <span className="flex items-center gap-1 text-success"><CheckCircle2 className="size-3.5" /> No errors</span>
+              )}
+              {site.totals.warnings > 0 && (
+                <span className="flex items-center gap-1 text-warning"><AlertTriangle className="size-3.5" /> {site.totals.warnings} warnings</span>
+              )}
+            </div>
+          </div>
+
+          {site.sitemaps.length === 0 ? (
+            <div className="p-4 text-sm text-muted-foreground">No sitemap submitted to Search Console for this property.</div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Sitemap</TableHead>
+                  <TableHead className="text-right">Discovered</TableHead>
+                  <TableHead className="text-right">Submitted</TableHead>
+                  <TableHead className="text-right">Indexed</TableHead>
+                  <TableHead className="text-right">Coverage</TableHead>
+                  <TableHead>Last crawl</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {site.sitemaps.map((sm) => (
+                  <TableRow key={sm.path}>
+                    <TableCell className="max-w-[320px] truncate font-mono text-xs">{sm.path}</TableCell>
+                    <TableCell className="text-right tabular-nums">{sm.discoveredUrls === null ? "—" : fmtNum(sm.discoveredUrls)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtNum(sm.submitted)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{fmtNum(sm.indexed)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{sm.coverage === null ? "—" : fmtPct(sm.coverage)}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground whitespace-nowrap">{fmtDateTime(sm.lastDownloaded)}</TableCell>
+                    <TableCell className="text-xs">
+                      {sm.errors > 0 ? (
+                        <span className="text-destructive flex items-center gap-1"><AlertTriangle className="size-3.5" /> {sm.errors} err</span>
+                      ) : sm.isPending ? (
+                        <span className="text-warning">Pending</span>
+                      ) : (
+                        <span className="text-success flex items-center gap-1"><CheckCircle2 className="size-3.5" /> OK</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </div>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Generated {fmtDateTime(report.generatedAt)}. Discovered counts are live from each sitemap.xml; submitted/indexed/last-crawl reflect Search Console's most recent fetch.
       </p>
     </div>
   );

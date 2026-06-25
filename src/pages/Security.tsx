@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { DPARequestDialog } from "@/components/security/DPARequestDialog";
 import reconiqLogo from "@/assets/reconiq-logo-full.png";
 
 const LAST_UPDATED = "June 25, 2026";
@@ -273,13 +274,17 @@ export default function Security() {
                 <FileBadge className="size-4" />
                 Download DPA template (PDF)
               </a>
-              <a
-                href={DPA_MAILTO}
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-2 transition"
-              >
-                <Mail className="size-4" />
-                Request countersigned DPA
-              </a>
+              <DPARequestDialog
+                trigger={
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-2 transition"
+                  >
+                    <Mail className="size-4" />
+                    Request countersigned DPA
+                  </button>
+                }
+              />
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
               <ScrollText className="inline size-3.5 mr-1 align-[-2px]" />

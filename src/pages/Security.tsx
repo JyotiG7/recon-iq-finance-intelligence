@@ -15,23 +15,8 @@ const SECURITY_EMAIL = "security@ficxit.com";
 const OWNER = "FICXIT";
 const PDF_HREF = "/security-overview.pdf";
 const DPA_HREF = "/dpa.pdf";
-const DPA_REQUEST_SUBJECT = "Request: Countersigned DPA for ReconIQ";
-const DPA_REQUEST_BODY = `Hi ReconIQ Security Team,
 
-We'd like to request a countersigned copy of the ReconIQ Data Processing Agreement.
 
-Company / legal entity: 
-Primary contact name: 
-Contact email: 
-Billing / workspace identifier (if known): 
-Jurisdiction(s) of processing: 
-Preferred signature method (DocuSign / PDF / other): 
-Any redlines or annex changes to discuss: 
-
-Please send the executed PDF back to this email address.
-
-Thanks,`;
-const DPA_MAILTO = `mailto:${SECURITY_EMAIL}?subject=${encodeURIComponent(DPA_REQUEST_SUBJECT)}&body=${encodeURIComponent(DPA_REQUEST_BODY)}`;
 
 type Posture = {
   icon: React.ComponentType<{ className?: string }>;

@@ -382,13 +382,17 @@ export default function Security() {
                   <Download className="size-4" />
                   Download DPA
                 </a>
-                <a
-                  href={DPA_MAILTO}
-                  className="inline-flex items-center gap-2 rounded-lg gradient-ai text-white px-4 py-2 text-sm font-medium shadow-elevated hover:opacity-95 transition"
-                >
-                  <Mail className="size-4" />
-                  Request countersigned copy
-                </a>
+                <DPARequestDialog
+                  trigger={
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-2 rounded-lg gradient-ai text-white px-4 py-2 text-sm font-medium shadow-elevated hover:opacity-95 transition"
+                    >
+                      <Mail className="size-4" />
+                      Request countersigned copy
+                    </button>
+                  }
+                />
                 <Link
                   to="/trust"
                   className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

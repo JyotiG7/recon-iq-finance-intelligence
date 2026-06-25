@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { BookDemoModal } from "@/components/landing/BookDemoModal";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { DPARequestDialog } from "@/components/security/DPARequestDialog";
 import reconiqLogo from "@/assets/reconiq-logo-full.png";
 
 const LAST_UPDATED = "June 25, 2026";
@@ -14,23 +15,8 @@ const SECURITY_EMAIL = "security@ficxit.com";
 const OWNER = "FICXIT";
 const PDF_HREF = "/security-overview.pdf";
 const DPA_HREF = "/dpa.pdf";
-const DPA_REQUEST_SUBJECT = "Request: Countersigned DPA for ReconIQ";
-const DPA_REQUEST_BODY = `Hi ReconIQ Security Team,
 
-We'd like to request a countersigned copy of the ReconIQ Data Processing Agreement.
 
-Company / legal entity: 
-Primary contact name: 
-Contact email: 
-Billing / workspace identifier (if known): 
-Jurisdiction(s) of processing: 
-Preferred signature method (DocuSign / PDF / other): 
-Any redlines or annex changes to discuss: 
-
-Please send the executed PDF back to this email address.
-
-Thanks,`;
-const DPA_MAILTO = `mailto:${SECURITY_EMAIL}?subject=${encodeURIComponent(DPA_REQUEST_SUBJECT)}&body=${encodeURIComponent(DPA_REQUEST_BODY)}`;
 
 type Posture = {
   icon: React.ComponentType<{ className?: string }>;
@@ -273,13 +259,17 @@ export default function Security() {
                 <FileBadge className="size-4" />
                 Download DPA template (PDF)
               </a>
-              <a
-                href={DPA_MAILTO}
-                className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-2 transition"
-              >
-                <Mail className="size-4" />
-                Request countersigned DPA
-              </a>
+              <DPARequestDialog
+                trigger={
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-2 transition"
+                  >
+                    <Mail className="size-4" />
+                    Request countersigned DPA
+                  </button>
+                }
+              />
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
               <ScrollText className="inline size-3.5 mr-1 align-[-2px]" />
@@ -377,13 +367,17 @@ export default function Security() {
                   <Download className="size-4" />
                   Download DPA
                 </a>
-                <a
-                  href={DPA_MAILTO}
-                  className="inline-flex items-center gap-2 rounded-lg gradient-ai text-white px-4 py-2 text-sm font-medium shadow-elevated hover:opacity-95 transition"
-                >
-                  <Mail className="size-4" />
-                  Request countersigned copy
-                </a>
+                <DPARequestDialog
+                  trigger={
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-2 rounded-lg gradient-ai text-white px-4 py-2 text-sm font-medium shadow-elevated hover:opacity-95 transition"
+                    >
+                      <Mail className="size-4" />
+                      Request countersigned copy
+                    </button>
+                  }
+                />
                 <Link
                   to="/trust"
                   className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

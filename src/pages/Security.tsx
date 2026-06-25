@@ -13,6 +13,7 @@ const LAST_UPDATED = "June 25, 2026";
 const SECURITY_EMAIL = "security@ficxit.com";
 const OWNER = "FICXIT";
 const PDF_HREF = "/security-overview.pdf";
+const DPA_HREF = "/dpa.pdf";
 
 type Posture = {
   icon: React.ComponentType<{ className?: string }>;
@@ -248,11 +249,19 @@ export default function Security() {
                 Download Security Overview (PDF)
               </a>
               <a
+                href={DPA_HREF}
+                download="ReconIQ-DPA-Template.pdf"
+                className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-2 transition"
+              >
+                <FileBadge className="size-4" />
+                Download DPA template (PDF)
+              </a>
+              <a
                 href={`mailto:${SECURITY_EMAIL}?subject=ReconIQ%20security%20questionnaire`}
                 className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-2 transition"
               >
                 <Mail className="size-4" />
-                Request DPA or questionnaire
+                Request countersigned DPA
               </a>
             </div>
             <p className="mt-3 text-xs text-muted-foreground">
@@ -317,31 +326,48 @@ export default function Security() {
         </div>
 
         {/* CTA strip */}
-        <div className="mt-12 rounded-2xl border border-border bg-gradient-to-br from-surface-1 to-card p-6 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+        <div className="mt-12 rounded-2xl border border-border bg-gradient-to-br from-surface-1 to-card p-6 md:p-8 grid md:grid-cols-2 gap-5">
           <div className="flex items-start gap-4">
             <div className="size-12 rounded-xl gradient-ai grid place-items-center text-white shrink-0">
               <Download className="size-5" />
             </div>
-            <div>
-              <p className="font-display text-lg font-semibold tracking-tight">One-click security overview</p>
-              <p className="text-sm text-muted-foreground mt-1">A printable PDF of everything on this page — current as of {LAST_UPDATED}.</p>
+            <div className="flex-1 min-w-0">
+              <p className="font-display text-lg font-semibold tracking-tight">Security overview</p>
+              <p className="text-sm text-muted-foreground mt-1 mb-3">Printable PDF of everything on this page.</p>
+              <a
+                href={PDF_HREF}
+                download="ReconIQ-Security-Overview.pdf"
+                className="inline-flex items-center gap-2 rounded-lg gradient-ai text-white px-4 py-2 text-sm font-medium shadow-elevated hover:opacity-95 transition"
+              >
+                <Download className="size-4" />
+                Download PDF
+              </a>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <a
-              href={PDF_HREF}
-              download="ReconIQ-Security-Overview.pdf"
-              className="inline-flex items-center gap-2 rounded-lg gradient-ai text-white px-5 py-2.5 text-sm font-medium shadow-elevated hover:opacity-95 transition"
-            >
-              <Download className="size-4" />
-              Download PDF
-            </a>
-            <Link
-              to="/trust"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-            >
-              View Trust page <ArrowRight className="size-3.5" />
-            </Link>
+          <div className="flex items-start gap-4">
+            <div className="size-12 rounded-xl bg-surface-2 border border-border grid place-items-center text-primary shrink-0">
+              <FileBadge className="size-5" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-display text-lg font-semibold tracking-tight">DPA template</p>
+              <p className="text-sm text-muted-foreground mt-1 mb-3">GDPR-aligned template with TOMs and sub-processor annex. Template only — not an executed agreement.</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <a
+                  href={DPA_HREF}
+                  download="ReconIQ-DPA-Template.pdf"
+                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-2 transition"
+                >
+                  <Download className="size-4" />
+                  Download DPA
+                </a>
+                <Link
+                  to="/trust"
+                  className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+                >
+                  View Trust page <ArrowRight className="size-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
 

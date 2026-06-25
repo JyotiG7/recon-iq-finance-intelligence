@@ -14,6 +14,23 @@ const SECURITY_EMAIL = "security@ficxit.com";
 const OWNER = "FICXIT";
 const PDF_HREF = "/security-overview.pdf";
 const DPA_HREF = "/dpa.pdf";
+const DPA_REQUEST_SUBJECT = "Request: Countersigned DPA for ReconIQ";
+const DPA_REQUEST_BODY = `Hi ReconIQ Security Team,
+
+We'd like to request a countersigned copy of the ReconIQ Data Processing Agreement.
+
+Company / legal entity: 
+Primary contact name: 
+Contact email: 
+Billing / workspace identifier (if known): 
+Jurisdiction(s) of processing: 
+Preferred signature method (DocuSign / PDF / other): 
+Any redlines or annex changes to discuss: 
+
+Please send the executed PDF back to this email address.
+
+Thanks,`;
+const DPA_MAILTO = `mailto:${SECURITY_EMAIL}?subject=${encodeURIComponent(DPA_REQUEST_SUBJECT)}&body=${encodeURIComponent(DPA_REQUEST_BODY)}`;
 
 type Posture = {
   icon: React.ComponentType<{ className?: string }>;
@@ -257,7 +274,7 @@ export default function Security() {
                 Download DPA template (PDF)
               </a>
               <a
-                href={`mailto:${SECURITY_EMAIL}?subject=ReconIQ%20security%20questionnaire`}
+                href={DPA_MAILTO}
                 className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface-1 px-5 py-2.5 text-sm font-medium text-foreground hover:bg-surface-2 transition"
               >
                 <Mail className="size-4" />
@@ -359,6 +376,13 @@ export default function Security() {
                 >
                   <Download className="size-4" />
                   Download DPA
+                </a>
+                <a
+                  href={DPA_MAILTO}
+                  className="inline-flex items-center gap-2 rounded-lg gradient-ai text-white px-4 py-2 text-sm font-medium shadow-elevated hover:opacity-95 transition"
+                >
+                  <Mail className="size-4" />
+                  Request countersigned copy
                 </a>
                 <Link
                   to="/trust"

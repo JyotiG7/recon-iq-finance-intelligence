@@ -28,6 +28,7 @@ import AcceptInvite from "./pages/AcceptInvite";
 import Landing from "./pages/Landing";
 import Features from "./pages/Features";
 import Sitemap from "./pages/Sitemap";
+import Trust from "./pages/Trust";
 import Copilot from "./pages/Copilot";
 import AiLearning from "./pages/AiLearning";
 import WhatsChanged from "./pages/WhatsChanged";
@@ -50,6 +51,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Landing />} />
               <Route path="/sitemap" element={<Sitemap />} />
+              <Route path="/trust" element={<Trust />} />
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/auth/callback" element={<AuthCallback />} />
               <Route path="/invite/:token" element={<AcceptInvite />} />

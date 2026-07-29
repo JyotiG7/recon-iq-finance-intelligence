@@ -10,6 +10,7 @@ import { useAuth } from "@/app/AuthProvider";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useExceptions } from "@/lib/stores/exceptions";
 import { useMatchRules } from "@/lib/stores/matchRules";
+import { useExceptionCloudSync } from "@/lib/recon/cloudSync";
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);

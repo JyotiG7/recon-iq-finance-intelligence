@@ -3,6 +3,11 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import { idbStorage } from "./persistStorage";
 import type { MatchRow } from "@/lib/types";
 import type { ParsedTxn } from "@/lib/recon/types";
+import { queueResultsSave, queueResultsDelete, type CloudResults } from "@/lib/recon/persistence";
+import { useReconciliations } from "./reconciliations";
+
+/** Active organization id, or null when signed out / not resolved yet. */
+const activeOrgId = (): string | null => useReconciliations.getState?.()?.orgContext?.orgId ?? null;
 
 /**
  * Lightweight in-memory store of live AI-engine summary stats per
@@ -45,6 +50,8 @@ interface EngineStatsState {
   clearResults: (reconId: string) => void;
   setCarried: (reconId: string, carried: CarriedForward) => void;
   clearCarried: (reconId: string) => void;
+  /** Apply cloud-loaded state without echoing a write back. */
+  applyCloud: (reconId: string, payload: { stats?: EngineStats | null; results?: EngineResults; carried?: CarriedForward | null }) => void;
 }
 
 // Cap each persisted recon's result rows to avoid blowing up localStorage /

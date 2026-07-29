@@ -23,6 +23,7 @@ import type { CanonicalField, ColumnMapping, Dataset } from "@/lib/recon/types";
 import { fmtCurrency } from "@/lib/format";
 import { NewReconciliationDialog } from "@/components/recon/NewReconciliationDialog";
 import { logAuditEvent } from "@/lib/audit";
+import { useCloudReconHydration } from "@/lib/recon/cloudSync";
 
 type Stage = "drop" | "sheet" | "mapping";
 interface Pending {
@@ -46,6 +47,7 @@ export default function UploadCenter() {
   const updateRecon = useReconciliations((s) => s.update);
   const urlReconId = params.get("reconId");
   const activeReconId = urlReconId || selectedId || null;
+  useCloudReconHydration(activeReconId);
   const activeRecon = useMemo(
     () => reconItems.find((r) => r.id === activeReconId) ?? null,
     [reconItems, activeReconId],

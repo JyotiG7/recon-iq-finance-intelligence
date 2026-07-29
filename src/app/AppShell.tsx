@@ -10,6 +10,7 @@ import { useAuth } from "@/app/AuthProvider";
 import { useReconciliations } from "@/lib/stores/reconciliations";
 import { useExceptions } from "@/lib/stores/exceptions";
 import { useMatchRules } from "@/lib/stores/matchRules";
+import { useExceptionCloudSync } from "@/lib/recon/cloudSync";
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
@@ -31,6 +32,8 @@ export function AppShell() {
     // Seed demo exceptions only for demo accounts; real orgs start empty.
     hydrateExceptions(isDemo);
   }, [org?.id, profile?.is_demo, profile?.full_name, profile?.email, isSuperAdmin, setOrgContext, setRuleOrgContext, hydrate, hydrateExceptions]);
+  // Hydrate + mirror the exceptions workspace to Lovable Cloud (real orgs only).
+  useExceptionCloudSync(!!profile?.is_demo);
 
 
 

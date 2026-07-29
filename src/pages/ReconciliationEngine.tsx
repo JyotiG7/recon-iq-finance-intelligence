@@ -67,6 +67,7 @@ function fixtureDataset(side: "A" | "B"): Dataset {
 
 import { useDemoMode } from "@/lib/useDemoMode";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { useCloudReconHydration } from "@/lib/recon/cloudSync";
 
 export default function ReconciliationEngine() {
   const isDemo = useDemoMode();
@@ -80,6 +81,7 @@ export default function ReconciliationEngine() {
   const selectRecon = useReconciliations((s) => s.select);
   const allRecons = useReconciliations((s) => s.items);
   const activeReconId = urlReconId || selectedReconId || null;
+  useCloudReconHydration(activeReconId);
   // If we arrived without any active reconciliation, auto-select the first
   // non-complete one so engine runs update its status instead of being orphaned.
   useEffect(() => {

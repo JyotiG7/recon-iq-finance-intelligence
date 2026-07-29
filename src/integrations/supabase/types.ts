@@ -576,6 +576,138 @@ export type Database = {
           },
         ]
       }
+      recon_datasets: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          organization_id: string
+          payload: Json
+          recon_key: string
+          side: string
+          staged_at: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id: string
+          payload: Json
+          recon_key: string
+          side: string
+          staged_at?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          organization_id?: string
+          payload?: Json
+          recon_key?: string
+          side?: string
+          staged_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recon_datasets_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recon_exception_state: {
+        Row: {
+          analyses: Json
+          audit: Json
+          category_overrides: Json
+          items: Json
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          analyses?: Json
+          audit?: Json
+          category_overrides?: Json
+          items?: Json
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          analyses?: Json
+          audit?: Json
+          category_overrides?: Json
+          items?: Json
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recon_exception_state_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recon_results: {
+        Row: {
+          carried: Json | null
+          created_at: string
+          created_by: string | null
+          has_results: boolean
+          id: string
+          matches: Json
+          organization_id: string
+          recon_key: string
+          stats: Json | null
+          unmatched_a: Json
+          unmatched_b: Json
+          updated_at: string
+        }
+        Insert: {
+          carried?: Json | null
+          created_at?: string
+          created_by?: string | null
+          has_results?: boolean
+          id?: string
+          matches?: Json
+          organization_id: string
+          recon_key: string
+          stats?: Json | null
+          unmatched_a?: Json
+          unmatched_b?: Json
+          updated_at?: string
+        }
+        Update: {
+          carried?: Json | null
+          created_at?: string
+          created_by?: string | null
+          has_results?: boolean
+          id?: string
+          matches?: Json
+          organization_id?: string
+          recon_key?: string
+          stats?: Json | null
+          unmatched_a?: Json
+          unmatched_b?: Json
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recon_results_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       reconciliation_runs: {
         Row: {
           avg_confidence: number

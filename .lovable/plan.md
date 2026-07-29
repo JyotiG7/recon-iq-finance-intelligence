@@ -1,79 +1,41 @@
+## What's happening (confirmed)
 
-# Trust & Security Page
+Your reconciliation *headers* are saved in the cloud — 13 rows exist in the `reconciliations` table, including ones from May and June. Nothing is being deleted.
 
-A public, app-owned page at `/trust` that gives prospects and clients a clear, honest summary of how ReconIQ protects their data — based on controls actually enabled in this app.
+But everything inside a reconciliation is stored only in your **browser's local storage** (IndexedDB):
 
-## What it will say
+- uploaded Source A / Source B datasets (`reconiq.upload.v2`)
+- match results, unmatched rows, engine summary (`engine-stats-v1`)
+- exceptions (in-memory only — these vanish on a simple page refresh)
+- approvals, learning, rule telemetry
 
-Each section uses factual, review-safe wording. No certification claims, no "verified by Lovable" badges, no absolute guarantees.
+Cloud check: `transactions` = 0 rows, `matches` = 0, `uploaded_dataset_summaries` = 0, `upload_versions` = 0, `exceptions_v2` = 0. So when the browser evicts local data (Safari/ITP clears IndexedDB after ~7 days of no visit; also private windows, "clear browsing data", a different browser or device), the recon opens with a header but no data — matched/total show as 0.
 
-1. **Header + qualifier**
-   "Maintained by FICXIT to answer common security and privacy questions about ReconIQ. This page describes controls in place today; it is not a third-party certification."
+## Fix: full server persistence
 
-2. **Identity & access**
-   - Email/password and Google sign-in
-   - Email verification required before KYC
-   - Organization-scoped access with roles: owner, admin, member, viewer
-   - Super-admin role separated into its own `platform_roles` table (no privilege escalation via profile edits)
-   - Session handling via managed auth provider
+Every reconciliation's working data moves to the cloud database, keyed to the recon, and loads on open. Local storage stays only as a fast cache.
 
-3. **Data isolation (multi-tenant)**
-   - Row-Level Security enabled on every customer table (organizations, members, transactions, reconciliations, matches, exceptions, audit events, KYC, etc.)
-   - All access mediated by `is_org_member`, `has_org_role_at_least`, `current_org_id`, `is_super_admin` security-definer functions
-   - Active organization scoping enforced server-side, not just in the UI
+### 1. Schema
+The needed tables already exist but aren't linked to a reconciliation. Migration adds:
+- `reconciliation_id` (FK → `reconciliations`) on `uploaded_dataset_summaries`, `upload_versions`, `transactions`, `matches`, `exceptions_v2`
+- a `recon_datasets` payload table holding the parsed rows + column mapping per side, so an uploaded file can be fully restored
+- a `recon_results` table holding the engine output per recon (matches, unmatched, summary counters, last run timestamp)
+- org-scoped RLS (members read/write their own org only) plus the required GRANTs on each new table
 
-4. **KYC & organization verification**
-   - KYC submission workflow with `unsubmitted → pending → verified → rejected` states
-   - Sensitive actions gated by `is_kyc_verified`
+### 2. Save path
+- On upload: after parsing a file, write the dataset (rows + mapping + file name) to the cloud alongside the existing local store.
+- On run / accept / reject / recalculate: persist the match set, unmatched rows and summary to `recon_results`.
+- On exception create/status change: persist to the exceptions table instead of memory only.
+- Writes are debounced and fire-and-forget with an error toast if they fail, so the UI stays responsive.
 
-5. **Audit trail**
-   - `audit_events` table records actor, action, target, details
-   - Org metadata changes captured automatically via DB trigger (before/after diffs)
-   - Visible to org admins; full platform view restricted to super-admins
+### 3. Load path
+- Opening a reconciliation hydrates datasets, results and exceptions from the cloud when the local cache is empty or older than the server copy.
+- Loading and empty states are shown while hydration runs so a slow fetch never looks like "data gone".
 
-6. **Infrastructure & encryption (platform facts)**
-   - Hosted on Lovable Cloud (managed Supabase + Postgres)
-   - TLS in transit; encryption at rest provided by the managed database
-   - Secrets stored in managed secret store, never in the repo or client bundle
-   - Edge Functions for privileged operations (invites, KYC submit, reconciliation runs, SEO/admin reports)
+### 4. Backfill for what's on your machine now
+A one-time migration step: if a recon has local data but no cloud copy, push it up on first open. Any recon whose data was already evicted from your browser can't be recovered — it was never sent to the server. Datasets would need re-uploading for those.
 
-7. **Third-party subprocessors**
-   - Lovable Cloud (hosting, database, auth, functions, storage)
-   - Google (OAuth sign-in, Search Console integration for admin SEO reporting)
-   - Lovable AI Gateway (AI features: copilot, match explanations, learning)
-   - Note: list reflects current integrations; updates will be reflected here.
-
-8. **Data handling**
-   - Customer-uploaded transaction files processed for reconciliation only
-   - No selling of customer data; no advertising trackers in app
-   - Retention and deletion: data retained for the life of the organization; deletion on request via the listed security contact
-
-9. **Responsible disclosure & contact**
-   - Security contact email (placeholder — you'll confirm the address)
-   - Encourages coordinated disclosure; commits to acknowledging reports
-
-10. **Shared responsibility**
-    Short table: what Lovable Cloud provides, what FICXIT operates, what the customer is responsible for (credential hygiene, role assignment, KYC accuracy).
-
-11. **Footer note**
-    Last updated date + link back to landing and to a contact form/email.
-
-## Technical details
-
-- New route: `src/pages/Trust.tsx`, registered in `src/App.tsx` as a public route (same pattern as `Landing`, `Sitemap`).
-- Linked from the landing page footer and `public/sitemap.xml`.
-- SEO: `<title>` ~ "Trust & Security — ReconIQ", meta description &lt;160 chars, single H1, JSON-LD `WebPage`, canonical tag.
-- Built entirely from existing FICXIT design tokens (teal primary, violet accent, Space Grotesk display, Inter body, `rounded-xl` cards, `shadow-card`). No new fonts, no new palette.
-- Layout: hero with qualifier → grid of token-styled cards per section → subprocessors table → shared-responsibility table → contact block.
-- All facts above are derived from this codebase (RLS policies, role tables, edge functions, connectors, auth config). No claims about SOC 2 / ISO / GDPR / HIPAA / "no vulnerabilities" / E2E encryption.
-
-## Inputs I'll need from you before publishing
-
-To keep the page accurate I will leave clearly-marked placeholders for:
-
-1. **Security contact email** (e.g. `security@ficxit.com`)
-2. **Legal entity name** to appear in the qualifier (assumed: "FICXIT" — confirm)
-3. **Data retention policy** wording (default proposed: "retained for the life of the organization; deleted on written request within 30 days")
-4. Whether you want a **"Request our DPA"** call-to-action (yes/no)
-
-I'll ship the page with sensible defaults and you can tweak those four items after review.
+### Technical notes
+- Row volume: `transactions`-style storage is per row; large uploads are chunked into batched inserts and the results payload is capped the same way `engine-stats` caps rows today.
+- Files themselves aren't stored, only parsed rows + mapping; add storage buckets later if you want the original .xlsx retained.
+- Existing edge functions (`ingest-transactions`, `reconcile-run`) already write to these tables; the new columns keep them compatible.

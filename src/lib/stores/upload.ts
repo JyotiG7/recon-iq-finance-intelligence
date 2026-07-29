@@ -26,6 +26,7 @@ interface UploadState {
   setSource: (reconId: string, side: "A" | "B", ds: Dataset) => void;
   clearSource: (reconId: string, side: "A" | "B") => void;
   clearRecon: (reconId: string) => void;
+  applyCloudSlot: (reconId: string, slot: ReconSlot) => void;
   clearAll: () => void;
   getSlot: (reconId: string | null | undefined) => ReconSlot;
 }

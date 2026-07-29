@@ -37,7 +37,7 @@ export const useUploadStore = create<UploadState>()(
     (set, get) => ({
       byRecon: {},
       hydrated: false,
-      setSource: (reconId, side, ds) =>
+      setSource: (reconId, side, ds) => {
         set((s) => {
           if (!reconId) return s;
           const prev = s.byRecon[reconId] ?? {};
@@ -45,8 +45,11 @@ export const useUploadStore = create<UploadState>()(
             ? { ...prev, sourceA: { ...ds, side: "A" }, sourceAStagedAt: Date.now() }
             : { ...prev, sourceB: { ...ds, side: "B" }, sourceBStagedAt: Date.now() };
           return { ...s, byRecon: { ...s.byRecon, [reconId]: next } };
-        }),
-      clearSource: (reconId, side) =>
+        });
+        const org = activeOrgId();
+        if (org && reconId) queueDatasetSave(org, reconId, side, { ...ds, side });
+      },
+      clearSource: (reconId, side) => {
         set((s) => {
           const prev = s.byRecon[reconId];
           if (!prev) return s;
@@ -54,13 +57,27 @@ export const useUploadStore = create<UploadState>()(
             ? { ...prev, sourceA: undefined, sourceAStagedAt: undefined }
             : { ...prev, sourceB: undefined, sourceBStagedAt: undefined };
           return { ...s, byRecon: { ...s.byRecon, [reconId]: next } };
-        }),
-      clearRecon: (reconId) =>
+        });
+        const org = activeOrgId();
+        if (org && reconId) queueDatasetDelete(org, reconId, side);
+      },
+      clearRecon: (reconId) => {
         set((s) => {
           const { [reconId]: _gone, ...rest } = s.byRecon;
           return { ...s, byRecon: rest };
+        });
+        const org = activeOrgId();
+        if (org && reconId) queueDatasetDelete(org, reconId);
+      },
+      /** Apply datasets loaded from the cloud without echoing a write back. */
+      applyCloudSlot: (reconId, slot) =>
+        set((s) => {
+          if (!reconId) return s;
+          const prev = s.byRecon[reconId] ?? {};
+          return { ...s, byRecon: { ...s.byRecon, [reconId]: { ...prev, ...slot } } };
         }),
       clearAll: () => set({ byRecon: {} }),
+
       getSlot: (reconId) => (reconId ? get().byRecon[reconId] ?? EMPTY : EMPTY),
     }),
     {

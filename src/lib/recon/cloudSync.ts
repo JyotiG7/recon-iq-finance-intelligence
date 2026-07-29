@@ -52,10 +52,15 @@ export function useCloudReconHydration(reconId: string | null | undefined) {
         if (Object.keys(patch).length) {
           useUploadStore.getState().applyCloudSlot(reconId, patch);
         }
+        // Backfill: local-only data from before cloud persistence existed.
+        if (slot.sourceA && !datasets.A) queueDatasetSave(orgId, reconId, "A", slot.sourceA);
+        if (slot.sourceB && !datasets.B) queueDatasetSave(orgId, reconId, "B", slot.sourceB);
+
+        const es = useEngineStats.getState();
+        const localResults = es.resultsByRecon[reconId];
+        const hasLocalResults = !!localResults?.hasResults;
 
         if (results) {
-          const es = useEngineStats.getState();
-          const hasLocalResults = !!es.resultsByRecon[reconId]?.hasResults;
           es.applyCloud(reconId, {
             stats: es.byRecon[reconId] ? null : results.stats ?? null,
             results:
@@ -69,7 +74,17 @@ export function useCloudReconHydration(reconId: string | null | undefined) {
                 : undefined,
             carried: es.carriedByRecon[reconId] ? null : results.carried ?? null,
           });
+        } else if (hasLocalResults || es.byRecon[reconId] || es.carriedByRecon[reconId]) {
+          queueResultsSave(orgId, reconId, {
+            matches: localResults?.matches ?? [],
+            unmatchedA: localResults?.unmatchedA ?? [],
+            unmatchedB: localResults?.unmatchedB ?? [],
+            carried: es.carriedByRecon[reconId] ?? null,
+            stats: es.byRecon[reconId] ?? null,
+            hasResults: hasLocalResults,
+          });
         }
+
       } catch (e) {
         console.error("[cloudSync] recon hydration failed", e);
         done.current.delete(key);

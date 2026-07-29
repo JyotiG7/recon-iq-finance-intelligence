@@ -3,6 +3,10 @@ import { persist, createJSONStorage } from "zustand/middleware";
 import type { Dataset } from "@/lib/recon/types";
 import { idbStorage } from "./persistStorage";
 import { useReconciliations } from "./reconciliations";
+import { queueDatasetDelete, queueDatasetSave } from "@/lib/recon/persistence";
+
+/** Active organization id, or null when signed out / not resolved yet. */
+const activeOrgId = (): string | null => useReconciliations.getState?.()?.orgContext?.orgId ?? null;
 
 interface ReconSlot {
   sourceA?: Dataset;

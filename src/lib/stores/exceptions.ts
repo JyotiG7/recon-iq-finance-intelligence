@@ -28,6 +28,13 @@ interface ExceptionState {
   setCategoryOverride: (id: string, category: ExceptionCategory | null, actor: { name: string; role: Role }) => void;
   upsertItem: (item: ExceptionItem, actor?: { name: string; role: Role }) => void;
   removeItem: (id: string) => void;
+  /** Replace workspace state with data loaded from Lovable Cloud. */
+  applyCloud: (payload: {
+    items: ExceptionItem[];
+    audit: AuditEvent[];
+    analyses: Record<string, RootCauseAnalysis>;
+    manualCategoryOverrides: Record<string, ExceptionCategory>;
+  }) => void;
 }
 
 
@@ -138,5 +145,13 @@ export const useExceptions = create<ExceptionState>((set, get) => ({
       };
     }),
   removeItem: (id) => set((s) => ({ items: s.items.filter((e) => e.id !== id) })),
+  applyCloud: (payload) =>
+    set({
+      items: payload.items,
+      audit: payload.audit,
+      analyses: payload.analyses,
+      manualCategoryOverrides: payload.manualCategoryOverrides,
+      hydrated: true,
+    }),
 }));
 

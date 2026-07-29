@@ -71,35 +71,83 @@ const capCarried = (c: CarriedForward): CarriedForward => ({
 
 export const useEngineStats = create<EngineStatsState>()(
   persist(
-    (set) => ({
-      byRecon: {},
-      resultsByRecon: {},
-      carriedByRecon: {},
-      set: (reconId, stats) =>
-        set((s) => ({ byRecon: { ...s.byRecon, [reconId]: stats } })),
-      clear: (reconId) =>
-        set((s) => {
-          const next = { ...s.byRecon };
-          delete next[reconId];
-          return { byRecon: next };
-        }),
-      setResults: (reconId, results) =>
-        set((s) => ({ resultsByRecon: { ...s.resultsByRecon, [reconId]: results } })),
-      clearResults: (reconId) =>
-        set((s) => {
-          const next = { ...s.resultsByRecon };
-          delete next[reconId];
-          return { resultsByRecon: next };
-        }),
-      setCarried: (reconId, carried) =>
-        set((s) => ({ carriedByRecon: { ...s.carriedByRecon, [reconId]: carried } })),
-      clearCarried: (reconId) =>
-        set((s) => {
-          const next = { ...s.carriedByRecon };
-          delete next[reconId];
-          return { carriedByRecon: next };
-        }),
-    }),
+    (set, get) => {
+      /** Mirror the current cloud-relevant slice of a recon to Lovable Cloud. */
+      const sync = (reconId: string) => {
+        const org = activeOrgId();
+        if (!org || !reconId) return;
+        const s = get();
+        const r = s.resultsByRecon[reconId];
+        const carried = s.carriedByRecon[reconId] ?? null;
+        const stats = s.byRecon[reconId] ?? null;
+        if (!r && !carried && !stats) {
+          queueResultsDelete(org, reconId);
+          return;
+        }
+        const payload: CloudResults = {
+          matches: r?.matches ?? [],
+          unmatchedA: r?.unmatchedA ?? [],
+          unmatchedB: r?.unmatchedB ?? [],
+          carried,
+          stats,
+          hasResults: !!r?.hasResults,
+        };
+        queueResultsSave(org, reconId, payload);
+      };
+
+      return {
+        byRecon: {},
+        resultsByRecon: {},
+        carriedByRecon: {},
+        set: (reconId, stats) => {
+          set((s) => ({ byRecon: { ...s.byRecon, [reconId]: stats } }));
+          sync(reconId);
+        },
+        clear: (reconId) => {
+          set((s) => {
+            const next = { ...s.byRecon };
+            delete next[reconId];
+            return { byRecon: next };
+          });
+          sync(reconId);
+        },
+        setResults: (reconId, results) => {
+          set((s) => ({ resultsByRecon: { ...s.resultsByRecon, [reconId]: results } }));
+          sync(reconId);
+        },
+        clearResults: (reconId) => {
+          set((s) => {
+            const next = { ...s.resultsByRecon };
+            delete next[reconId];
+            return { resultsByRecon: next };
+          });
+          sync(reconId);
+        },
+        setCarried: (reconId, carried) => {
+          set((s) => ({ carriedByRecon: { ...s.carriedByRecon, [reconId]: carried } }));
+          sync(reconId);
+        },
+        clearCarried: (reconId) => {
+          set((s) => {
+            const next = { ...s.carriedByRecon };
+            delete next[reconId];
+            return { carriedByRecon: next };
+          });
+          sync(reconId);
+        },
+        applyCloud: (reconId, payload) =>
+          set((s) => ({
+            byRecon: payload.stats ? { ...s.byRecon, [reconId]: payload.stats } : s.byRecon,
+            resultsByRecon: payload.results
+              ? { ...s.resultsByRecon, [reconId]: payload.results }
+              : s.resultsByRecon,
+            carriedByRecon: payload.carried
+              ? { ...s.carriedByRecon, [reconId]: payload.carried }
+              : s.carriedByRecon,
+          })),
+      };
+    },
+
     {
       name: "engine-stats-v1",
       storage: createJSONStorage(() => idbStorage),

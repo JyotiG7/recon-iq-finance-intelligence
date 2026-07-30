@@ -84,6 +84,9 @@ export const useEngineStats = create<EngineStatsState>()(
           queueResultsDelete(org, reconId);
           return;
         }
+        if (!r && !carried) {
+          return;
+        }
         const payload: CloudResults = {
           matches: r?.matches ?? [],
           unmatchedA: r?.unmatchedA ?? [],

@@ -104,6 +104,7 @@ export default function ReconciliationEngine() {
   // Demo users get fixture fallbacks so the engine demos out-of-the-box.
   // Real users must upload their own data — we'll show an inline empty state below.
   const carried = useEngineStats((s) => (activeReconId ? s.carriedByRecon[activeReconId] : undefined));
+  const storedResults = useEngineStats((s) => (activeReconId ? s.resultsByRecon[activeReconId] : undefined));
   const mergeCarried = (ds: Dataset, side: "a" | "b"): Dataset => {
     const extra = (side === "a" ? carried?.a : carried?.b) ?? [];
     if (!extra.length) return ds;
@@ -132,16 +133,13 @@ export default function ReconciliationEngine() {
   const [step, setStep] = useState(-1);
   // Hydrate from the per-recon engine results store so navigating away from
   // the Matching Dashboard and back doesn't wipe the prior run.
-  const initialStored = activeReconId
-    ? useEngineStats.getState().resultsByRecon[activeReconId]
-    : undefined;
   const [matches, setMatches] = useState<MatchRow[]>(
-    initialStored?.matches ?? (usingDemo ? sampleMatches : []),
+    storedResults?.matches ?? (usingDemo ? sampleMatches : []),
   );
   const [unmatched, setUnmatched] = useState<{ a: ParsedTxn[]; b: ParsedTxn[] }>(
-    initialStored ? { a: initialStored.unmatchedA, b: initialStored.unmatchedB } : { a: [], b: [] },
+    storedResults ? { a: storedResults.unmatchedA, b: storedResults.unmatchedB } : { a: [], b: [] },
   );
-  const [hasResults, setHasResults] = useState(initialStored?.hasResults ?? usingDemo);
+  const [hasResults, setHasResults] = useState(storedResults?.hasResults ?? usingDemo);
   const [selected, setSelected] = useState<MatchRow | null>(null);
   const [search, setSearch] = useState("");
   const [showUnmatched, setShowUnmatched] = useState(false);
@@ -185,19 +183,16 @@ export default function ReconciliationEngine() {
       setHasResults(true);
       return;
     }
-    const stored = activeReconId
-      ? useEngineStats.getState().resultsByRecon[activeReconId]
-      : undefined;
-    if (stored) {
-      setMatches(stored.matches);
-      setUnmatched({ a: stored.unmatchedA, b: stored.unmatchedB });
-      setHasResults(stored.hasResults);
+    if (storedResults) {
+      setMatches(storedResults.matches);
+      setUnmatched({ a: storedResults.unmatchedA, b: storedResults.unmatchedB });
+      setHasResults(storedResults.hasResults);
     } else {
       setMatches([]);
       setUnmatched({ a: [], b: [] });
       setHasResults(false);
     }
-  }, [usingDemo, activeReconId]);
+  }, [usingDemo, activeReconId, storedResults]);
 
 
   const summary = useMemo(() => ({
